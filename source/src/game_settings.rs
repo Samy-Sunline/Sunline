@@ -12,6 +12,8 @@ pub struct Patch {
     pub desc_en: &'static str,
     pub desc_ar: &'static str,
     pub env: &'static [(&'static str, &'static str)],
+    /// The variables it sets when off (empty: none, the engine's own default).
+    pub env_off: &'static [(&'static str, &'static str)],
     pub default_on: bool,
     /// Measured to cause problems here: shown with a warning.
     pub risky: bool,
@@ -22,31 +24,51 @@ pub const PATCHES: &[Patch] = &[
     Patch { key: "ready", en: "Build shaders before the game starts", ar: "بناء الشيدرات قبل بدء اللعبة",
         desc_en: "Builds the shaders of places you already visited before the game opens, so they show at once instead of popping in. Quick after the first time.",
         desc_ar: "يبني شيدرات الأماكن اللي زرتها قبل ما تفتح اللعبة، فتظهر مباشرة بدل ما تتأخر. سريع بعد أول مرة.",
-        env: &[], default_on: true, risky: false },
+        env: &[], env_off: &[], default_on: true, risky: false },
     Patch { key: "card_buffers", en: "Game buffers in graphics card memory (2 GB)", ar: "ذاكرة مؤقتة للعبة داخل ذاكرة الكرت (2 جيجا)",
         desc_en: "Keeps copies of the game's buffers in the card's own memory. Copying data back went from 22 to 13 ms a frame.",
         desc_ar: "يحفظ نسخ من بيانات اللعبة في ذاكرة كرت الشاشة نفسها. وقت نسخ البيانات نزل من 22 إلى 13 ملي ثانية لكل فريم.",
-        env: &[("VICTORY_CARD_BUFFERS_MB", "2048")], default_on: true, risky: false },
+        env: &[("VICTORY_CARD_BUFFERS_MB", "2048")], env_off: &[], default_on: true, risky: false },
     Patch { key: "workers", en: "14 shader build workers", ar: "14 عامل لبناء الشيدرات",
         desc_en: "Uses more processor threads to build shaders, so a new or cleared cache fills faster.",
         desc_ar: "يستخدم أنوية أكثر من المعالج لبناء الشيدرات، فيتجهّز الكاش الجديد أسرع.",
-        env: &[("VICTORY_PIPELINE_WORKERS", "14")], default_on: true, risky: false },
+        env: &[("VICTORY_PIPELINE_WORKERS", "14")], env_off: &[], default_on: true, risky: false },
     Patch { key: "memory_stack_off", en: "Turn off the new memory manager", ar: "إيقاف مدير الذاكرة الجديد",
         desc_en: "VIctory-NVIDIA's memory manager (slot eviction, allocator trim, budget packing) made the game wait for memory 51,000 times in one session: 12 fps. Off here.",
         desc_ar: "مدير الذاكرة الجديد في VIctory-NVIDIA خلّى اللعبة تنتظر الذاكرة 51 ألف مرة في جلسة وحدة، ونزلت الفريمات لـ 12. هذا الإصلاح يطفّيه.",
-        env: &[("VICTORY_SLOT_EVICT", "0"), ("VICTORY_ALLOCATOR_TRIM", "0"), ("VICTORY_BUDGET_PACK", "0")], default_on: true, risky: false },
+        env: &[("VICTORY_SLOT_EVICT", "0"), ("VICTORY_ALLOCATOR_TRIM", "0"), ("VICTORY_BUDGET_PACK", "0")], env_off: &[], default_on: true, risky: false },
     Patch { key: "skip_water", en: "Fix dark squares on the sea", ar: "إصلاح المربعات الغامقة على البحر",
         desc_en: "Leaves out two water shaders that draw dark squares behind boats on NVIDIA cards. The wake behind boats may look simpler.",
         desc_ar: "يتخطّى شيدرين للماء يرسمون مربعات غامقة ورا القوارب على كروت NVIDIA. ممكن أثر الموج ورا القارب يصير أبسط.",
-        env: &[("VICTORY_SKIP_PIPELINES", "5dc3b25986622949,6f225b641c5b0708")], default_on: true, risky: false },
+        env: &[("VICTORY_SKIP_PIPELINES", "5dc3b25986622949,6f225b641c5b0708")], env_off: &[], default_on: true, risky: false },
+    Patch { key: "bvh_miss", en: "Fix purple plants", ar: "إصلاح النباتات البنفسجية",
+        desc_en: "Without the game's ray tracing, light rays read leftover memory and plants turned purple or magenta outdoors on NVIDIA. Rays now miss at once.",
+        desc_ar: "بدون تتبّع الأشعة حق اللعبة، كانت أشعة الإضاءة تقرأ بيانات قديمة من الذاكرة فتطلع النباتات بنفسجية برّا على كروت NVIDIA. الحين الأشعة تتجاهلها مباشرة.",
+        env: &[("VICTORY_BVH_MISS", "1")], env_off: &[], default_on: true, risky: false },
+    Patch { key: "sweep_15s", en: "Clean card memory every 15 s (new)", ar: "تنظيف ذاكرة الكرت كل 15 ثانية (جديد)",
+        desc_en: "The memory sweep paused a frame every 1.5 s (a small regular stutter). Now every 15 s, back to 1.5 s when memory runs short. Off: every 1.5 s, as before.",
+        desc_ar: "تنظيف الذاكرة كان يوقف فريم كل ثانية ونص (تقطيع خفيف ومتكرر). الحين كل 15 ثانية، ويرجع كل ثانية ونص إذا ضاقت الذاكرة. إيقاف: كل ثانية ونص زي قبل.",
+        env: &[], env_off: &[("VICTORY_SWEEP_EVERY_MS", "1500")], default_on: true, risky: false },
+    Patch { key: "dstorage_low", en: "Game data unpacked at lower priority (new)", ar: "فك بيانات اللعبة بأولوية أقل (جديد)",
+        desc_en: "The threads that unpack streamed data give way to the drawing threads: fewer big stutters (361 to 98 ms on an RTX 4070 Ti). Textures may arrive a moment later.",
+        desc_ar: "خيوط فك ضغط البيانات تعطي الأولوية لخيوط الرسم: تقطيع كبير أقل (من 361 إلى 98 ملي ثانية على 4070 Ti). ممكن التكسترات تتأخر لحظة.",
+        env: &[], env_off: &[("VICTORY_DSTORAGE_PRIORITY", "0")], default_on: true, risky: false },
+    Patch { key: "library_save_late", en: "Save the shader file less often while playing (new)", ar: "حفظ ملف الشيدرات أقل وقت اللعب (جديد)",
+        desc_en: "The shader file (over 1 GB) was saved every 20 s while new places loaded, a stutter. Now at most every 3 minutes, when the game is quiet, and on exit. After a crash the last minutes are built again.",
+        desc_ar: "ملف الشيدرات (أكثر من جيجا) كان ينحفظ كل 20 ثانية وقت دخول أماكن جديدة، ويسبب تقطيع. الحين كل 3 دقايق كحد أقصى، ولما يهدى اللعب، وعند الإغلاق. إذا كرشت اللعبة تنبني شيدرات آخر الدقايق من جديد.",
+        env: &[], env_off: &[("VICTORY_LIBRARY_SAVE_BUSY_S", "20")], default_on: true, risky: false },
+    Patch { key: "gray_stand_in", en: "Gray stand-in for late textures (8 GB cards)", ar: "تكستر رمادي بدل التكستر المتأخر (كروت 8 جيجا)",
+        desc_en: "A texture not loaded yet is drawn gray instead of black or green. For 8 GB cards. On larger cards it draws smoke and particles as gray triangles and some objects flat, so it is off.",
+        desc_ar: "التكستر اللي ما تحمّل بعد ينرسم رمادي بدل أسود أو أخضر. مخصص لكروت 8 جيجا. على الكروت الأكبر يخلّي الدخان والمؤثرات مثلثات رمادية وبعض المجسمات مسطّحة، عشان كذا مطفي.",
+        env: &[("VICTORY_NEUTRAL_VIEWS", "1")], env_off: &[], default_on: false, risky: false },
     Patch { key: "no_wait_resident", en: "Don't wait for new memory (test)", ar: "عدم انتظار الذاكرة الجديدة (تجربة)",
         desc_en: "Experimental: may reduce stutter when entering a new scene. VIctory-NVIDIA's notes report one device-lost crash with it.",
         desc_ar: "تجريبي: ممكن يقلّل التقطيع لما تدخل مشهد جديد. ملاحظات VIctory-NVIDIA تذكر إنه سبّب كراش (device lost) مرة.",
-        env: &[("VICTORY_WAIT_RESIDENT", "0")], default_on: false, risky: true },
+        env: &[("VICTORY_WAIT_RESIDENT", "0")], env_off: &[], default_on: false, risky: true },
     Patch { key: "load_first", en: "Wait for every shader before drawing", ar: "انتظار كل الشيدرات قبل الرسم",
         desc_en: "Nothing is drawn until its shader is ready. With this engine the long waits trip the game's watchdog: Not Responding, then a crash. Keep off.",
         desc_ar: "ما يرسم أي شي إلا بعد ما يجهز الشيدر حقه. مع هذا المحرك الانتظار الطويل يخلّي اللعبة Not Responding وتكرش. خلّه مطفّى.",
-        env: &[("VICTORY_LOAD_FIRST", "1")], default_on: false, risky: true },
+        env: &[("VICTORY_LOAD_FIRST", "1")], env_off: &[], default_on: false, risky: true },
 ];
 
 /// Built into our VIctory-NVIDIA build (nv-ours.patch): always on, listed for information.
@@ -58,13 +80,21 @@ pub const BUILT_IN: &[(&str, &str, &str, &str)] = &[
      "When the driver gives no DLSS mode for the picture size, DLAA is used instead of a black screen.", "إذا التعريف ما أعطى وضع DLSS يناسب دقة الصورة، يستخدم DLAA بدل الشاشة السوداء."),
     ("Water fix in release builds", "تفعيل إصلاح الماء في النسخة العادية",
      "Makes the shader skip list work outside diagnostic builds.", "يخلّي قائمة الشيدرات المتخطّاة تشتغل في النسخة العادية مو بس نسخة التشخيص."),
+    ("Green and black textures on 8 GB cards", "إصلاح التكسترات الخضراء والسوداء على كروت 8 جيجا",
+     "Memory for render targets is kept aside properly (the gray stand-in is a switch in the patches).", "ذاكرة الكرت تنحجز صح للرسم (التكستر الرمادي البديل صار مفتاح في الإصلاحات)."),
+    ("White grain on floors", "إصلاح النقاط البيضاء على الأرضيات",
+     "Reflection rays that found nothing no longer take the sky's light (white grain on shiny floors).", "أشعة الانعكاس اللي ما لقت شي ما تاخذ ضوء السماء (كانت تطلع نقاط بيضاء على الأرضيات اللامعة)."),
+    ("DLSS sizes kept", "حفظ مقاسات DLSS",
+     "DLSS's best sizes are worked out once and kept, and a render that fits no mode gets the nearest one.", "مقاسات DLSS المناسبة تنحسب مرة وحدة وتنحفظ، والصورة اللي ما يناسبها أي وضع تاخذ أقرب واحد."),
+    ("Ultrawide and high-DPI screens", "دعم الشاشات العريضة وعالية الدقة",
+     "Fullscreen keeps the picture's shape on ultrawide monitors (bars at the sides) and uses the real pixels on scaled 4K screens.", "ملء الشاشة يحافظ على أبعاد الصورة في الشاشات العريضة (أشرطة على الجوانب)، ويستخدم الدقة الحقيقية في شاشات 4K المكبّرة."),
     ("Launcher script fix", "إصلاح سكربت التشغيل",
      "The launch script keeps going when VIctory writes its normal messages (they stopped it before).", "سكربت التشغيل يكمل لما VIctory يكتب رسايله العادية (كانت توقّفه قبل)."),
 ];
 
 /// Every variable a patch can set: removed from the F1 file before the enabled ones are written.
 pub fn patch_keys() -> impl Iterator<Item = &'static str> {
-    PATCHES.iter().flat_map(|p| p.env.iter().map(|&(k, _)| k))
+    PATCHES.iter().flat_map(|p| p.env.iter().chain(p.env_off.iter()).map(|&(k, _)| k))
 }
 
 /// Whether a patch is on: chosen in Sunline, else its default.
@@ -79,8 +109,7 @@ pub fn patch_on(chosen: &BTreeMap<String, bool>, key: &str) -> bool {
 pub fn fixed(chosen: &BTreeMap<String, bool>) -> Vec<(&'static str, &'static str)> {
     PATCHES
         .iter()
-        .filter(|p| patch_on(chosen, p.key))
-        .flat_map(|p| p.env.iter().copied())
+        .flat_map(|p| if patch_on(chosen, p.key) { p.env.iter().copied() } else { p.env_off.iter().copied() })
         .collect()
 }
 
@@ -377,6 +406,9 @@ mod tests {
         assert!(output.contains("VICTORY_TEST_CUSTOM=yes"));
         assert!(output.contains("VICTORY_SKIP_PIPELINES=5dc3b25986622949,6f225b641c5b0708"));
         assert!(!output.contains("VICTORY_LOAD_FIRST"));
+        let sweep_off = BTreeMap::from([("sweep_15s".to_string(), false)]);
+        assert!(render_menu(&game, &fixed(&sweep_off), "").contains("VICTORY_SWEEP_EVERY_MS=1500"));
+        assert!(!render_menu(&game, &default_fixed(), "VICTORY_SWEEP_EVERY_MS=1500\n").contains("VICTORY_SWEEP_EVERY_MS"));
         let on = BTreeMap::from([("no_wait_resident".to_string(), true)]);
         assert!(render_menu(&game, &fixed(&on), "").contains("VICTORY_WAIT_RESIDENT=0"));
     }
