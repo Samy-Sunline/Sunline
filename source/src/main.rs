@@ -201,6 +201,32 @@ impl Settings {
         self.frame_gen = self.game_value("VICTORY_MENU_FRAMEGEN") != "0";
     }
 
+    fn apply_preset(&mut self, performance: bool) {
+        if self.build != Build::Nvidia {
+            let build = self.build;
+            self.recommended_classic();
+            self.build = build;
+            self.own_upscaler = performance;
+            return;
+        }
+
+        let amd = self.gpu == Gpu::Amd;
+        let mode = match (amd, performance) {
+            (true, _) => "off",
+            (false, true) => "performance",
+            (false, false) => "quality",
+        };
+        for (key, value) in [
+            ("VICTORY_MENU_CONSOLE", if amd { "series-s" } else { "series-x" }),
+            ("VICTORY_MENU_RES", "1440"),
+            ("VICTORY_MENU_DLSS", mode),
+        ] {
+            self.game.insert(key.into(), value.into());
+            self.pending_game.insert(key.into());
+        }
+        self.sync_game();
+    }
+
     /// The best set on the 7900XTX builds (before VIctory-NVIDIA).
     fn recommended_classic(&mut self) {
         // New build (latest VIctory-7900XTX with all Belobug ports): best picture, and with
@@ -877,8 +903,8 @@ impl App {
                     } else {
                         egui::Layout::left_to_right(egui::Align::Center)
                     };
-                    ui.with_layout(dir, |ui| {
-                        ui.add_sized([185.0, 36.0], egui::Label::new(tr(&l, item.en, item.ar)));
+                    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
+                        ui.add_sized([192.0, 28.0], egui::Label::new(tr(&l, item.en, item.ar)));
                         let now = self.s.game_value(item.var);
                         let mut selected = now.clone();
                         let shown = item.values.iter().find(|(value, _, _)| *value == now)
@@ -1044,7 +1070,7 @@ impl App {
                         (Page::Home, "Home", "الرئيسية"),
                         (Page::Game, "Game settings (F1)", "إعدادات اللعبة (F1)"),
                         (Page::Music, "Menu music", "موسيقى المنيو"),
-                        (Page::Advanced, "Advanced", "المتقدمة"),
+                        (Page::Advanced, "Advanced", "إعدادات متقدمة"),
                     ] {
                         if page == Page::Game && self.s.build != Build::Nvidia {
                             continue;
@@ -1065,7 +1091,7 @@ impl App {
                         for (i, en, ar) in [
                             (3, "Files", "الملفات"),
                             (0, "Engine", "المحرك"),
-                            (2, "Graphics", "الرسوم"),
+                            (2, "Graphics", "إعدادات الرسوم"),
                             (1, "Patches", "الإصلاحات"),
                             (4, "Tests", "الاختبارات"),
                         ] {
@@ -1091,6 +1117,22 @@ impl App {
         let gpu_ok = self.s.gpu_confirmed;
         let built = Path::new(&self.s.victory_exe()).is_file();
         let build_ok = self.s.build_current();
+        card(ui, &tr(&l, "Setup progress", "تقدّم الإعداد"), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (done, en, ar) in [
+                    (dir_ok, "Game folder", "مجلد اللعبة"),
+                    (exe_ok, "Game executable", "ملف تشغيل اللعبة"),
+                    (gpu_ok, "Graphics card", "بطاقة الرسوم"),
+                    (build_ok, "Engine ready", "المحرك جاهز"),
+                ] {
+                    let (mark, color) = if done { ("✓", Color32::LIGHT_GREEN) } else { ("○", Color32::GRAY) };
+                    ui.label(RichText::new(tr(&l, &format!("{mark} {en}"), &format!("{ar} {mark}"))).color(color));
+                }
+                if ui.add_enabled(!running, egui::Button::new(tr(&l, "Game setup", "إعداد اللعبة"))).clicked() {
+                    self.page = Page::Setup;
+                }
+            });
+        });
         let title = |t: String| RichText::new(t).size(21.0).strong().color(todo_c);
         let heading = if !running && dir_ok && exe_ok && gpu_ok && build_ok {
             tr(&l, "Ready to play", "جاهز للتشغيل")
@@ -1101,7 +1143,7 @@ impl App {
         };
         card(ui, &heading, |ui| {
             if running {
-                ui.label(tr(&l, "Keep Sunline open while the session runs.", "خلّ Sunline مفتوح أثناء الجلسة."));
+                ui.label(tr(&l, "Keep Sunline open while the session runs.", "خلّ نافذة Sunline مفتوحة أثناء اللعب."));
             } else if !dir_ok {
                 ui.label(title(tr(&l, "Choose the game folder", "اختر مجلد اللعبة")));
                 ui.label(tr(&l, "The folder of your game dump - the one with the game's files.", "مجلد نسخة اللعبة - الذي فيه ملفات اللعبة."));
@@ -1145,6 +1187,10 @@ impl App {
             } else {
                 ui.label(tr(&l, "Sunline prepares the shaders and opens the game.", "يجهّز Sunline الشيدرز ويفتح اللعبة."));
             }
+        });
+        card(ui, &tr(&l, "Tips", "نصائح للتشغيل"), |ui| {
+            ui.label(tr(&l, "On NVIDIA, set Shader Cache Size to Unlimited in NVIDIA Control Panel.", "في لوحة تحكم NVIDIA، اضبط حجم ذاكرة الشيدرز المؤقتة على غير محدود."));
+            ui.label(tr(&l, "Use an SSD for the game and the Windows paging file.", "يفضّل وضع اللعبة وملف ترحيل ويندوز على قرص SSD."));
         });
     }
 
@@ -1221,11 +1267,43 @@ fn tr(lang: &str, en: &str, ar: &str) -> String {
     }
     let shaped = ar_reshaper::ArabicReshaper::default().reshape(ar);
     let bidi = unicode_bidi::BidiInfo::new(&shaped, Some(unicode_bidi::Level::rtl()));
-    bidi.paragraphs
-        .iter()
-        .map(|para| bidi.reorder_line(para, para.range.clone()).into_owned())
-        .collect::<Vec<_>>()
-        .join("\n")
+    let mut visual = String::with_capacity(shaped.len());
+    for (i, para) in bidi.paragraphs.iter().enumerate() {
+        if i != 0 {
+            visual.push('\n');
+        }
+        let (levels, runs) = bidi.visual_runs(para, para.range.clone());
+        for run in runs {
+            if levels[run.start].is_rtl() {
+                visual.extend(shaped[run].chars().rev().map(|c| match c {
+                    '(' => ')',
+                    ')' => '(',
+                    '[' => ']',
+                    ']' => '[',
+                    '{' => '}',
+                    '}' => '{',
+                    _ => c,
+                }));
+            } else {
+                visual.push_str(&shaped[run]);
+            }
+        }
+    }
+    visual
+}
+
+#[cfg(test)]
+mod localization_tests {
+    use super::tr;
+
+    #[test]
+    fn mirrors_parentheses_without_reversing_the_f1_shortcut() {
+        assert!(tr("ar", "", "إعدادات اللعبة (F1)").starts_with("(F1) "));
+        let console = tr("ar", "", "Series X (تفاصيل أكثر)");
+        assert!(console.starts_with('('));
+        assert!(console.ends_with(") Series X"));
+        assert_eq!(tr("en", "Game settings (F1)", ""), "Game settings (F1)");
+    }
 }
 
 /// Where the game EXE stands against the game folder.
@@ -1585,7 +1663,7 @@ fn nav_button(ui: &mut egui::Ui, selected: bool, text: String) -> egui::Response
     } else {
         Color32::from_rgb(218, 209, 235)
     });
-    ui.add_sized([ui.available_width(), 31.0], egui::Button::new(text)
+    ui.add_sized([ui.available_width(), 27.0], egui::Button::new(text)
         .fill(if selected { Color32::from_rgb(75, 38, 66) } else { Color32::TRANSPARENT }))
 }
 
@@ -1594,14 +1672,14 @@ fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
         .fill(Color32::from_rgb(27, 23, 43))
         .rounding(12.0)
         .stroke(Stroke::new(1.0_f32, Color32::from_rgb(58, 46, 81)))
-        .inner_margin(14.0)
+        .inner_margin(11.0)
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(RichText::new(title).strong().size(17.0).color(Color32::from_rgb(255, 170, 90)));
             ui.add_space(4.0);
             add(ui);
         });
-    ui.add_space(8.0);
+    ui.add_space(4.0);
 }
 
 fn pick_file(target: &mut String, what: &str, ext: &[&str]) {
@@ -1663,6 +1741,16 @@ impl eframe::App for App {
                     }
                     if ui.add_enabled(!running, egui::Button::new(tr(&l, "Reset all settings", "إعادة ضبط الإعدادات"))).clicked() {
                         self.confirm_reset = true;
+                    }
+                    if self.page != Page::Setup && !(self.s.build == Build::Nvidia && self.s.gpu == Gpu::Amd) {
+                        for (performance, en, ar) in [
+                            (true, "Performance preset", "إعدادات الأداء"),
+                            (false, "Quality preset", "إعدادات الجودة"),
+                        ] {
+                            if ui.add_enabled(!running, egui::Button::new(tr(&l, en, ar))).clicked() {
+                                self.s.apply_preset(performance);
+                            }
+                        }
                     }
                 });
             }
@@ -1767,22 +1855,23 @@ impl eframe::App for App {
                 self.music_card(ui);
             } else {
             {
+                let lang = self.s.lang.clone();
                 ui.add_enabled_ui(!running, |ui| match self.tab {
                     0 => {
-                        card(ui, "Build", |ui| {
-                            ui.radio_value(&mut self.s.build, Build::Main, "Old (VIctory-7900XTX first build + our fixes) - faster, some flicker");
-                            ui.radio_value(&mut self.s.build, Build::New, "New (latest 7900XTX + all Belobug ports)");
-                            ui.radio_value(&mut self.s.build, Build::Nvidia, "VIctory-NVIDIA + our fixes - DLSS, 1440p, frame generation (recommended)");
+                        card(ui, &tr(&lang, "Build", "نسخة المحرك"), |ui| {
+                            ui.radio_value(&mut self.s.build, Build::Main, tr(&lang, "Old (VIctory-7900XTX first build + our fixes) - faster, some flicker", "VIctory-7900XTX القديم — أداء أسرع مع احتمال وميض"));
+                            ui.radio_value(&mut self.s.build, Build::New, tr(&lang, "New (latest 7900XTX + all Belobug ports)", "VIctory-7900XTX الأحدث — يشمل إصلاحات Belobug"));
+                            ui.radio_value(&mut self.s.build, Build::Nvidia, tr(&lang, "VIctory-NVIDIA + our fixes - DLSS, 1440p, frame generation (recommended)", "VIctory-NVIDIA — يدعم DLSS ودقة 1440p وتوليد الإطارات"));
                         });
                         if self.s.build != Build::Nvidia {
-                            card(ui, "Console profile", |ui| {
-                                ui.radio_value(&mut self.s.series_s, true, "Series S — faces with skin, FSR from 720p (recommended)");
-                                ui.radio_value(&mut self.s.series_s, false, "Series X — more detail, heavier");
+                            card(ui, &tr(&lang, "Console profile", "نسخة الجهاز"), |ui| {
+                                ui.radio_value(&mut self.s.series_s, true, tr(&lang, "Series S — faces with skin, FSR from 720p (recommended)", "Series S — تصيير بدقة 720p ثم رفعها باستخدام FSR"));
+                                ui.radio_value(&mut self.s.series_s, false, tr(&lang, "Series X — more detail, heavier", "Series X — تفاصيل أكثر وحمل أعلى"));
                             });
                         }
-                        card(ui, "Shaders", |ui| {
-                            ui.checkbox(&mut self.s.warm_before, "Build shaders of places already played before the game starts");
-                            ui.checkbox(&mut self.s.warm_after, "Build the shaders the session met after the game closes");
+                        card(ui, &tr(&lang, "Shaders", "تهيئة الشيدرز"), |ui| {
+                            ui.checkbox(&mut self.s.warm_before, tr(&lang, "Build shaders of places already played before the game starts", "جهّز شيدرز المناطق اللي زرتها قبل تشغيل اللعبة"));
+                            ui.checkbox(&mut self.s.warm_after, tr(&lang, "Build the shaders the session met after the game closes", "جهّز شيدرز المناطق اللي زرتها بعد إغلاق اللعبة"));
                             if ui.add_enabled(self.checks().is_empty(), egui::Button::new(tr(&self.s.lang, "Build all shaders", "بناء كل الشيدرز"))).clicked() {
                                 self.start("all", None, ctx.clone());
                             }
@@ -1790,28 +1879,30 @@ impl eframe::App for App {
                     }
                     1 => {
                         if self.s.build == Build::Nvidia {
-                            ui.label(tr(&self.s.lang, "VIctory-NVIDIA applies its compatibility fixes automatically.", "تُطبَّق إصلاحات التوافق تلقائيًا مع VIctory-NVIDIA."));
+                            card(ui, &tr(&lang, "NVIDIA compatibility fixes", "إصلاحات التوافق مع NVIDIA"), |ui| {
+                                ui.label(tr(&lang, "This engine applies its own compatibility fixes automatically. The Belobug options are available in VIctory-7900XTX.", "يطبّق هذا المحرك إصلاحات التوافق تلقائيًا. خيارات Belobug متوفرة مع محرك VIctory-7900XTX."));
+                            });
                             return;
                         }
-                        card(ui, "Renderer patches (from Belobug)", |ui| {
-                            ui.checkbox(&mut self.s.port_descriptors, "Patch 2 · DESCRIPTORS — the game reports changed slots (+2 fps) ✔");
-                            ui.checkbox(&mut self.s.port_guard, "Patch 6 · GUARD — shared lock for memory guards (+1.3 fps) ✔");
-                            ui.checkbox(&mut self.s.port_constants, "Patch 1 · CONSTANTS — card reads game memory in place (off is faster: 13.4 vs 9.8 fps, card 96% with it)");
+                        card(ui, &tr(&lang, "Renderer patches (from Belobug)", "إصلاحات الرسم من Belobug"), |ui| {
+                            ui.checkbox(&mut self.s.port_descriptors, tr(&lang, "Patch 2 · DESCRIPTORS — the game reports changed slots (+2 fps) ✔", "إصلاح 2 — تحدد اللعبة خانات الموارد التي تغيّرت"));
+                            ui.checkbox(&mut self.s.port_guard, tr(&lang, "Patch 6 · GUARD — shared lock for memory guards (+1.3 fps) ✔", "إصلاح 6 — قفل مشترك لحماية الذاكرة"));
+                            ui.checkbox(&mut self.s.port_constants, tr(&lang, "Patch 1 · CONSTANTS — card reads game memory in place (off is faster: 13.4 vs 9.8 fps, card 96% with it)", "إصلاح 1 — قراءة ثوابت اللعبة من موقعها في الذاكرة"));
                             ui.add_enabled_ui(self.s.build == Build::New && self.s.port_constants, |ui| {
-                                ui.checkbox(&mut self.s.port_cbv, "Patch 5 · CBV — shaders read constants in place (needs patch 1, new build)");
+                                ui.checkbox(&mut self.s.port_cbv, tr(&lang, "Patch 5 · CBV — shaders read constants in place (needs patch 1, new build)", "إصلاح 5 — قراءة الثوابت مباشرة من الشيدرز. يتطلب إصلاح 1 والمحرك الأحدث"));
                             });
                             ui.add_enabled_ui(self.s.build == Build::New && self.s.port_descriptors, |ui| {
-                                ui.checkbox(&mut self.s.port_copies, "Patch 2 + table copies — fewer missed texture updates (new build) ✔");
+                                ui.checkbox(&mut self.s.port_copies, tr(&lang, "Patch 2 + table copies — fewer missed texture updates (new build) ✔", "إصلاح 2 مع نسخ الجداول — يقلّل تحديثات الخامات الفائتة"));
                             });
                             ui.add_enabled_ui(self.s.build == Build::New, |ui| {
-                                ui.checkbox(&mut self.s.port_journal, "Patch 7 · JOURNAL — fewer lock waits at submit (new build)");
+                                ui.checkbox(&mut self.s.port_journal, tr(&lang, "Patch 7 · JOURNAL — fewer lock waits at submit (new build)", "إصلاح 7 — يقلّل انتظار الأقفال عند إرسال أوامر الرسم"));
                             });
                         });
-                        card(ui, "Other fixes", |ui| {
-                            ui.checkbox(&mut self.s.view_bytes, "Own copies of off-element buffer views (off = 9.8 fps instead of 5 on the new build)");
-                            ui.checkbox(&mut self.s.planes, "Two-plane compose (Series S faces)");
-                            ui.checkbox(&mut self.s.bvh_miss, "Skip ray walks (ray tracing off)");
-                            ui.checkbox(&mut self.s.safe_paths, "Safe paths (off = the fast set that filled the card)");
+                        card(ui, &tr(&lang, "Other fixes", "إصلاحات إضافية"), |ui| {
+                            ui.checkbox(&mut self.s.view_bytes, tr(&lang, "Own copies of off-element buffer views (off = 9.8 fps instead of 5 on the new build)", "إنشاء نسخ مستقلة من مقاطع الذاكرة المؤقتة"));
+                            ui.checkbox(&mut self.s.planes, tr(&lang, "Two-plane compose (Series S faces)", "دمج طبقتين لتصحيح عرض الوجوه في Series S"));
+                            ui.checkbox(&mut self.s.bvh_miss, tr(&lang, "Skip ray walks (ray tracing off)", "تجاوز حسابات تتبّع الأشعة"));
+                            ui.checkbox(&mut self.s.safe_paths, tr(&lang, "Safe paths (off = the fast set that filled the card)", "استخدام مسارات الرسم الأكثر استقرارًا"));
                         });
                     }
                     2 => {
@@ -1826,37 +1917,37 @@ impl eframe::App for App {
                             });
                             return;
                         }
-                        card(ui, "Resolution", |ui| {
+                        card(ui, &tr(&lang, "Resolution", "الدقة"), |ui| {
                             if self.s.series_s {
-                                ui.label("Series S: output stays 1920x1080 (its FSR4 only has 1080p tables; 720p crashed). It draws 1280x720 inside.");
+                                ui.label(tr(&lang, "Series S: output stays 1920x1080 (its FSR4 only has 1080p tables; 720p crashed). It draws 1280x720 inside.", "في Series S، تصيّر اللعبة بدقة 1280 × 720 وتعرض الصورة بدقة 1920 × 1080."));
                             } else {
-                                egui::ComboBox::from_label("Output")
+                                egui::ComboBox::from_label(tr(&lang, "Output", "دقة العرض"))
                                     .selected_text(self.s.output.clone())
                                     .show_ui(ui, |ui| {
                                         for m in ["1280x720", "1664x936", "1920x1080", "2560x1440"] {
                                             ui.selectable_value(&mut self.s.output, m.to_string(), m);
                                         }
                                     });
-                                ui.add(egui::Slider::new(&mut self.s.render_scale, 50..=100).suffix(" %").text("Render scale (67 = the game's own)"));
-                                ui.label(RichText::new("Above ~85% the 12 GB card filled up and draws were dropped.").weak());
+                                ui.add(egui::Slider::new(&mut self.s.render_scale, 50..=100).suffix(" %").text(tr(&lang, "Render scale (67 = the game's own)", "مقياس التصيير — 67٪ هو إعداد اللعبة")));
+                                ui.label(RichText::new(tr(&lang, "Above ~85% the 12 GB card filled up and draws were dropped.", "فوق 85٪ تقريبًا، امتلأت ذاكرة البطاقة 12 جيجابايت في الاختبار.")).weak());
                             }
                         });
-                        card(ui, "Upscaler", |ui| {
-                            ui.radio_value(&mut self.s.own_upscaler, false, "FSR4 - sharper picture (13-14 fps)");
-                            ui.radio_value(&mut self.s.own_upscaler, true, "The game's own - about 16 fps, picture softer / a little blurry");
+                        card(ui, &tr(&lang, "Upscaler", "رفع الدقة"), |ui| {
+                            ui.radio_value(&mut self.s.own_upscaler, false, tr(&lang, "FSR4 - sharper picture (13-14 fps)", "FSR4 — صورة أوضح"));
+                            ui.radio_value(&mut self.s.own_upscaler, true, tr(&lang, "The game's own - about 16 fps, picture softer / a little blurry", "رافع الدقة المدمج في اللعبة — أداء أعلى وصورة أقل حدّة"));
                         });
-                        card(ui, "Texture store", |ui| {
-                            ui.checkbox(&mut self.s.texture_store, "Keep sharp textures on disk (new build): places seen before are sharp at once. Uses RAM and disk.");
+                        card(ui, &tr(&lang, "Texture store", "ذاكرة الخامات على القرص"), |ui| {
+                            ui.checkbox(&mut self.s.texture_store, tr(&lang, "Keep sharp textures on disk (new build): places seen before are sharp at once. Uses RAM and disk.", "حفظ الخامات على القرص لتحميلها أسرع عند زيارة نفس المكان. يستهلك مساحة وذاكرة."));
                             ui.horizontal(|ui| {
-                                ui.label("Folder");
+                                ui.label(tr(&lang, "Folder", "المجلد"));
                                 ui.text_edit_singleline(&mut self.s.texture_store_dir);
                             });
                         });
-                        card(ui, "Lighting", |ui| {
-                            ui.add(egui::Slider::new(&mut self.s.ambient, 0.4..=1.5).text("Indirect light stand-in"));
+                        card(ui, &tr(&lang, "Lighting", "الإضاءة"), |ui| {
+                            ui.add(egui::Slider::new(&mut self.s.ambient, 0.4..=1.5).text(tr(&lang, "Indirect light stand-in", "شدة الإضاءة غير المباشرة")));
                         });
-                        card(ui, "Advanced", |ui| {
-                            ui.label("Extra switches (VICTORY_NAME=value, separated by spaces):");
+                        card(ui, &tr(&lang, "Advanced", "خيارات متقدمة"), |ui| {
+                            ui.label(tr(&lang, "Extra switches (VICTORY_NAME=value, separated by spaces):", "خيارات تشغيل إضافية — افصل القيم بمسافة"));
                             ui.text_edit_singleline(&mut self.s.extra);
                         });
                     }
@@ -1864,27 +1955,27 @@ impl eframe::App for App {
                         if ui.button(tr(&self.s.lang, "Open game setup", "فتح إعداد اللعبة")).clicked() {
                             self.page = Page::Setup;
                         }
-                        card(ui, "Game", |ui| {
+                        card(ui, &tr(&lang, "Game", "ملفات اللعبة"), |ui| {
                             ui.horizontal(|ui| {
-                                ui.label("Folder");
+                                ui.label(tr(&lang, "Folder", "المجلد"));
                                 ui.text_edit_singleline(&mut self.s.game_dir);
-                                if ui.button("Choose…").clicked() {
+                                if ui.button(tr(&lang, "Choose…", "اختيار…")).clicked() {
                                     self.pick_game_dir();
                                 }
                             });
                             ui.horizontal(|ui| {
-                                ui.label("EXE   ");
+                                ui.label(tr(&lang, "EXE   ", "ملف التشغيل"));
                                 ui.text_edit_singleline(&mut self.s.game_exe);
-                                if ui.button("Browse…").clicked() {
+                                if ui.button(tr(&lang, "Browse…", "استعراض…")).clicked() {
                                     pick_file(&mut self.s.game_exe, "Game", &["exe"]);
                                 }
                             });
-                            ui.label(RichText::new("Read only — the launcher never writes into the game folder.").weak());
+                            ui.label(RichText::new(tr(&lang, "Read only — the launcher never writes into the game folder.", "مجلد اللعبة للقراءة فقط.")).weak());
                         });
-                        card(ui, "Set up / update the builds", |ui| {
-                            ui.label(RichText::new("Applies our patches and builds VIctory in a console window (minutes). Run once, and after an update.").weak());
+                        card(ui, &tr(&lang, "Set up / update the builds", "تثبيت المحرك أو تحديثه"), |ui| {
+                            ui.label(RichText::new(tr(&lang, "Applies our patches and builds VIctory in a console window (minutes). Run once, and after an update.", "يطبّق الإصلاحات ويبني المحرك. شغّل هذا الخيار عند التثبيت أو التحديث.")).weak());
                             ui.horizontal(|ui| {
-                                for (label, file) in [("Set up Main build", "setup-main.bat"), ("Set up New build", "setup-new.bat")] {
+                                for (label, file) in [(tr(&lang, "Set up Main build", "تثبيت الإصدار القديم"), "setup-main.bat"), (tr(&lang, "Set up New build", "تثبيت الإصدار الأحدث"), "setup-new.bat")] {
                                     if !Path::new(&here("setup")).join(file).is_file() {
                                         continue;
                                     }
@@ -1897,66 +1988,66 @@ impl eframe::App for App {
                                 }
                             });
                         });
-                        card(ui, "VIctory builds", |ui| {
+                        card(ui, &tr(&lang, "VIctory builds", "مسارات المحركات"), |ui| {
                             ui.horizontal(|ui| {
-                                ui.label("Main");
+                                ui.label(tr(&lang, "Main", "الإصدار القديم"));
                                 ui.text_edit_singleline(&mut self.s.main_exe);
-                                if ui.button("Browse…").clicked() {
+                                if ui.button(tr(&lang, "Browse…", "استعراض…")).clicked() {
                                     pick_file(&mut self.s.main_exe, "victory.exe", &["exe"]);
                                 }
                             });
                             ui.horizontal(|ui| {
-                                ui.label("New ");
+                                ui.label(tr(&lang, "New ", "الإصدار الأحدث"));
                                 ui.text_edit_singleline(&mut self.s.new_exe);
-                                if ui.button("Browse…").clicked() {
+                                if ui.button(tr(&lang, "Browse…", "استعراض…")).clicked() {
                                     pick_file(&mut self.s.new_exe, "victory.exe", &["exe"]);
                                 }
                             });
                         });
-                        card(ui, "Look", |ui| {
+                        card(ui, &tr(&lang, "Look", "المظهر"), |ui| {
                             ui.horizontal(|ui| {
-                                ui.label("Header picture (your own image):");
+                                ui.label(tr(&lang, "Header picture (your own image):", "صورة الترويسة"));
                                 ui.text_edit_singleline(&mut self.s.background);
-                                if ui.button("Browse…").clicked() {
+                                if ui.button(tr(&lang, "Browse…", "استعراض…")).clicked() {
                                     pick_file(&mut self.s.background, "Image", &["png", "jpg", "jpeg"]);
                                 }
                             });
                         });
-                        card(ui, "Shader folders (VIctory cache)", |ui| {
-                            ui.label(RichText::new("Translated shaders and the list of pipelines are kept here. Empty = VIctory's default. A new folder is filled on the next PLAY (a few minutes, then the first session builds again).").weak());
+                        card(ui, &tr(&lang, "Shader folders (VIctory cache)", "مجلدات ذاكرة الشيدرز المؤقتة"), |ui| {
+                            ui.label(RichText::new(tr(&lang, "Translated shaders and the list of pipelines are kept here. Empty = VIctory's default. A new folder is filled on the next PLAY (a few minutes, then the first session builds again).", "هنا تُحفظ الشيدرز المترجمة. اترك المسار فارغًا لاستخدام المجلد الافتراضي.")).weak());
                             ui.horizontal(|ui| {
-                                ui.label("Main");
+                                ui.label(tr(&lang, "Main", "الإصدار القديم"));
                                 ui.text_edit_singleline(&mut self.s.main_cache);
-                                if ui.button("Choose…").clicked() {
+                                if ui.button(tr(&lang, "Choose…", "اختيار…")).clicked() {
                                     if let Some(p) = rfd::FileDialog::new().pick_folder() {
                                         self.s.main_cache = p.to_string_lossy().into_owned();
                                     }
                                 }
                             });
                             ui.horizontal(|ui| {
-                                ui.label("New ");
+                                ui.label(tr(&lang, "New ", "الإصدار الأحدث"));
                                 ui.text_edit_singleline(&mut self.s.new_cache);
-                                if ui.button("Choose…").clicked() {
+                                if ui.button(tr(&lang, "Choose…", "اختيار…")).clicked() {
                                     if let Some(p) = rfd::FileDialog::new().pick_folder() {
                                         self.s.new_cache = p.to_string_lossy().into_owned();
                                     }
                                 }
                             });
-                            ui.label(RichText::new("The compiled shaders themselves are kept by the NVIDIA driver: set Shader Cache Size to Unlimited in the NVIDIA Control Panel.").weak());
+                            ui.label(RichText::new(tr(&lang, "The compiled shaders themselves are kept by the NVIDIA driver: set Shader Cache Size to Unlimited in the NVIDIA Control Panel.", "في لوحة تحكم NVIDIA، اضبط حجم ذاكرة الشيدرز المؤقتة على غير محدود.")).weak());
                         });
-                        card(ui, "Logs", |ui| {
+                        card(ui, &tr(&lang, "Logs", "سجلات التشغيل"), |ui| {
                             ui.text_edit_singleline(&mut self.s.logs_dir);
-                            if ui.button("Open logs folder").clicked() {
+                            if ui.button(tr(&lang, "Open logs folder", "فتح مجلد السجلات")).clicked() {
                                 self.open_logs();
                             }
                         });
-                        card(ui, "Developer", |ui| {
-                            ui.checkbox(&mut self.s.dev_mode, "Developer mode — show the Tests menu (Test 1, Test 2, …)");
+                        card(ui, &tr(&lang, "Developer", "المطوّر"), |ui| {
+                            ui.checkbox(&mut self.s.dev_mode, tr(&lang, "Developer mode — show the Tests menu (Test 1, Test 2, …)", "وضع المطوّر — إظهار قائمة الاختبارات"));
                         });
                     }
                     _ => {
-                        card(ui, "Developer tests", |ui| {
-                            ui.label(RichText::new("Each test runs your current settings plus its own switches, with its own log (test-1-run.log, …). New changes are tried here before they go into the normal settings.").weak());
+                        card(ui, &tr(&lang, "Developer tests", "اختبارات المطوّر"), |ui| {
+                            ui.label(RichText::new(tr(&lang, "Each test runs your current settings plus its own switches, with its own log (test-1-run.log, …). New changes are tried here before they go into the normal settings.", "يشغّل كل اختبار إعداداتك الحالية مع خياراته الإضافية ويحفظ النتيجة في سجل مستقل.")).weak());
                         });
                         let mut run: Option<usize> = None;
                         let mut remove: Option<usize> = None;
@@ -1965,26 +2056,26 @@ impl eframe::App for App {
                             let t = &mut self.s.tests[i];
                             card(ui, &t.name.clone(), |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label("Name");
+                                    ui.label(tr(&lang, "Name", "الاسم"));
                                     ui.text_edit_singleline(&mut t.name);
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Notes");
+                                    ui.label(tr(&lang, "Notes", "ملاحظات"));
                                     ui.text_edit_singleline(&mut t.notes);
                                 });
-                                ui.label("Switches (VICTORY_NAME=value, separated by spaces):");
+                                ui.label(tr(&lang, "Switches (VICTORY_NAME=value, separated by spaces):", "خيارات الاختبار — افصل القيم بمسافة"));
                                 ui.add(egui::TextEdit::multiline(&mut t.extra).desired_rows(2).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace));
                                 ui.horizontal(|ui| {
                                     if ui.add(egui::Button::new(RichText::new(format!("▶  Run {}", t.name)).strong()).fill(Color32::from_rgb(120, 60, 200))).clicked() {
                                         run = Some(i);
                                     }
-                                    if count > 1 && ui.button("Remove").clicked() {
+                                    if count > 1 && ui.button(tr(&lang, "Remove", "حذف")).clicked() {
                                         remove = Some(i);
                                     }
                                 });
                             });
                         }
-                        if ui.button("+ Add a test").clicked() {
+                        if ui.button(tr(&lang, "+ Add a test", "إضافة اختبار")).clicked() {
                             let n = self.s.tests.len() + 1;
                             self.s.tests.push(TestProfile { name: format!("Test {n}"), ..Default::default() });
                         }

@@ -33,21 +33,21 @@ pub struct GameItem {
 
 #[rustfmt::skip]
 pub const GAME_ITEMS: &[GameItem] = &[
-    GameItem { var: "VICTORY_MENU_CONSOLE", en: "Console", ar: "وضع الجهاز", values: &[("series-x", "Series X (more detail)", "Series X (تفاصيل أكثر)"), ("series-s", "Series S (lighter)", "Series S (أخف)")] },
-    GameItem { var: "VICTORY_MENU_RES", en: "Series X picture", ar: "دقة Series X", values: &[("1440", "2560x1440", "2560x1440"), ("1080to1440", "1080p to 1440p (lighter)", "من 1080p إلى 1440p (أخف)"), ("4k", "3840x2160 (heaviest)", "3840x2160 (الأثقل)")] },
-    GameItem { var: "VICTORY_MENU_DLSS", en: "DLSS", ar: "DLSS", values: &[("quality", "Quality", "الجودة"), ("balanced", "Balanced", "متوازن"), ("performance", "Performance", "الأداء"), ("dlaa", "DLAA (native, heaviest)", "DLAA (بدون تصغير، الأثقل)"), ("off", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_MENU_FRAMEGEN", en: "Frame generation", ar: "توليد الإطارات", values: &[("2", "2x", "2x"), ("0", "Off", "إيقاف"), ("3", "3x", "3x"), ("4", "4x", "4x")] },
+    GameItem { var: "VICTORY_MENU_CONSOLE", en: "Console", ar: "نسخة الجهاز", values: &[("series-x", "Series X (more detail)", "Series X (تفاصيل أكثر)"), ("series-s", "Series S (lighter)", "Series S (أخف على الجهاز)")] },
+    GameItem { var: "VICTORY_MENU_RES", en: "Series X picture", ar: "دقة العرض على Series X", values: &[("1440", "2560x1440", "2560x1440"), ("1080to1440", "1080p to 1440p (lighter)", "من 1080p إلى 1440p (أخف)"), ("4k", "3840x2160 (heaviest)", "3840x2160 (الأثقل)")] },
+    GameItem { var: "VICTORY_MENU_DLSS", en: "DLSS", ar: "DLSS", values: &[("quality", "Quality", "جودة الصورة"), ("balanced", "Balanced", "متوازن"), ("performance", "Performance", "أداء أعلى"), ("dlaa", "DLAA (native, heaviest)", "DLAA (بدون تصغير، الأثقل)"), ("off", "Off", "تعطيل")] },
+    GameItem { var: "VICTORY_MENU_FRAMEGEN", en: "Frame generation", ar: "توليد الإطارات", values: &[("2", "2x", "2x"), ("0", "Off", "تعطيل"), ("3", "3x", "3x"), ("4", "4x", "4x")] },
     GameItem { var: "VICTORY_MENU_FG_TYPE", en: "Frame generation type", ar: "نوع توليد الإطارات", values: &[("auto", "Auto", "تلقائي"), ("dlss", "DLSS (RTX 40/50)", "DLSS (RTX 40/50)"), ("fsr", "FSR 3 (older cards)", "FSR 3 (للكروت الأقدم)")] },
-    GameItem { var: "VICTORY_MENU_FPS", en: "Frame rate cap", ar: "حد معدل الإطارات", values: &[("120", "120", "120"), ("1000", "None", "بدون حد"), ("60", "60", "60"), ("30", "30 (the game's)", "30 (حد اللعبة)")] },
+    GameItem { var: "VICTORY_MENU_FPS", en: "Frame rate cap", ar: "الحد الأقصى لمعدل الإطارات", values: &[("120", "120", "120"), ("1000", "None", "بدون حد"), ("60", "60", "60"), ("30", "30 (the game's)", "30 (حد اللعبة)")] },
     GameItem { var: "VICTORY_DLSS_PRESET", en: "DLSS model", ar: "نموذج DLSS", values: &[("", "Default", "الافتراضي"), ("k", "K", "K"), ("j", "J", "J"), ("m", "M", "M"), ("l", "L", "L")] },
-    GameItem { var: "VICTORY_FULLSCREEN", en: "Fullscreen (no border)", ar: "ملء الشاشة (بدون إطار)", values: &[("1", "On", "تشغيل"), ("", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_FPS_LINE", en: "FPS at the top", ar: "عرض معدل الإطارات", values: &[("1", "On", "تشغيل"), ("0", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_MOUSE_CAPTURE", en: "Mouse capture", ar: "حصر مؤشر الفأرة", values: &[("", "Off", "إيقاف"), ("1", "On", "تشغيل")] },
-    GameItem { var: "VICTORY_IME_ENGLISH", en: "English keyboard", ar: "لوحة مفاتيح إنجليزية", values: &[("", "Off", "إيقاف"), ("1", "On", "تشغيل")] },
-    GameItem { var: "VICTORY_AMBIENT", en: "Light estimate", ar: "تقدير الإضاءة", values: &[("0.8", "0.8", "0.8"), ("1", "1", "1"), ("0.5", "0.5", "0.5"), ("", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_AMBIENT_SPECULAR", en: "Reflection estimate", ar: "تقدير الانعكاسات", values: &[("1", "On", "تشغيل"), ("", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_AMBIENT_AIR", en: "Fog cap", ar: "حد الضباب", values: &[("1.5", "1.5", "1.5"), ("1", "1", "1"), ("2", "2", "2"), ("", "None", "بدون")] },
-    GameItem { var: "VICTORY_WATER_LIGHT", en: "Water light", ar: "إضاءة الماء", values: &[("", "On", "تشغيل"), ("0", "Off", "إيقاف")] },
+    GameItem { var: "VICTORY_FULLSCREEN", en: "Fullscreen (no border)", ar: "ملء الشاشة (بلا حدود)", values: &[("1", "On", "تشغيل"), ("", "Off", "تعطيل")] },
+    GameItem { var: "VICTORY_FPS_LINE", en: "FPS at the top", ar: "عرض معدل الإطارات", values: &[("1", "On", "تشغيل"), ("0", "Off", "تعطيل")] },
+    GameItem { var: "VICTORY_MOUSE_CAPTURE", en: "Mouse capture", ar: "إبقاء المؤشر داخل نافذة اللعبة", values: &[("", "Off", "تعطيل"), ("1", "On", "تشغيل")] },
+    GameItem { var: "VICTORY_IME_ENGLISH", en: "English keyboard", ar: "لوحة مفاتيح إنجليزية", values: &[("", "Off", "تعطيل"), ("1", "On", "تشغيل")] },
+    GameItem { var: "VICTORY_AMBIENT", en: "Light estimate", ar: "الإضاءة التقريبية", values: &[("0.8", "0.8", "0.8"), ("1", "1", "1"), ("0.5", "0.5", "0.5"), ("", "Off", "تعطيل")] },
+    GameItem { var: "VICTORY_AMBIENT_SPECULAR", en: "Reflection estimate", ar: "تقدير الانعكاسات", values: &[("1", "On", "تشغيل"), ("", "Off", "تعطيل")] },
+    GameItem { var: "VICTORY_AMBIENT_AIR", en: "Fog cap", ar: "الحد الأقصى للضباب", values: &[("1.5", "1.5", "1.5"), ("1", "1", "1"), ("2", "2", "2"), ("", "None", "بدون")] },
+    GameItem { var: "VICTORY_WATER_LIGHT", en: "Water light", ar: "إضاءة الماء", values: &[("", "On", "تشغيل"), ("0", "Off", "تعطيل")] },
 ];
 
 pub fn value<'a>(game: &'a BTreeMap<String, String>, var: &str) -> &'a str {
