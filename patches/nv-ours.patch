@@ -293,10 +293,10 @@ index d6c743f..a7ce89c 100644
      let mut options = abi::DlssOptions::new(mode, output, plan.asked.preset);
      options.pre_exposure = if pre_exposure > 0.0 { pre_exposure } else { 1.0 };
 diff --git a/scripts/play-foxhound.ps1 b/scripts/play-foxhound.ps1
-index 2d3ed3e..c8a5216 100644
+index 2d3ed3e..0474e9c 100644
 --- a/scripts/play-foxhound.ps1
 +++ b/scripts/play-foxhound.ps1
-@@ -44,6 +44,9 @@ param(
+@@ -44,9 +44,14 @@ param(
      # Every shader and the loading pipelines made first (`victory preload`), then the game; the F1 menu's
      # PRELOAD SHADERS starts this again with it.
      [switch]$Preload,
@@ -306,7 +306,12 @@ index 2d3ed3e..c8a5216 100644
      [hashtable]$More = @{}
  )
  $repo = Split-Path $PSScriptRoot -Parent
-@@ -192,6 +195,11 @@ try {
++# LOCAL: victory.exe logs on stderr; a caller with $ErrorActionPreference = 'Stop' made Windows PowerShell end at its first line
++$ErrorActionPreference = 'Continue'
+ # The F1 menu's "PRELOAD SHADERS" restarts this with -Preload (and VICTORY_PRELOAD=1, read here before the
+ # switches below are cleared).
+ $preload = $Preload -or $env:VICTORY_PRELOAD -eq '1'
+@@ -192,6 +197,11 @@ try {
          $said = 'Preload {0} after {1:N1} min. Starting the game.' -f $how, ((Get-Date) - $began).TotalMinutes
          $writer.WriteLine("# $said"); Write-Host $said
      }
