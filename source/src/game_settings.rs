@@ -3,52 +3,224 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 
-/// Our fixes, measured here, given to every start (and kept in the F1 menu's file).
-pub const FIXED: &[(&str, &str)] = &[
-    // Title buffer copies in card memory (copying back 22 -> 13 ms)
-    ("VICTORY_CARD_BUFFERS_MB", "2048"),
-    // A cold cache fills faster
-    ("VICTORY_PIPELINE_WORKERS", "14"),
-    // Their memory stack off: on, new memory was waited for 51,000 times, 18 s, 12 fps, the card 41% busy
-    ("VICTORY_SLOT_EVICT", "0"),
-    ("VICTORY_ALLOCATOR_TRIM", "0"),
-    ("VICTORY_BUDGET_PACK", "0"),
-    // The water's two tiled volumetrics (wave64 compute): on NVIDIA they left dark squares on the sea
-    // where boats pass; left out, the water is clean (our patch makes the switch work in release)
-    (
-        "VICTORY_SKIP_PIPELINES",
-        "5dc3b25986622949,6f225b641c5b0708",
-    ),
-];
-
-/// A setting of the game's F1 menu, chosen in Sunline: its variable, its name (English, Arabic) and
-/// its values (value, English, Arabic). The first value is ours. Left out on purpose: the ones that
-/// caused problems here (ray tracing, the constants heap in place, thin lists and the like).
-pub struct GameItem {
-    pub var: &'static str,
+/// One of our patches, shown with an on/off switch in Advanced > Patches. `env` holds the variables
+/// it sets when on; when off they are left out, so VIctory-NVIDIA's own default applies.
+pub struct Patch {
+    pub key: &'static str,
     pub en: &'static str,
     pub ar: &'static str,
-    pub values: &'static [(&'static str, &'static str, &'static str)],
+    pub desc_en: &'static str,
+    pub desc_ar: &'static str,
+    pub env: &'static [(&'static str, &'static str)],
+    pub default_on: bool,
+    /// Measured to cause problems here: shown with a warning.
+    pub risky: bool,
 }
 
 #[rustfmt::skip]
-pub const GAME_ITEMS: &[GameItem] = &[
-    GameItem { var: "VICTORY_MENU_CONSOLE", en: "Console", ar: "وضع الجهاز", values: &[("series-x", "Series X (more detail)", "Series X (تفاصيل أكثر)"), ("series-s", "Series S (lighter)", "Series S (أخف)")] },
-    GameItem { var: "VICTORY_MENU_RES", en: "Series X picture", ar: "دقة Series X", values: &[("1440", "2560x1440", "2560x1440"), ("1080to1440", "1080p to 1440p (lighter)", "من 1080p إلى 1440p (أخف)"), ("4k", "3840x2160 (heaviest)", "3840x2160 (الأثقل)")] },
-    GameItem { var: "VICTORY_MENU_DLSS", en: "DLSS", ar: "DLSS", values: &[("quality", "Quality", "الجودة"), ("balanced", "Balanced", "متوازن"), ("performance", "Performance", "الأداء"), ("dlaa", "DLAA (native, heaviest)", "DLAA (بدون تصغير، الأثقل)"), ("off", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_MENU_FRAMEGEN", en: "Frame generation", ar: "توليد الإطارات", values: &[("2", "2x", "2x"), ("0", "Off", "إيقاف"), ("3", "3x", "3x"), ("4", "4x", "4x")] },
-    GameItem { var: "VICTORY_MENU_FG_TYPE", en: "Frame generation type", ar: "نوع توليد الإطارات", values: &[("auto", "Auto", "تلقائي"), ("dlss", "DLSS (RTX 40/50)", "DLSS (RTX 40/50)"), ("fsr", "FSR 3 (older cards)", "FSR 3 (للكروت الأقدم)")] },
-    GameItem { var: "VICTORY_MENU_FPS", en: "Frame rate cap", ar: "حد معدل الإطارات", values: &[("120", "120", "120"), ("1000", "None", "بدون حد"), ("60", "60", "60"), ("30", "30 (the game's)", "30 (حد اللعبة)")] },
-    GameItem { var: "VICTORY_DLSS_PRESET", en: "DLSS model", ar: "نموذج DLSS", values: &[("", "Default", "الافتراضي"), ("k", "K", "K"), ("j", "J", "J"), ("m", "M", "M"), ("l", "L", "L")] },
-    GameItem { var: "VICTORY_FULLSCREEN", en: "Fullscreen (no border)", ar: "ملء الشاشة (بدون إطار)", values: &[("1", "On", "تشغيل"), ("", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_FPS_LINE", en: "FPS at the top", ar: "عرض معدل الإطارات", values: &[("1", "On", "تشغيل"), ("0", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_MOUSE_CAPTURE", en: "Mouse capture", ar: "حصر مؤشر الفأرة", values: &[("", "Off", "إيقاف"), ("1", "On", "تشغيل")] },
-    GameItem { var: "VICTORY_IME_ENGLISH", en: "English keyboard", ar: "لوحة مفاتيح إنجليزية", values: &[("", "Off", "إيقاف"), ("1", "On", "تشغيل")] },
-    GameItem { var: "VICTORY_AMBIENT", en: "Light estimate", ar: "تقدير الإضاءة", values: &[("0.8", "0.8", "0.8"), ("1", "1", "1"), ("0.5", "0.5", "0.5"), ("", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_AMBIENT_SPECULAR", en: "Reflection estimate", ar: "تقدير الانعكاسات", values: &[("1", "On", "تشغيل"), ("", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_AMBIENT_AIR", en: "Fog cap", ar: "حد الضباب", values: &[("1.5", "1.5", "1.5"), ("1", "1", "1"), ("2", "2", "2"), ("", "None", "بدون")] },
-    GameItem { var: "VICTORY_WATER_LIGHT", en: "Water light", ar: "إضاءة الماء", values: &[("", "On", "تشغيل"), ("0", "Off", "إيقاف")] },
+pub const PATCHES: &[Patch] = &[
+    Patch { key: "ready", en: "Build shaders before the game starts", ar: "بناء الشيدرات قبل بدء اللعبة",
+        desc_en: "Builds the shaders of places you already visited before the game opens, so they show at once instead of popping in. Quick after the first time.",
+        desc_ar: "يبني شيدرات الأماكن اللي زرتها قبل ما تفتح اللعبة، فتظهر مباشرة بدل ما تتأخر. سريع بعد أول مرة.",
+        env: &[], default_on: true, risky: false },
+    Patch { key: "card_buffers", en: "Game buffers in graphics card memory (2 GB)", ar: "ذاكرة مؤقتة للعبة داخل ذاكرة الكرت (2 جيجا)",
+        desc_en: "Keeps copies of the game's buffers in the card's own memory. Copying data back went from 22 to 13 ms a frame.",
+        desc_ar: "يحفظ نسخ من بيانات اللعبة في ذاكرة كرت الشاشة نفسها. وقت نسخ البيانات نزل من 22 إلى 13 ملي ثانية لكل فريم.",
+        env: &[("VICTORY_CARD_BUFFERS_MB", "2048")], default_on: true, risky: false },
+    Patch { key: "workers", en: "14 shader build workers", ar: "14 عامل لبناء الشيدرات",
+        desc_en: "Uses more processor threads to build shaders, so a new or cleared cache fills faster.",
+        desc_ar: "يستخدم أنوية أكثر من المعالج لبناء الشيدرات، فيتجهّز الكاش الجديد أسرع.",
+        env: &[("VICTORY_PIPELINE_WORKERS", "14")], default_on: true, risky: false },
+    Patch { key: "memory_stack_off", en: "Turn off the new memory manager", ar: "إيقاف مدير الذاكرة الجديد",
+        desc_en: "VIctory-NVIDIA's memory manager (slot eviction, allocator trim, budget packing) made the game wait for memory 51,000 times in one session: 12 fps. Off here.",
+        desc_ar: "مدير الذاكرة الجديد في VIctory-NVIDIA خلّى اللعبة تنتظر الذاكرة 51 ألف مرة في جلسة وحدة، ونزلت الفريمات لـ 12. هذا الإصلاح يطفّيه.",
+        env: &[("VICTORY_SLOT_EVICT", "0"), ("VICTORY_ALLOCATOR_TRIM", "0"), ("VICTORY_BUDGET_PACK", "0")], default_on: true, risky: false },
+    Patch { key: "skip_water", en: "Fix dark squares on the sea", ar: "إصلاح المربعات الغامقة على البحر",
+        desc_en: "Leaves out two water shaders that draw dark squares behind boats on NVIDIA cards. The wake behind boats may look simpler.",
+        desc_ar: "يتخطّى شيدرين للماء يرسمون مربعات غامقة ورا القوارب على كروت NVIDIA. ممكن أثر الموج ورا القارب يصير أبسط.",
+        env: &[("VICTORY_SKIP_PIPELINES", "5dc3b25986622949,6f225b641c5b0708")], default_on: true, risky: false },
+    Patch { key: "no_wait_resident", en: "Don't wait for new memory (test)", ar: "عدم انتظار الذاكرة الجديدة (تجربة)",
+        desc_en: "Experimental: may reduce stutter when entering a new scene. VIctory-NVIDIA's notes report one device-lost crash with it.",
+        desc_ar: "تجريبي: ممكن يقلّل التقطيع لما تدخل مشهد جديد. ملاحظات VIctory-NVIDIA تذكر إنه سبّب كراش (device lost) مرة.",
+        env: &[("VICTORY_WAIT_RESIDENT", "0")], default_on: false, risky: true },
+    Patch { key: "load_first", en: "Wait for every shader before drawing", ar: "انتظار كل الشيدرات قبل الرسم",
+        desc_en: "Nothing is drawn until its shader is ready. With this engine the long waits trip the game's watchdog: Not Responding, then a crash. Keep off.",
+        desc_ar: "ما يرسم أي شي إلا بعد ما يجهز الشيدر حقه. مع هذا المحرك الانتظار الطويل يخلّي اللعبة Not Responding وتكرش. خلّه مطفّى.",
+        env: &[("VICTORY_LOAD_FIRST", "1")], default_on: false, risky: true },
 ];
+
+/// Built into our VIctory-NVIDIA build (nv-ours.patch): always on, listed for information.
+#[rustfmt::skip]
+pub const BUILT_IN: &[(&str, &str, &str, &str)] = &[
+    ("Shader progress in the window title", "عدّاد الشيدرات في عنوان النافذة",
+     "The game window's title shows how many shaders are still being built.", "عنوان نافذة اللعبة يبيّن كم شيدر باقي ينبني."),
+    ("DLSS black screen fix", "إصلاح الشاشة السوداء مع DLSS",
+     "When the driver gives no DLSS mode for the picture size, DLAA is used instead of a black screen.", "إذا التعريف ما أعطى وضع DLSS يناسب دقة الصورة، يستخدم DLAA بدل الشاشة السوداء."),
+    ("Water fix in release builds", "تفعيل إصلاح الماء في النسخة العادية",
+     "Makes the shader skip list work outside diagnostic builds.", "يخلّي قائمة الشيدرات المتخطّاة تشتغل في النسخة العادية مو بس نسخة التشخيص."),
+    ("Launcher script fix", "إصلاح سكربت التشغيل",
+     "The launch script keeps going when VIctory writes its normal messages (they stopped it before).", "سكربت التشغيل يكمل لما VIctory يكتب رسايله العادية (كانت توقّفه قبل)."),
+];
+
+/// Every variable a patch can set: removed from the F1 file before the enabled ones are written.
+pub fn patch_keys() -> impl Iterator<Item = &'static str> {
+    PATCHES.iter().flat_map(|p| p.env.iter().map(|&(k, _)| k))
+}
+
+/// Whether a patch is on: chosen in Sunline, else its default.
+pub fn patch_on(chosen: &BTreeMap<String, bool>, key: &str) -> bool {
+    chosen
+        .get(key)
+        .copied()
+        .unwrap_or_else(|| PATCHES.iter().find(|p| p.key == key).is_some_and(|p| p.default_on))
+}
+
+/// The variables of the patches that are on.
+pub fn fixed(chosen: &BTreeMap<String, bool>) -> Vec<(&'static str, &'static str)> {
+    PATCHES
+        .iter()
+        .filter(|p| patch_on(chosen, p.key))
+        .flat_map(|p| p.env.iter().copied())
+        .collect()
+}
+
+/// The defaults, for the tests.
+#[cfg(test)]
+pub fn default_fixed() -> Vec<(&'static str, &'static str)> {
+    fixed(&BTreeMap::new())
+}
+
+/// A setting of the game's F1 menu, chosen in Sunline: its variable, section, name (English, Arabic),
+/// a short description, and its values (value, English, Arabic). The first value is ours (the same
+/// as the F1 menu's start values).
+pub struct GameItem {
+    pub var: &'static str,
+    pub section: u8,
+    pub en: &'static str,
+    pub ar: &'static str,
+    pub desc_en: &'static str,
+    pub desc_ar: &'static str,
+    pub values: &'static [(&'static str, &'static str, &'static str)],
+}
+
+/// Section names: (English, Arabic).
+pub const SECTIONS: &[(&str, &str)] = &[
+    ("Graphics", "الرسوم"),
+    ("Display and controls", "العرض والتحكم"),
+    ("Lighting", "الإضاءة"),
+    ("Engine switches (advanced)", "مفاتيح المحرك (متقدمة)"),
+];
+
+const ON_OFF: &[(&str, &str, &str)] = &[("1", "On", "تشغيل"), ("", "Off", "إيقاف")];
+const OFF_ON: &[(&str, &str, &str)] = &[("", "Off", "إيقاف"), ("1", "On", "تشغيل")];
+const STAGES: &[(&str, &str, &str)] = &[("2", "2", "2"), ("1", "1", "1"), ("0", "0 (off)", "0 (إيقاف)")];
+
+#[rustfmt::skip]
+pub const GAME_ITEMS: &[GameItem] = &[
+    // Graphics
+    GameItem { var: "VICTORY_MENU_CONSOLE", section: 0, en: "Console", ar: "نسخة الجهاز",
+        desc_en: "Which Xbox the game thinks it runs on. Series X has more detail; Series S is lighter.", desc_ar: "أي جهاز Xbox تحسب اللعبة إنها شغّالة عليه. Series X تفاصيل أكثر، و Series S أخف.",
+        values: &[("series-x", "Series X (more detail)", "Series X (تفاصيل أكثر)"), ("series-s", "Series S (lighter)", "Series S (أخف)")] },
+    GameItem { var: "VICTORY_MENU_RES", section: 0, en: "Series X picture", ar: "دقة الصورة على Series X",
+        desc_en: "The size the game draws at on Series X.", desc_ar: "الدقة اللي ترسم فيها اللعبة على Series X.",
+        values: &[("1440", "2560x1440", "2560x1440"), ("1080to1440", "1080p to 1440p (lighter)", "من 1080p إلى 1440p (أخف)"), ("4k", "3840x2160 (heaviest)", "3840x2160 (الأثقل)")] },
+    GameItem { var: "VICTORY_MENU_S_RES", section: 0, en: "Series S picture", ar: "دقة الصورة على Series S",
+        desc_en: "The size the game draws at on Series S; the picture shown is 1920x1080. Other than 720 sets the DLSS mode.", desc_ar: "الدقة اللي ترسم فيها اللعبة على Series S، والصورة المعروضة 1920x1080. أي خيار غير 720 يغيّر وضع DLSS.",
+        values: &[("720", "1280x720 (the game's)", "1280x720 (دقة اللعبة)"), ("1080", "1920x1080 (DLAA)", "1920x1080 (DLAA)"), ("626", "1113x626", "1113x626"), ("540", "960x540 (fastest)", "960x540 (الأسرع)")] },
+    GameItem { var: "VICTORY_MENU_DLSS", section: 0, en: "DLSS", ar: "DLSS",
+        desc_en: "NVIDIA's upscaler: draws smaller and rebuilds a sharp picture. Quality looks best; Performance is fastest.", desc_ar: "تقنية NVIDIA لرفع الدقة: ترسم بدقة أقل وتعيد بناء صورة حادة. الجودة أوضح، والأداء أسرع.",
+        values: &[("quality", "Quality", "الجودة"), ("balanced", "Balanced", "متوازن"), ("performance", "Performance", "الأداء"), ("dlaa", "DLAA (native, heaviest)", "DLAA (بدقة كاملة، الأثقل)"), ("off", "Off", "إيقاف")] },
+    GameItem { var: "VICTORY_DLSS_PRESET", section: 0, en: "DLSS model", ar: "نموذج DLSS",
+        desc_en: "Which DLSS AI model is used. Default lets the driver choose.", desc_ar: "أي نموذج ذكاء اصطناعي يستخدمه DLSS. الافتراضي يخلّي التعريف يختار.",
+        values: &[("", "Default", "الافتراضي"), ("k", "K", "K"), ("j", "J", "J"), ("m", "M", "M"), ("l", "L", "L")] },
+    GameItem { var: "VICTORY_MENU_FRAMEGEN", section: 0, en: "Frame generation", ar: "توليد الإطارات",
+        desc_en: "Adds generated frames between real ones: smoother picture, slightly more input delay. More than 2x needs an RTX 50.", desc_ar: "يضيف إطارات مولّدة بين الإطارات الحقيقية: حركة أنعم مع تأخير بسيط في الاستجابة. أكثر من 2x يحتاج RTX 50.",
+        values: &[("2", "2x", "2x"), ("0", "Off", "إيقاف"), ("3", "3x", "3x"), ("4", "4x", "4x"), ("5", "5x", "5x"), ("6", "6x (most)", "6x (الأعلى)")] },
+    GameItem { var: "VICTORY_MENU_FG_TYPE", section: 0, en: "Frame generation type", ar: "نوع توليد الإطارات",
+        desc_en: "DLSS frame generation on RTX 40/50; AMD FSR 3 on older cards (2x only). Auto picks.", desc_ar: "توليد إطارات DLSS على RTX 40/50، و FSR 3 من AMD على الكروت الأقدم (2x بس). التلقائي يختار.",
+        values: &[("auto", "Auto", "تلقائي"), ("dlss", "DLSS (RTX 40/50)", "DLSS (RTX 40/50)"), ("fsr", "FSR 3 (older cards)", "FSR 3 (للكروت الأقدم)")] },
+    GameItem { var: "VICTORY_MFG_UNLOCKER", section: 0, en: "MFG Unlocker (RTX 20/30)", ar: "MFG Unlocker (RTX 20/30)",
+        desc_en: "Someone else's mod for DLSS frame generation on RTX 20/30, unsupported by NVIDIA. Only `victory play` loads it: from Sunline this switch has no effect yet.", desc_ar: "مود من طرف ثاني لتوليد إطارات DLSS على RTX 20/30، و NVIDIA ما تدعمه. يشتغل بس لما تشغّل اللعبة بأمر victory play، فمن Sunline هذا الخيار ما له تأثير حالياً.",
+        values: OFF_ON },
+    GameItem { var: "VICTORY_MENU_FPS", section: 0, en: "Frame rate cap", ar: "الحد الأعلى للفريمات",
+        desc_en: "The most frames a second. 30 is the game's own rate.", desc_ar: "أعلى عدد فريمات في الثانية. 30 هو معدل اللعبة الأصلي.",
+        values: &[("120", "120", "120"), ("1000", "None", "بدون حد"), ("60", "60", "60"), ("30", "30 (the game's)", "30 (معدل اللعبة)")] },
+    // Display and controls
+    GameItem { var: "VICTORY_FULLSCREEN", section: 1, en: "Fullscreen (no border)", ar: "ملء الشاشة (بدون إطار)",
+        desc_en: "The game fills the screen in a borderless window.", desc_ar: "اللعبة تملأ الشاشة في نافذة بدون إطار.",
+        values: ON_OFF },
+    GameItem { var: "VICTORY_FPS_LINE", section: 1, en: "FPS at the top", ar: "الفريمات أعلى الشاشة",
+        desc_en: "Shows the frame rate at the top of the picture.", desc_ar: "يعرض عدد الفريمات أعلى الصورة.",
+        values: &[("1", "On", "تشغيل"), ("0", "Off", "إيقاف")] },
+    GameItem { var: "VICTORY_PANEL", section: 1, en: "Stats panel (F3)", ar: "لوحة الإحصائيات (F3)",
+        desc_en: "Shows the detailed stats panel from the start. F3 shows and hides it in the game.", desc_ar: "يعرض لوحة الإحصائيات المفصّلة من البداية. F3 يظهرها ويخفيها داخل اللعبة.",
+        values: &[("0", "Off", "إيقاف"), ("1", "On", "تشغيل")] },
+    GameItem { var: "VICTORY_MOUSE_CAPTURE", section: 1, en: "Mouse capture", ar: "حبس الماوس داخل اللعبة",
+        desc_en: "Keeps the mouse pointer inside the game window.", desc_ar: "يبقي مؤشر الماوس داخل نافذة اللعبة.",
+        values: OFF_ON },
+    GameItem { var: "VICTORY_IME_ENGLISH", section: 1, en: "English keyboard", ar: "كيبورد إنجليزي",
+        desc_en: "Switches the keyboard to English while the game has focus, so keys work with an Arabic layout.", desc_ar: "يحوّل الكيبورد للإنجليزي وأنت داخل اللعبة، عشان الأزرار تشتغل لو لغتك عربي.",
+        values: OFF_ON },
+    // Lighting
+    GameItem { var: "VICTORY_AMBIENT", section: 2, en: "Light estimate", ar: "تقدير الإضاءة",
+        desc_en: "Replaces the game's ray-traced indirect light with an estimate. Higher is brighter; off is darker indoors.", desc_ar: "يعوّض الإضاءة غير المباشرة (اللي تحتاج تتبّع الأشعة) بتقدير. الرقم الأعلى أفتح، والإيقاف يخلّي الأماكن المغلقة أظلم.",
+        values: &[("0.8", "0.8", "0.8"), ("1", "1", "1"), ("0.5", "0.5", "0.5"), ("", "Off", "إيقاف")] },
+    GameItem { var: "VICTORY_AMBIENT_SPECULAR", section: 2, en: "Reflection estimate", ar: "تقدير الانعكاسات",
+        desc_en: "Adds estimated reflections in place of ray-traced ones.", desc_ar: "يضيف انعكاسات تقديرية بدل انعكاسات تتبّع الأشعة.",
+        values: ON_OFF },
+    GameItem { var: "VICTORY_AMBIENT_AIR", section: 2, en: "Fog cap", ar: "حد الضباب",
+        desc_en: "Limits how thick the fog gets without ray tracing.", desc_ar: "يحدّ كثافة الضباب بدون تتبّع الأشعة.",
+        values: &[("1.5", "1.5", "1.5"), ("1", "1", "1"), ("2", "2", "2"), ("", "None", "بدون حد")] },
+    GameItem { var: "VICTORY_WATER_LIGHT", section: 2, en: "Water light", ar: "إضاءة الماء",
+        desc_en: "Lights the water surface correctly.", desc_ar: "يضيء سطح الماء بشكل صحيح.",
+        values: &[("", "On", "تشغيل"), ("0", "Off", "إيقاف")] },
+    GameItem { var: "VICTORY_BVH_BUILDER", section: 2, en: "Ray tracing (slow, broken)", ar: "تتبّع الأشعة (بطيء وفيه أخطاء)",
+        desc_en: "The game's own ray tracing. Much slower and still broken; keep off.", desc_ar: "تتبّع الأشعة حق اللعبة. أبطأ بكثير وفيه أخطاء، خلّه مطفّى.",
+        values: OFF_ON },
+    // Engine switches (advanced)
+    GameItem { var: "VICTORY_LEAVE_OUT", section: 3, en: "Heat haze and decal defrag", ar: "تموّج الحرارة وترتيب الملصقات",
+        desc_en: "Left out: the heat-haze pass (smeared blocks) and the decal heap's defrag (5.6 ms a frame).", desc_ar: "متخطّى: تأثير تموّج الحرارة (يطلع بقع ملطّخة) وترتيب ذاكرة الملصقات (5.6 ملي ثانية لكل فريم).",
+        values: &[("02384a60fda6f2d0,731a39171b568298", "Left out", "متخطّى"), ("", "Run (slower, smears)", "تشغيل (أبطأ، فيه تلطيخ)")] },
+    GameItem { var: "VICTORY_EARLY_DEPTH", section: 3, en: "Early depth test", ar: "اختبار العمق المبكر",
+        desc_en: "Skips hidden pixels before shading them, as the console does. Faster.", desc_ar: "يتخطّى البكسلات المخفية قبل تلوينها زي ما يسوي الجهاز. أسرع.",
+        values: ON_OFF },
+    GameItem { var: "VICTORY_WC_NO_BACK", section: 3, en: "Skip big copy-backs", ar: "تخطّي النسخ الكبيرة للمعالج",
+        desc_en: "Big shader writes stay on the card instead of being copied back (about 5 ms a frame faster).", desc_ar: "الكتابات الكبيرة من الشيدرات تبقى على الكرت بدل ما تنسخ للمعالج (أسرع بحوالي 5 ملي ثانية لكل فريم).",
+        values: ON_OFF },
+    GameItem { var: "VICTORY_SOFT_VIEWS", section: 3, en: "Soft views (no cut freezes)", ar: "عرض مرن (بدون تجمّد بين اللقطات)",
+        desc_en: "Avoids short freezes at cutscene cuts.", desc_ar: "يمنع التجمّد القصير عند تغيّر اللقطات في المشاهد السينمائية.",
+        values: &[("copies", "On", "تشغيل"), ("", "Off", "إيقاف")] },
+    GameItem { var: "VICTORY_TEXTURE_NO_WAIT", section: 3, en: "Texture no wait", ar: "عدم انتظار التكسترات",
+        desc_en: "Draws on while textures load instead of waiting (less stutter, textures may sharpen a moment later).", desc_ar: "يكمل الرسم وقت تحميل التكسترات بدل الانتظار (تقطيع أقل، وممكن التكستر يتوضّح بعد لحظة).",
+        values: ON_OFF },
+    GameItem { var: "VICTORY_RELAY", section: 3, en: "Relay (speed; may show triangles)", ar: "التمرير (سرعة؛ ممكن تطلع مثلثات)",
+        desc_en: "Passes the game's draw lists on in stages. 2 is fastest; lower it if stray triangles appear.", desc_ar: "يمرّر أوامر الرسم على مراحل. 2 الأسرع، نزّله إذا طلعت مثلثات غريبة.",
+        values: STAGES },
+    GameItem { var: "VICTORY_CARD_STEPS", section: 3, en: "Card steps", ar: "خطوات على الكرت",
+        desc_en: "Moves planning work onto the graphics card. 2 is fastest.", desc_ar: "ينقل بعض شغل التخطيط لكرت الشاشة. 2 الأسرع.",
+        values: STAGES },
+    GameItem { var: "VICTORY_INDIRECT_BATCH", section: 3, en: "Indirect batch", ar: "تجميع الأوامر غير المباشرة",
+        desc_en: "Groups the game's indirect draws together. 2 is fastest.", desc_ar: "يجمّع أوامر الرسم غير المباشرة مع بعض. 2 الأسرع.",
+        values: STAGES },
+    GameItem { var: "VICTORY_CARD_BUFFERS_MIN_KB", section: 3, en: "Card compares from (KB)", ar: "المقارنة على الكرت من (كيلوبايت)",
+        desc_en: "The smallest buffer compared on the graphics card instead of the processor.", desc_ar: "أصغر حجم بيانات يتقارن على كرت الشاشة بدل المعالج.",
+        values: &[("64", "64", "64"), ("1024", "1024", "1024")] },
+    GameItem { var: "VICTORY_PORT_CONSTANTS", section: 3, en: "Constants heap in place", ar: "قراءة الثوابت من مكانها",
+        desc_en: "The card reads the game's constants in place. Slower here (9.8 fps against 13.4); keep off.", desc_ar: "الكرت يقرأ ثوابت اللعبة من مكانها في الذاكرة. أبطأ عندنا (9.8 فريم بدل 13.4)، خلّه مطفّى.",
+        values: OFF_ON },
+    GameItem { var: "VICTORY_THIN", section: 3, en: "Thin lists (heads may be missing)", ar: "قوائم خفيفة (ممكن تختفي الرؤوس)",
+        desc_en: "Records the game's draw lists on our threads: faster on most PCs; on some, heads did not draw.", desc_ar: "يسجّل أوامر رسم اللعبة على أنوية البرنامج: أسرع في أغلب الأجهزة، وفي بعضها ما انرسمت الرؤوس.",
+        values: ON_OFF },
+    GameItem { var: "VICTORY_JOIN_PARTS", section: 3, en: "Join parts", ar: "دمج الأجزاء",
+        desc_en: "Joins small parts of the draw lists (goes with thin lists).", desc_ar: "يدمج الأجزاء الصغيرة من أوامر الرسم (يشتغل مع القوائم الخفيفة).",
+        values: &[("8", "8", "8"), ("", "1 (off)", "1 (إيقاف)")] },
+    GameItem { var: "VICTORY_ASYNC_SUBMIT", section: 3, en: "Async submit", ar: "إرسال غير متزامن",
+        desc_en: "Needed for frame generation only when thin lists are off.", desc_ar: "يحتاجه توليد الإطارات بس إذا القوائم الخفيفة مطفّية.",
+        values: OFF_ON },
+];
+
+/// The Series S picture sizes and the DLSS mode of each (the F1 menu keeps the two matched).
+pub const S_MODES: &[(&str, &str)] = &[("1080", "dlaa"), ("720", "quality"), ("626", "balanced"), ("540", "performance")];
 
 pub fn value<'a>(game: &'a BTreeMap<String, String>, var: &str) -> &'a str {
     game.get(var)
@@ -65,6 +237,8 @@ pub fn value<'a>(game: &'a BTreeMap<String, String>, var: &str) -> &'a str {
 pub fn option_visible(game: &BTreeMap<String, String>, key: &str) -> bool {
     match key {
         "VICTORY_MENU_RES" => value(game, "VICTORY_MENU_CONSOLE") == "series-x",
+        "VICTORY_MENU_S_RES" => value(game, "VICTORY_MENU_CONSOLE") == "series-s",
+        "VICTORY_MFG_UNLOCKER" => value(game, "VICTORY_MENU_FRAMEGEN") != "0",
         "VICTORY_MENU_FG_TYPE" => value(game, "VICTORY_MENU_FRAMEGEN") != "0",
         _ => true,
     }
@@ -90,11 +264,11 @@ pub fn adopt(game: &mut BTreeMap<String, String>, pending: &BTreeSet<String>, te
     }
 }
 
-pub fn render_menu(game: &BTreeMap<String, String>, text: &str) -> String {
+pub fn render_menu(game: &BTreeMap<String, String>, fixed: &[(&str, &str)], text: &str) -> String {
     let ours = GAME_ITEMS
         .iter()
         .map(|item| (item.var, value(game, item.var)))
-        .chain(FIXED.iter().copied())
+        .chain(fixed.iter().copied())
         .collect::<Vec<_>>();
     let mut output = Vec::new();
     for line in text.lines() {
@@ -102,7 +276,7 @@ pub fn render_menu(game: &BTreeMap<String, String>, text: &str) -> String {
             .split_once('=')
             .map(|(key, _)| key.trim())
             .unwrap_or("");
-        if ours.iter().any(|(ours, _)| *ours == key) {
+        if ours.iter().any(|(ours, _)| *ours == key) || patch_keys().any(|k| k == key) {
             continue;
         }
         output.push(line.into());
@@ -167,14 +341,14 @@ mod tests {
         let game = BTreeMap::from([("VICTORY_MENU_FPS".into(), "60".into())]);
         let text =
             "# user note\nVICTORY_TEST_CUSTOM=yes\nVICTORY_MENU_FPS=120\nVICTORY_SLOT_EVICT=1\n";
-        let output = render_menu(&game, text);
+        let output = render_menu(&game, &default_fixed(), text);
         assert!(output.contains("# user note"));
         assert!(output.contains("VICTORY_TEST_CUSTOM=yes"));
         assert!(output.contains("VICTORY_MENU_FPS=60"));
         for key in GAME_ITEMS
             .iter()
             .map(|item| item.var)
-            .chain(FIXED.iter().map(|&(key, _)| key))
+            .chain(default_fixed().iter().map(|&(key, _)| key))
         {
             assert_eq!(
                 output
@@ -184,12 +358,27 @@ mod tests {
                 1
             );
         }
-        for &(key, expected) in FIXED {
+        for (key, expected) in default_fixed() {
             assert!(output
                 .lines()
                 .any(|line| line == format!("{key}={expected}")));
         }
-        assert_eq!(render_menu(&game, &output), output);
+        assert_eq!(render_menu(&game, &default_fixed(), &output), output);
+    }
+
+    #[test]
+    fn a_patch_switched_off_leaves_the_f1_file() {
+        let game = BTreeMap::new();
+        let off = BTreeMap::from([("memory_stack_off".to_string(), false)]);
+        let text = "VICTORY_SLOT_EVICT=0\nVICTORY_BUDGET_PACK=0\nVICTORY_TEST_CUSTOM=yes\n";
+        let output = render_menu(&game, &fixed(&off), text);
+        assert!(!output.contains("VICTORY_SLOT_EVICT"));
+        assert!(!output.contains("VICTORY_BUDGET_PACK"));
+        assert!(output.contains("VICTORY_TEST_CUSTOM=yes"));
+        assert!(output.contains("VICTORY_SKIP_PIPELINES=5dc3b25986622949,6f225b641c5b0708"));
+        assert!(!output.contains("VICTORY_LOAD_FIRST"));
+        let on = BTreeMap::from([("no_wait_resident".to_string(), true)]);
+        assert!(render_menu(&game, &fixed(&on), "").contains("VICTORY_WAIT_RESIDENT=0"));
     }
 
     #[test]
