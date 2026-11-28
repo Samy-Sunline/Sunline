@@ -1,0 +1,45 @@
+name: Stage Sunline offline release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Reassemble and verify the offline ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag='v2.1.0'
+          name="Sunline-$tag.zip"
+          checksum='631db2a55a1353ad095883015429109617826d1fb16682cb490f45e6ae8b3127'
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/releases?per_page=100" > releases.json
+          id=$(jq -er --arg tag "$tag" '
+            [.[] | select(.draft and .tag_name == $tag)
+              | select(([.assets[] | select(.state == "uploaded" and
+                (.name | test("^sunline-transfer-0[1-8]\\.part$")))] | length) == 8)]
+            | if length == 1 then .[0].id else error("Expected one complete transfer draft") end
+          ' releases.json)
+          gh api "$repo/releases/$id" > draft.json
+          for number in 01 02 03 04 05 06 07 08; do
+            part="sunline-transfer-$number.part"
+            asset=$(jq -er --arg part "$part" '.assets[] | select(.name == $part and .state == "uploaded") | .id' draft.json)
+            gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$asset" >> "$name"
+          done
+          printf '%s  %s\n' "$checksum" "$name" | sha256sum -c -
+          unzip -tq "$name"
+          gh api --method PATCH "$repo/releases/$id" -f 'target_commitish=7ecd2156c2221c9c389b1a3ae1c54117fd452628' --silent
+          curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/zip' \
+            --data-binary "@$name" "https://uploads.github.com/$repo/releases/$id/assets?name=$name" > uploaded.json
+          jq -e --arg name "$name" --arg digest "sha256:$checksum" \
+            '.name == $name and .state == "uploaded" and .digest == $digest' uploaded.json > /dev/null
+          mapfile -t parts < <(jq -r '.assets[] | select(.name | test("^sunline-transfer-0[1-8]\\.part$")) | .id' draft.json)
+          for asset in "${parts[@]}"; do
+            gh api --method DELETE "$repo/releases/assets/$asset" --silent
+          done
