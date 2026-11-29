@@ -1,5 +1,5 @@
 diff --git a/apps/victory/src/main.rs b/apps/victory/src/main.rs
-index b7ee76f..3291a4f 100644
+index b7ee76fd..4e8643fc 100644
 --- a/apps/victory/src/main.rs
 +++ b/apps/victory/src/main.rs
 @@ -298,6 +298,11 @@ enum Command {
@@ -35,8 +35,19 @@ index b7ee76f..3291a4f 100644
          Command::Preload { paths, jobs } => {
              // The launcher and the F1 menu's restart pass it as a switch.
              let jobs = jobs
+@@ -526,6 +545,10 @@ fn main() -> Result<()> {
+             title_args,
+         } => {
+             victory_hle::runtime::set_title_args(title_args);
++            // F1's MFG UNLOCKER from a launcher script (Sunline): VICTORY_MFG_UNLOCKER_DLL names the
++            // mod's DLL; loaded before the layer makes its device or loads Streamline, as `play` does.
++            #[cfg(windows)]
++            play::load_mfg();
+             run::run(&exe, unimplemented, strict, execute, console)
+         }
+         #[cfg(all(windows, feature = "diagnostics"))]
 diff --git a/apps/victory/src/play.rs b/apps/victory/src/play.rs
-index 141e932..194ba7e 100644
+index 141e932d..194ba7e0 100644
 --- a/apps/victory/src/play.rs
 +++ b/apps/victory/src/play.rs
 @@ -102,6 +102,12 @@ const SETTINGS: &[(&str, &str)] = &[
@@ -53,7 +64,7 @@ index 141e932..194ba7e 100644
      ("VICTORY_EARLY_DEPTH", "1"),
      // Left out: the decal heap's defragmentation and the heat-haze pass
 diff --git a/apps/victory/src/translate.rs b/apps/victory/src/translate.rs
-index a86ab3e..5617ebc 100644
+index a86ab3e6..5617ebc2 100644
 --- a/apps/victory/src/translate.rs
 +++ b/apps/victory/src/translate.rs
 @@ -203,9 +203,16 @@ pub fn warm(paths: Vec<PathBuf>, file: &Path, jobs: Option<usize>) -> Result<()>
@@ -75,7 +86,7 @@ index a86ab3e..5617ebc 100644
                              if n.is_multiple_of(1000) {
                                  println!("warm-up      {n} shaders so far, {:.0} s", began.elapsed().as_secs_f64());
 diff --git a/apps/victory/src/warm.rs b/apps/victory/src/warm.rs
-index 6d3ee9f..acf198f 100644
+index 6d3ee9fa..acf198f2 100644
 --- a/apps/victory/src/warm.rs
 +++ b/apps/victory/src/warm.rs
 @@ -105,10 +105,8 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
@@ -134,7 +145,7 @@ index 6d3ee9f..acf198f 100644
      m.lock().unwrap_or_else(|e| e.into_inner())
  }
 diff --git a/crates/victory-gpu/src/capture.rs b/crates/victory-gpu/src/capture.rs
-index 937f560..53075db 100644
+index 937f5600..53075db7 100644
 --- a/crates/victory-gpu/src/capture.rs
 +++ b/crates/victory-gpu/src/capture.rs
 @@ -47,7 +47,36 @@ pub(crate) fn listed(n: u64) -> bool {
@@ -208,7 +219,7 @@ index 937f560..53075db 100644
          } else {
              tracing::info!(format = f.Format.0, ?resource, "target not dumped: format");
 diff --git a/crates/victory-gpu/src/descriptor/host.rs b/crates/victory-gpu/src/descriptor/host.rs
-index d331dd4..7c05255 100644
+index d331dd46..7c05255d 100644
 --- a/crates/victory-gpu/src/descriptor/host.rs
 +++ b/crates/victory-gpu/src/descriptor/host.rs
 @@ -482,6 +482,14 @@ fn neutral() -> Option<&'static ID3D12Resource> {
@@ -291,7 +302,7 @@ index d331dd4..7c05255 100644
              drop(held);
              self.unmake_stale(index, stale);
 diff --git a/crates/victory-gpu/src/draw.rs b/crates/victory-gpu/src/draw.rs
-index e3a7be8..9378102 100644
+index e3a7be8b..93781024 100644
 --- a/crates/victory-gpu/src/draw.rs
 +++ b/crates/victory-gpu/src/draw.rs
 @@ -1770,7 +1770,6 @@ impl State {
@@ -411,7 +422,7 @@ index e3a7be8..9378102 100644
              if tracing::enabled!(tracing::Level::DEBUG)
                  && let Some(t) = crate::resource::host_resource(*resource as This)
 diff --git a/crates/victory-gpu/src/host.rs b/crates/victory-gpu/src/host.rs
-index 6671067..6525a94 100644
+index 66710676..6525a949 100644
 --- a/crates/victory-gpu/src/host.rs
 +++ b/crates/victory-gpu/src/host.rs
 @@ -6105,7 +6105,7 @@ impl Host {
@@ -485,8 +496,33 @@ index 6671067..6525a94 100644
      pub(crate) fn video_memory(&self) -> Option<[u64; 4]> {
          let adapter = self.adapter.as_ref()?;
          let mut own = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
+diff --git a/crates/victory-gpu/src/host/menu.rs b/crates/victory-gpu/src/host/menu.rs
+index 906674ed..b9283321 100644
+--- a/crates/victory-gpu/src/host/menu.rs
++++ b/crates/victory-gpu/src/host/menu.rs
+@@ -92,7 +92,7 @@ fn shown_name(name: &str) -> String {
+ const MFG: &str = "VICTORY_MFG_UNLOCKER";
+ const ABOUT_MFG: [&str; 3] = [
+     "A MOD, NOT OURS: DLSS FRAME GEN ON RTX 20 AND 30 CARDS.",
+-    "ON: DOWNLOADED FROM ITS GITHUB AT THE NEXT START, THEN RUN.",
++    "AUTO: ON THOSE CARDS WITH FRAME GEN ON (SUNLINE HAS IT).",
+     "NVIDIA DOES NOT SUPPORT IT. IF THE GAME FAILS, TURN IT OFF.",
+ ];
+ /// The DLSS setting, and what is said while it is picked on in a start without NVIDIA's files.
+@@ -152,8 +152,9 @@ const ITEMS: &[Item] = &[
+     Item { var: "VICTORY_MENU_FRAMEGEN", label: "FRAME GENERATION", values: &[("0", "OFF"), ("2", "2X"), ("3", "3X"), ("4", "4X"), ("5", "5X"), ("6", "6X (MOST)")], live: false },
+     // DLSS Frame Generation where it runs (RTX 40 and later), else AMD's FSR 3 (2X only).
+     Item { var: "VICTORY_MENU_FG_TYPE", label: "FRAME GEN TYPE", values: &[("auto", "AUTO"), ("dlss", "DLSS"), ("fsr", "FSR 3 (OLDER CARDS)")], live: false },
+-    // Someone else's mod (apps\victory\src\play.rs): downloaded at the next start, then loaded.
+-    Item { var: MFG, label: "MFG UNLOCKER (MOD, RTX 20/30)", values: UNSET_ON, live: false },
++    // Someone else's mod (apps\victory\src\play.rs; Sunline ships it): auto, on RTX 20/30 cards
++    // with frame generation on (scripts\play-foxhound.ps1).
++    Item { var: MFG, label: "MFG UNLOCKER (MOD, RTX 20/30)", values: &[("", "AUTO"), ("1", "ON"), ("0", "OFF")], live: false },
+     Item { var: "VICTORY_MENU_FPS", label: "FRAME RATE CAP", values: &[("1000", "NONE"), ("120", "120"), ("60", "60"), ("30", "30 (THE GAME)")], live: false },
+     Item { var: "VICTORY_FPS_LINE", label: "FPS AT THE TOP", values: &[("1", "ON"), ("0", "OFF")], live: true },
+     Item { var: "VICTORY_PANEL", label: "STATS PANEL (F3)", values: &[("0", "OFF"), ("1", "ON")], live: true },
 diff --git a/crates/victory-gpu/src/pipeline.rs b/crates/victory-gpu/src/pipeline.rs
-index f8cd628..6a49548 100644
+index f8cd6284..6a495483 100644
 --- a/crates/victory-gpu/src/pipeline.rs
 +++ b/crates/victory-gpu/src/pipeline.rs
 @@ -465,6 +465,13 @@ pub(crate) fn making() -> u64 {
@@ -540,7 +576,7 @@ index f8cd628..6a49548 100644
  pub(crate) fn note_drop(this: This) {
      let why = if this.is_null() {
 diff --git a/crates/victory-gpu/src/pipeline/library.rs b/crates/victory-gpu/src/pipeline/library.rs
-index 06db5a1..40f1f56 100644
+index 06db5a1e..40f1f563 100644
 --- a/crates/victory-gpu/src/pipeline/library.rs
 +++ b/crates/victory-gpu/src/pipeline/library.rs
 @@ -637,15 +637,56 @@ pub(crate) fn pipeline(
@@ -602,7 +638,7 @@ index 06db5a1..40f1f56 100644
          }
          *last = Some(std::time::Instant::now());
 diff --git a/crates/victory-gpu/src/pipeline/make.rs b/crates/victory-gpu/src/pipeline/make.rs
-index 226f478..6899692 100644
+index 226f4784..6899692d 100644
 --- a/crates/victory-gpu/src/pipeline/make.rs
 +++ b/crates/victory-gpu/src/pipeline/make.rs
 @@ -307,11 +307,60 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
@@ -676,7 +712,7 @@ index 226f478..6899692 100644
                      }
                  });
 diff --git a/crates/victory-gpu/src/resource.rs b/crates/victory-gpu/src/resource.rs
-index 597ede5..08a7c09 100644
+index 597ede59..08a7c09a 100644
 --- a/crates/victory-gpu/src/resource.rs
 +++ b/crates/victory-gpu/src/resource.rs
 @@ -2588,6 +2588,10 @@ fn slot_evict(video: Option<[u64; 4]>, idle_ms: u64, frames: u64) {
@@ -702,7 +738,7 @@ index 597ede5..08a7c09 100644
          assert_eq!(targets_kept(most, 2083 * MIB, 5_000, 20_000), 989 * MIB);
          // Settled: nothing kept.
 diff --git a/crates/victory-gpu/src/shader_cache.rs b/crates/victory-gpu/src/shader_cache.rs
-index 39687d8..b325a53 100644
+index 39687d8b..b325a532 100644
 --- a/crates/victory-gpu/src/shader_cache.rs
 +++ b/crates/victory-gpu/src/shader_cache.rs
 @@ -78,6 +78,8 @@ fn build() -> [u8; 32] {
@@ -727,7 +763,7 @@ index 39687d8..b325a53 100644
          bytes.extend_from_slice(&victory_shader::emit::shader_opt().to_le_bytes());
          bytes
 diff --git a/crates/victory-gpu/src/streamline.rs b/crates/victory-gpu/src/streamline.rs
-index d6c743f..9733c8f 100644
+index d6c743f6..9733c8f4 100644
 --- a/crates/victory-gpu/src/streamline.rs
 +++ b/crates/victory-gpu/src/streamline.rs
 @@ -274,8 +274,10 @@ static PRESENT_HOOKED: AtomicBool = AtomicBool::new(false);
@@ -890,7 +926,7 @@ index d6c743f..9733c8f 100644
              FG_PER.store(state.num_frames_actually_presented.max(1), Relaxed);
              FG_SHOWN.fetch_add(u64::from(state.num_frames_actually_presented), Relaxed);
 diff --git a/crates/victory-hle/src/modules/lifecycle.rs b/crates/victory-hle/src/modules/lifecycle.rs
-index 41f9fd6..8cb2345 100644
+index 41f9fd6a..8cb2345c 100644
 --- a/crates/victory-hle/src/modules/lifecycle.rs
 +++ b/crates/victory-hle/src/modules/lifecycle.rs
 @@ -98,28 +98,164 @@ pub extern "system" fn UnregisterAppConstrainedChangeNotification(registration:
@@ -1204,7 +1240,7 @@ index 41f9fd6..8cb2345 100644
      fn hooked_windows_still_reach_the_title_procedure() {
          let null = std::ptr::null_mut();
 diff --git a/crates/victory-shader/src/emit/intersect.rs b/crates/victory-shader/src/emit/intersect.rs
-index b32afa8..d834297 100644
+index b32afa89..d8342976 100644
 --- a/crates/victory-shader/src/emit/intersect.rs
 +++ b/crates/victory-shader/src/emit/intersect.rs
 @@ -59,6 +59,20 @@ struct Ray {
@@ -1254,7 +1290,7 @@ index b32afa8..d834297 100644
          self.s.m.terminate(triangle_end, Term::Br(join));
          self.cur = join;
 diff --git a/crates/victory-shader/src/emit/lower.rs b/crates/victory-shader/src/emit/lower.rs
-index 8f1cefe..2a2baf2 100644
+index 8f1cefea..2a2baf2d 100644
 --- a/crates/victory-shader/src/emit/lower.rs
 +++ b/crates/victory-shader/src/emit/lower.rs
 @@ -93,6 +93,13 @@ pub(crate) fn lower(parts: &Parts) -> Result<Lowered, ShaderError> {
@@ -1337,7 +1373,7 @@ index 8f1cefe..2a2baf2 100644
                  }
                  _ => (".i32", x),
 diff --git a/scripts/play-foxhound.ps1 b/scripts/play-foxhound.ps1
-index 2d3ed3e..0474e9c 100644
+index 2d3ed3e6..aaf45fdc 100644
 --- a/scripts/play-foxhound.ps1
 +++ b/scripts/play-foxhound.ps1
 @@ -44,9 +44,14 @@ param(
@@ -1355,7 +1391,34 @@ index 2d3ed3e..0474e9c 100644
  # The F1 menu's "PRELOAD SHADERS" restarts this with -Preload (and VICTORY_PRELOAD=1, read here before the
  # switches below are cleared).
  $preload = $Preload -or $env:VICTORY_PRELOAD -eq '1'
-@@ -192,6 +197,11 @@ try {
+@@ -70,6 +75,18 @@ if ($menu.Contains('VICTORY_MENU_FRAMEGEN')) {
+     if ($menu['VICTORY_MENU_FRAMEGEN'] -match '^[2-6]$') { $timesWanted = [int]$menu['VICTORY_MENU_FRAMEGEN'] }
+ }
+ if ($menu['VICTORY_MENU_FG_TYPE'] -in 'auto', 'dlss', 'fsr') { $FgType = $menu['VICTORY_MENU_FG_TYPE'] }
++# LOCAL: MFG Unlocker (F1, MFG UNLOCKER), someone else's mod for DLSS frame generation on GeForce RTX 20/30 cards,
++# shipped by Sunline in mfg-unlocker\ (nothing is downloaded). Auto (unset): on such a card with frame generation on;
++# 1: on; 0: off. On other cards it is left out.
++$mfgDll = Join-Path $repo 'mfg-unlocker\MFGUnlocker.dll'
++$mfgOn = $false
++$mfgWanted = $menu['VICTORY_MFG_UNLOCKER']
++if ($mfgWanted -eq '1' -or ($mfgWanted -ne '0' -and $FrameGen)) {
++    $cards = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
++    if (-not ($cards | Where-Object { $_ -match 'RTX\s*(20|30)\d\d' })) { if ($mfgWanted -eq '1') { Write-Host 'MFG UNLOCKER is on, but it is for GeForce RTX 20/30 cards: left out on this card.' } }
++    elseif (-not (Test-Path -LiteralPath $mfgDll)) { Write-Host "MFG UNLOCKER is on, but $mfgDll is missing: left out." }
++    else { $mfgOn = $true; if ($FgType -eq 'auto') { $FgType = 'dlss' } }
++}
+ if ($menu['VICTORY_MENU_FPS'] -match '^\d+$' -and [int]$menu['VICTORY_MENU_FPS'] -ge 1 -and [int]$menu['VICTORY_MENU_FPS'] -le 1000) { $fpsWanted = [int]$menu['VICTORY_MENU_FPS'] }
+ $settings = @{
+     # Submission and copy machinery
+@@ -156,6 +173,7 @@ $settings.VICTORY_MENU_FPS = [string]$fpsWanted
+ $settings.VICTORY_MENU_FILE = $menuFile
+ $settings.VICTORY_MENU_PLAY = $MyInvocation.MyCommand.Path
+ $settings.VICTORY_MENU_ARGS = "-Exe '$($Exe -replace "'", "''")' -Build $Build$(if ($FrameGenReady -and -not $NoFrameGenReady) { ' -FrameGenReady' })"
++if ($mfgOn) { $settings.VICTORY_MFG_UNLOCKER_DLL = $mfgDll; Write-Host 'MFG Unlocker: on (DLSS frame generation on this RTX 20/30 card, not supported by NVIDIA).' }
+ 
+ $victory = Join-Path $repo "target\$Build\victory.exe"
+ if (-not (Test-Path $victory)) {
+@@ -192,6 +210,11 @@ try {
          $said = 'Preload {0} after {1:N1} min. Starting the game.' -f $how, ((Get-Date) - $began).TotalMinutes
          $writer.WriteLine("# $said"); Write-Host $said
      }
