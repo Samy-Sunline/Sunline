@@ -1,20 +1,20 @@
 diff --git a/apps/victory/src/main.rs b/apps/victory/src/main.rs
-index b7ee76fd..4e8643fc 100644
+index 833e1058..ee4a32a4 100644
 --- a/apps/victory/src/main.rs
 +++ b/apps/victory/src/main.rs
-@@ -298,6 +298,11 @@ enum Command {
+@@ -446,6 +446,11 @@ enum Command {
      /// launcher do this before the title starts). A while, maybe long on
      /// slower hardware; an update of the translator or the driver needs it
      /// again. Stopped, it goes on where it was the next time.
-+    /// LOCAL: before a start: the pipelines earlier runs drew with made
-+    /// (`warm --used`), then those a run makes while it loads stored in the
-+    /// pipeline library the runs start with. Quick after the first time.
++    /// LOCAL (Sunline): before a start, the pipelines earlier runs drew with
++    /// made (`warm --used`), then those a run makes while it loads stored in
++    /// the pipeline library the runs start with. Quick after the first time.
 +    #[cfg(windows)]
 +    Ready,
      #[cfg(windows)]
      Preload {
          /// The title's folder (default: the configured game folder).
-@@ -482,6 +487,20 @@ fn main() -> Result<()> {
+@@ -691,6 +696,20 @@ fn main() -> Result<()> {
          #[cfg(windows)]
          Command::Warm { jobs, limit, again, used, these } => warm::run(jobs, limit, again, used, these),
          #[cfg(windows)]
@@ -32,64 +32,14 @@ index b7ee76fd..4e8643fc 100644
 +            }
 +        }
 +        #[cfg(windows)]
-         Command::Preload { paths, jobs } => {
+         Command::Preload { paths, jobs, used, all } => {
              // The launcher and the F1 menu's restart pass it as a switch.
              let jobs = jobs
-@@ -526,6 +545,10 @@ fn main() -> Result<()> {
-             title_args,
-         } => {
-             victory_hle::runtime::set_title_args(title_args);
-+            // F1's MFG UNLOCKER from a launcher script (Sunline): VICTORY_MFG_UNLOCKER_DLL names the
-+            // mod's DLL; loaded before the layer makes its device or loads Streamline, as `play` does.
-+            #[cfg(windows)]
-+            play::load_mfg();
-             run::run(&exe, unimplemented, strict, execute, console)
-         }
-         #[cfg(all(windows, feature = "diagnostics"))]
-diff --git a/apps/victory/src/play.rs b/apps/victory/src/play.rs
-index 141e932d..194ba7e0 100644
---- a/apps/victory/src/play.rs
-+++ b/apps/victory/src/play.rs
-@@ -102,6 +102,12 @@ const SETTINGS: &[(&str, &str)] = &[
-     ("VICTORY_AMBIENT", "0.8"),
-     ("VICTORY_AMBIENT_AIR", "1.5"),
-     ("VICTORY_AMBIENT_SPECULAR", "1"),
-+    // Rays miss every node while the structure builder is off (no garbage
-+    // light from unbuilt structures: purple/magenta plants)
-+    ("VICTORY_BVH_MISS", "1"),
-+    // NaN and infinity in written colours become 0 (no black blobs spread
-+    // by blur and the temporal upscaler)
-+    ("VICTORY_NAN_SCRUB", "1"),
-     // Pixel programs keep the console's early depth test
-     ("VICTORY_EARLY_DEPTH", "1"),
-     // Left out: the decal heap's defragmentation and the heat-haze pass
-diff --git a/apps/victory/src/translate.rs b/apps/victory/src/translate.rs
-index a86ab3e6..5617ebc2 100644
---- a/apps/victory/src/translate.rs
-+++ b/apps/victory/src/translate.rs
-@@ -203,9 +203,16 @@ pub fn warm(paths: Vec<PathBuf>, file: &Path, jobs: Option<usize>) -> Result<()>
-                                 counts[3].fetch_add(1, Ordering::Relaxed);
-                                 break;
-                             }
--                            if (!all && !wanted.contains(&hash)) || !lock(&done).insert(hash) {
-+                            if (!all && !wanted.contains(&hash)) || !lock(&done).insert(hash.clone()) {
-                                 continue;
-                             }
-+                            // `VICTORY_SHADER_SAVE=<dir>` (outside the repository): each container asked for,
-+                            // as `<hash>.cdxil`, for `shader-info --disasm` and `translate --list`.
-+                            if let Some(dir) = std::env::var_os("VICTORY_SHADER_SAVE")
-+                                && victory_core::ensure_outside_repo(Path::new(&dir)).is_ok()
-+                            {
-+                                let _ = std::fs::write(Path::new(&dir).join(format!("{hash}.cdxil")), &bytes);
-+                            }
-                             let n = counts[4].fetch_add(1, Ordering::Relaxed) + 1;
-                             if n.is_multiple_of(1000) {
-                                 println!("warm-up      {n} shaders so far, {:.0} s", began.elapsed().as_secs_f64());
 diff --git a/apps/victory/src/warm.rs b/apps/victory/src/warm.rs
-index 6d3ee9fa..acf198f2 100644
+index ad516010..e9202f22 100644
 --- a/apps/victory/src/warm.rs
 +++ b/apps/victory/src/warm.rs
-@@ -105,10 +105,8 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
+@@ -176,10 +176,8 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
                              state.0.push(ms);
                              state.1 += usize::from(!there);
                              let count = state.0.len();
@@ -101,7 +51,7 @@ index 6d3ee9fa..acf198f2 100644
                              // One with no host pipeline was left out (a
                              // pipeline the run's switches leave out, such as
                              // `CS_RaytracingResolve` without the structure
-@@ -204,6 +202,42 @@ pub fn into_library(jobs: Option<usize>) -> Result<()> {
+@@ -391,6 +389,42 @@ pub fn into_library(jobs: Option<usize>) -> Result<()> {
      Ok(())
  }
  
@@ -144,309 +94,41 @@ index 6d3ee9fa..acf198f2 100644
  fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
      m.lock().unwrap_or_else(|e| e.into_inner())
  }
-diff --git a/crates/victory-gpu/src/capture.rs b/crates/victory-gpu/src/capture.rs
-index 937f5600..53075db7 100644
---- a/crates/victory-gpu/src/capture.rs
-+++ b/crates/victory-gpu/src/capture.rs
-@@ -47,7 +47,36 @@ pub(crate) fn listed(n: u64) -> bool {
-     });
-     let first = WORLD.load(std::sync::atomic::Ordering::Relaxed);
-     let after = n.wrapping_sub(first);
--    named || first != u64::MAX && ([2, 6, 30, 80].contains(&after) || also.contains(&after))
-+    named
-+        || n == F9_FRAME.load(std::sync::atomic::Ordering::Relaxed)
-+        || first != u64::MAX && ([2, 6, 30, 80].contains(&after) || also.contains(&after))
-+}
-+
-+/// The frame F9 asked for (with a capture folder): treated as listed.
-+static F9_FRAME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
-+
-+/// At the present of `frame`, with a capture folder: F9 pressed (our window in front) asks for
-+/// frame + 2, the first one recorded wholly after the press.
-+fn poll_f9(frame: u64) {
-+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F9};
-+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-+    static DOWN: AtomicBool = AtomicBool::new(false);
-+    if folder().is_none() {
-+        return;
-+    }
-+    // SAFETY: a plain query.
-+    let down = unsafe { GetAsyncKeyState(i32::from(VK_F9)) } < 0;
-+    if DOWN.swap(down, Relaxed) || !down {
-+        return;
-+    }
-+    let mut process = 0;
-+    // SAFETY: plain queries; room for the answer.
-+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut process) };
-+    if process == std::process::id() {
-+        F9_FRAME.store(frame + 2, Relaxed);
-+        tracing::info!(frame = frame + 2, "F9: this frame and its targets are captured");
-+    }
- }
- 
- /// With a capture folder, for the frames [`listed`]: `what` is added to
-@@ -126,6 +155,7 @@ static WORLD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u
- /// At the present of `frame`: the draws run on the host so far.
- pub(crate) fn frame_drew(frame: u64, drawn: u64) {
-     use std::sync::atomic::Ordering::Relaxed;
-+    poll_f9(frame);
-     static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-     let before = LAST.swap(drawn, Relaxed);
-     if world_on()
-@@ -462,11 +492,19 @@ fn dump_one(
-             };
-             tracing::info!(?resource, depths = ?most(depths), top_bytes = ?most(tops), "24-bit depth plane values (value, texels)");
-         }
-+        let name = format!(
-+            "frame-{frame}-{i:02}-{resource:?}-{}x{}-f{}",
-+            d.Width, d.Height, d.Format.0
-+        );
-+        // `VICTORY_DUMP_RAW=1`: the rows as read back too (`<name>-pitch<p>.raw`), for the values the
-+        // PNG's normalization hides; targets up to 1500 texels wide.
-+        if f.Width <= 1500
-+            && std::env::var_os("VICTORY_DUMP_RAW").is_some_and(|v| v == "1")
-+            && let Some(folder) = folder()
-+        {
-+            let _ = std::fs::write(folder.join(format!("{name}-pitch{pitch}.raw")), rows);
-+        }
-         if let Some(rgba) = to_rgba(f.Format.0 as u32, f.Width as usize, f.Height as usize, pitch, rows) {
--            let name = format!(
--                "frame-{frame}-{i:02}-{resource:?}-{}x{}-f{}",
--                d.Width, d.Height, d.Format.0
--            );
-             save_as(&name, f.Width, f.Height, f.Width as usize * 4, false, &rgba);
-         } else {
-             tracing::info!(format = f.Format.0, ?resource, "target not dumped: format");
 diff --git a/crates/victory-gpu/src/descriptor/host.rs b/crates/victory-gpu/src/descriptor/host.rs
-index d331dd46..7c05255d 100644
+index 784d0390..1b11d786 100644
 --- a/crates/victory-gpu/src/descriptor/host.rs
 +++ b/crates/victory-gpu/src/descriptor/host.rs
-@@ -482,6 +482,14 @@ fn neutral() -> Option<&'static ID3D12Resource> {
+@@ -525,7 +525,19 @@ fn neutral() -> Option<&'static ID3D12Resource> {
+ 
  /// Makes the descriptor of [`neutral`] for a slot of `view` at `at`, if the
  /// view is a 2D texture's or an array's; else a null one of its kind.
- fn neutral_for(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) -> Option<ID3D12Resource> {
-+    // `VICTORY_NEUTRAL_VIEWS=1` (off by default, Sunline 2026-11-29): the gray stand-in is for 8 GB
-+    // cards; on larger ones a texture not there yet reads as a null view, as before (with the
-+    // stand-in, smoke and particles whose textures came late drew as gray triangles).
++/// LOCAL (Sunline): `VICTORY_NEUTRAL_VIEWS=1` (off by default): the gray stand-in is for 8 GB
++/// cards; on larger ones a texture not there yet reads as a null view, as before (with the
++/// stand-in, smoke and particles whose textures came late drew as gray triangles, RTX 4070 Ti).
++fn neutral_on() -> bool {
 +    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-+    if !*ON.get_or_init(|| crate::switch::on("VICTORY_NEUTRAL_VIEWS")) {
++    cfg!(test) || *ON.get_or_init(|| crate::switch::on("VICTORY_NEUTRAL_VIEWS"))
++}
++
+ fn neutral_for(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) -> Option<ID3D12Resource> {
++    if !neutral_on() {
 +        null_for(view, at);
 +        return None;
 +    }
      const TEXTURE2D: u32 = 4;
      const TEXTURE2D_ARRAY: u32 = 5;
      let dimension = match view {
-@@ -3197,14 +3205,17 @@ impl HostHeap {
-         if key == 0 {
-             return;
-         }
--        match view_at(key as u32, (key >> 32) as u32) {
--            Some(view) => null_for(&view, self.at(index)),
--            None => null_view(self.at(index)),
--        }
-+        let kept = match view_at(key as u32, (key >> 32) as u32) {
-+            Some(view) => neutral_for(&view, self.at(index)),
-+            None => {
-+                null_view(self.at(index));
-+                None
-+            }
-+        };
-         self.put(index);
-         self.clear_twin(index);
-         self.write_stride(index, 0);
--        self.keep(index, None);
-+        self.keep(index, kept);
-     }
- 
-     /// The slots [`HostHeap::note_buffer`] found stale for slot `index`, with
-@@ -3520,13 +3531,15 @@ impl HostHeap {
-     /// host cannot.
-     pub(crate) fn make_at(&self, index: u32, view: &View) {
-         let kept = make_twinned(view, self.at(index), self.twin(index));
--        if kept.is_none() {
--            null_for(view, self.at(index));
--        }
-+        let stand_in = if kept.is_none() {
-+            neutral_for(view, self.at(index))
-+        } else {
-+            None
-+        };
-         self.put(index);
-         self.twin_made(index, kept.is_some() && twinned(view));
-         self.write_stride(index, if kept.is_some() { view_stride_word(view) } else { 0 });
--        self.keep(index, kept.flatten());
-+        self.keep(index, kept.flatten().or(stand_in));
-     }
- 
-     /// Makes slot `index` (a dynamic one) the view the record `words` names,
-@@ -4092,14 +4105,16 @@ impl HostHeap {
-             } else {
-                 make_twinned(&view, self.at(index), self.twin(index))
-             };
--            if kept.is_none() && !self.sampler {
--                null_for(&view, self.at(index));
--            }
-+            let stand_in = if kept.is_none() && !self.sampler {
-+                neutral_for(&view, self.at(index))
-+            } else {
-+                None
-+            };
-             if kept.is_some() || !self.sampler {
-                 self.put(index);
-             }
-             self.twin_made(index, kept.is_some() && twinned(&view));
--            self.keep(index, kept.flatten());
-+            self.keep(index, kept.flatten().or(stand_in));
-             self.quick_is(index, if later { 0 } else { key });
-             drop(held);
-             self.unmake_stale(index, stale);
-diff --git a/crates/victory-gpu/src/draw.rs b/crates/victory-gpu/src/draw.rs
-index e3a7be8b..93781024 100644
---- a/crates/victory-gpu/src/draw.rs
-+++ b/crates/victory-gpu/src/draw.rs
-@@ -1770,7 +1770,6 @@ impl State {
- 
-     /// As [`State::prepare`], for draws (`mesh` false) or mesh dispatches.
-     fn prepare_for(&mut self, list: &HostList, indexed: bool, mesh: bool) -> bool {
--        #[cfg(feature = "diagnostics")]
-         if crate::pipeline::is_skipped(self.pipeline as This) {
-             return false;
-         }
-@@ -3701,7 +3700,6 @@ impl State {
-     pub(crate) fn dispatch(&mut self, list: &HostList, x: u32, y: u32, z: u32, flags: u32) {
-         // It may write the arguments a window holds clamped.
-         self.window = None;
--        #[cfg(feature = "diagnostics")]
-         if crate::pipeline::is_skipped(self.pipeline as This) {
-             DROPPED.fetch_add(1, Ordering::Relaxed);
-             crate::pipeline::note_drop(self.pipeline as This);
-@@ -3734,6 +3732,9 @@ impl State {
-             once!("a dispatch with a graphics pipeline");
-             return;
-         }
-+        if self.sky_miss_left_out(p) {
-+            return;
-+        }
-         if !self.bind(list, p, true) {
-             DROPPED.fetch_add(1, Ordering::Relaxed);
-             // A stage of the structure builder that cannot be bound is a
-@@ -3780,6 +3781,34 @@ impl State {
-         }
-     }
- 
-+    /// Which surfaces a dispatch of the reflections' miss program (`CS_RayMiss`) is of: its first
-+    /// root constant (`crate::ambient::MISS_OPAQUE`, `MISS_ALPHA`, then water's); `u32::MAX` if unknown.
-+    fn miss_layer(&self, p: &HostPipeline) -> u32 {
-+        p.stages
-+            .first()
-+            .map(|s| s.translated())
-+            .and_then(|t| t.used.iter().find(|u| u.root == RootType::Constants))
-+            .and_then(|u| match self.roots_ref(true).get(usize::from(u.slot)) {
-+                Some(Root::Constants(c)) => c.first().copied(),
-+                _ => None,
-+            })
-+            .unwrap_or(u32::MAX)
-+    }
-+
-+    /// Whether this dispatch of `p` is the reflections' miss program for opaque or transparent
-+    /// surfaces, which is left out (`VICTORY_RAYMISS_KEEP=1`: run, as before). Without the
-+    /// ray-tracing structures nearly every ray the screen-space march does not resolve reaches it,
-+    /// and it gives each the sky's light: on floors seen at a grazing angle, a white grain the
-+    /// title's denoiser cannot smooth (play session 2026-11-27, the house's parquet). Left out,
-+    /// those rays keep what the screen-space passes found. Water's are kept: without them its
-+    /// reflections hold earlier frames' bytes.
-+    fn sky_miss_left_out(&self, p: &HostPipeline) -> bool {
-+        static KEEP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-+        !*KEEP.get_or_init(|| crate::switch::on("VICTORY_RAYMISS_KEEP"))
-+            && p.stages.first().and_then(|s| s.shader.ambient) == Some(crate::ambient::Role::Miss)
-+            && matches!(self.miss_layer(p), crate::ambient::MISS_OPAQUE | crate::ambient::MISS_ALPHA)
-+    }
-+
-     /// The stand-in for the indirect light after a dispatch of `p`
-     /// (`crate::ambient`). Whether it recorded anything.
-     fn ambient(&self, list: &HostList, p: &HostPipeline, role: crate::ambient::Role) -> bool {
-@@ -3791,15 +3820,7 @@ impl State {
-         // constant): water's reflections are left as they are (the depth
-         // here is of what lies under it).
-         let layer = match role {
--            Role::Miss => t
--                .used
--                .iter()
--                .find(|u| u.root == RootType::Constants)
--                .and_then(|u| match self.roots_ref(true).get(usize::from(u.slot)) {
--                    Some(Root::Constants(c)) => c.first().copied(),
--                    _ => None,
--                })
--                .unwrap_or(u32::MAX),
-+            Role::Miss => self.miss_layer(p),
-             _ => 0,
-         };
-         // The alpha layer only with VICTORY_AMBIENT_SPECULAR_ALPHA=1: its pixels
-@@ -5136,7 +5157,6 @@ impl State {
-         count: Option<u64>,
-     ) -> bool {
-         // Skip before the argument clamp can mutate the indirect buffer.
--        #[cfg(feature = "diagnostics")]
-         if crate::pipeline::is_skipped(self.pipeline as This) {
-             crate::pipeline::note_drop(self.pipeline as This);
-             return false;
-@@ -5157,6 +5177,10 @@ impl State {
-             crate::pipeline::note_drop(self.pipeline as This);
-             return false;
-         };
-+        if kind == DISPATCH && self.sky_miss_left_out(p) {
-+            once!("reflections' miss program left out for opaque and transparent surfaces (VICTORY_RAYMISS_KEEP=1 runs it)");
-+            return false;
-+        }
-         // Indirect rectangles (the title's tiled lighting, 256
-         // indirect draws a frame, makes their corners from the vertex
-         // number) are completed by the pipeline's geometry stage: the
-@@ -5697,6 +5721,18 @@ fn readable(list: &HostList, kind: ResourceType, view: &View) {
-                 SHADER_RESOURCE
-             };
-             crate::list::ensure_state(list, *resource as This, state);
-+            // `VICTORY_DUMP_READS=1`: textures shaders read are dumped with the targets too
-+            // (a pass's input written in an earlier frame, which no pass of the frame writes).
-+            #[cfg(feature = "diagnostics")]
-+            {
-+                static READS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-+                // Only textures the card writes (targets, depth, unordered access), not materials.
-+                if *READS.get_or_init(|| crate::switch::on("VICTORY_DUMP_READS"))
-+                    && crate::resource::host_copy(*resource as This).is_some_and(|t| t.flags() & 0x7 != 0)
-+                {
-+                    crate::capture::note_target(*resource as This);
-+                }
-+            }
-             #[cfg(feature = "diagnostics")]
-             if tracing::enabled!(tracing::Level::DEBUG)
-                 && let Some(t) = crate::resource::host_resource(*resource as This)
 diff --git a/crates/victory-gpu/src/host.rs b/crates/victory-gpu/src/host.rs
-index 66710676..6525a949 100644
+index 7959e73a..53877a44 100644
 --- a/crates/victory-gpu/src/host.rs
 +++ b/crates/victory-gpu/src/host.rs
-@@ -6105,7 +6105,7 @@ impl Host {
-             }
-             sweep();
-             SWEPT.store(now_ms(), Ordering::Relaxed);
--        } else if late_free_present() && now_ms() > SWEPT.load(Ordering::Relaxed) + 1500 {
-+        } else if late_free_present() && now_ms() > SWEPT.load(Ordering::Relaxed) + self.sweep_every_ms() {
-             // With the present sent ahead nothing else brings a moment
-             // with nothing in the air: one is made for the sweep.
-             self.settle(&mut submitted, WHY_SYNC);
-@@ -10174,9 +10174,18 @@ impl Meter {
+@@ -14300,9 +14300,12 @@ impl Meter {
          }
          let Some(caption) = &self.caption else { return };
          // With frame generation showing more frames than are rendered, both rates.
-+        // LOCAL: the pipelines still being made, in the caption.
++        // LOCAL (Sunline): the pipelines still being made, in the caption.
 +        let making = crate::pipeline::making();
-+        let shaders = if making == 0 {
-+            String::new()
-+        } else if crate::pipeline::loading_first() {
-+            format!(" | BUILDING SHADERS BEFORE PLAY: {making} left")
-+        } else {
-+            format!(" | building shaders in the background: {making} left")
-+        };
++        let shaders = if making == 0 { String::new() } else { format!(" | building shaders in the background: {making} left") };
          let text = match crate::streamline::shown_per_frame() {
 -            1 => format!(" | VIctory-NVIDIA {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame"),
 -            per => format!(" | VIctory-NVIDIA {fps:.0} fps (frame gen {:.0} fps) {ms:.1} ms/frame {draws:.0} draws/frame", fps * f64::from(per)),
@@ -455,949 +137,86 @@ index 66710676..6525a949 100644
          };
          let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
          text.push(0);
-@@ -10755,6 +10764,40 @@ impl Host {
-     /// bytes: the budget and the use of the card's own memory, then of the
-     /// PC's memory shared with the card (where the system moves what does
-     /// not fit on the card).
-+    /// How long between sweeps made behind flights ([`late_free_present`]).
-+    /// Each settles everything in the air first, and that frame took 36 to
-+    /// 82 ms instead of ~31 on an RTX 5070 Ti: at every 1.5 s, the 0.7
-+    /// frames a second over 50 ms that made the prison stutter; without
-+    /// sweeps, none. So while memory is not pressed they come every
-+    /// `VICTORY_SWEEP_EVERY_MS` (15,000 by default; 1,500 as before), and
-+    /// every 1.5 s while it is: the PC's memory under the residency
-+    /// thresholds ([`crate::residency::pressured`]) or the card's use over
-+    /// 97% of its budget (the texture pool fills it to about nine tenths by
-+    /// design: 10.2 of 11.0 GB in the cell). Looked at twice a second.
-+    fn sweep_every_ms(&self) -> u64 {
-+        const PRESSED_MS: u64 = 1500;
-+        static EVERY: OnceLock<u64> = OnceLock::new();
-+        let every = *EVERY.get_or_init(|| {
-+            std::env::var("VICTORY_SWEEP_EVERY_MS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(15_000)
-+        });
-+        if every <= PRESSED_MS {
-+            return every;
-+        }
-+        static LOOKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-+        static PRESSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-+        let now = now_ms();
-+        if now >= LOOKED.load(Ordering::Relaxed) + 500 {
-+            LOOKED.store(now, Ordering::Relaxed);
-+            crate::residency::refresh();
-+            let card = self.video_memory().is_none_or(|[budget, used, ..]| used > budget / 100 * 97);
-+            let pressed = crate::residency::pressured() || card;
-+            if PRESSED.swap(pressed, Ordering::Relaxed) != pressed {
-+                tracing::info!(pressed, every_ms = if pressed { PRESSED_MS } else { every }, "sweeps behind flights");
-+            }
-+        }
-+        if PRESSED.load(Ordering::Relaxed) { PRESSED_MS } else { every }
-+    }
-+
-     pub(crate) fn video_memory(&self) -> Option<[u64; 4]> {
-         let adapter = self.adapter.as_ref()?;
-         let mut own = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
 diff --git a/crates/victory-gpu/src/host/menu.rs b/crates/victory-gpu/src/host/menu.rs
-index 906674ed..b9283321 100644
+index c79d9506..940b83d3 100644
 --- a/crates/victory-gpu/src/host/menu.rs
 +++ b/crates/victory-gpu/src/host/menu.rs
-@@ -92,7 +92,7 @@ fn shown_name(name: &str) -> String {
- const MFG: &str = "VICTORY_MFG_UNLOCKER";
+@@ -123,7 +123,7 @@ const ABOUT_FORCE_MFG: [&str; 3] = [
+ ];
  const ABOUT_MFG: [&str; 3] = [
      "A MOD, NOT OURS: DLSS FRAME GEN ON RTX 20 AND 30 CARDS.",
--    "ON: DOWNLOADED FROM ITS GITHUB AT THE NEXT START, THEN RUN.",
+-    "ON: DOWNLOADED FROM ITS GITHUB, RUN WITH DLSS FRAME GEN.",
 +    "AUTO: ON THOSE CARDS WITH FRAME GEN ON (SUNLINE HAS IT).",
      "NVIDIA DOES NOT SUPPORT IT. IF THE GAME FAILS, TURN IT OFF.",
  ];
  /// The DLSS setting, and what is said while it is picked on in a start without NVIDIA's files.
-@@ -152,8 +152,9 @@ const ITEMS: &[Item] = &[
-     Item { var: "VICTORY_MENU_FRAMEGEN", label: "FRAME GENERATION", values: &[("0", "OFF"), ("2", "2X"), ("3", "3X"), ("4", "4X"), ("5", "5X"), ("6", "6X (MOST)")], live: false },
-     // DLSS Frame Generation where it runs (RTX 40 and later), else AMD's FSR 3 (2X only).
-     Item { var: "VICTORY_MENU_FG_TYPE", label: "FRAME GEN TYPE", values: &[("auto", "AUTO"), ("dlss", "DLSS"), ("fsr", "FSR 3 (OLDER CARDS)")], live: false },
--    // Someone else's mod (apps\victory\src\play.rs): downloaded at the next start, then loaded.
+@@ -239,7 +239,8 @@ const ITEMS: &[Item] = &[
+     // about every frame, so ON leaves frame generation off for the whole game (streamline.rs).
+     Item { var: "VICTORY_MOVIE_GATE", label: "FRAME GEN PAUSED IN MOVIES", values: UNSET_ON, live: false },
+     // Someone else's mod (apps\victory\src\play.rs): downloaded at the next start, then loaded.
 -    Item { var: MFG, label: "MFG UNLOCKER (MOD, RTX 20/30)", values: UNSET_ON, live: false },
-+    // Someone else's mod (apps\victory\src\play.rs; Sunline ships it): auto, on RTX 20/30 cards
-+    // with frame generation on (scripts\play-foxhound.ps1).
++    // LOCAL (Sunline ships it): auto, on RTX 20/30 cards with frame generation on (scripts\play-foxhound.ps1).
 +    Item { var: MFG, label: "MFG UNLOCKER (MOD, RTX 20/30)", values: &[("", "AUTO"), ("1", "ON"), ("0", "OFF")], live: false },
+     Item { var: FORCE_MFG, label: "FORCE 3X ON RTX 40 (MOD)", values: UNSET_ON, live: false },
      Item { var: "VICTORY_MENU_FPS", label: "FRAME RATE CAP", values: &[("1000", "NONE"), ("120", "120"), ("60", "60"), ("30", "30 (THE GAME)")], live: false },
      Item { var: "VICTORY_FPS_LINE", label: "FPS AT THE TOP", values: &[("1", "ON"), ("0", "OFF")], live: true },
-     Item { var: "VICTORY_PANEL", label: "STATS PANEL (F3)", values: &[("0", "OFF"), ("1", "ON")], live: true },
-diff --git a/crates/victory-gpu/src/pipeline.rs b/crates/victory-gpu/src/pipeline.rs
-index f8cd6284..6a495483 100644
---- a/crates/victory-gpu/src/pipeline.rs
-+++ b/crates/victory-gpu/src/pipeline.rs
-@@ -465,6 +465,13 @@ pub(crate) fn making() -> u64 {
-     make::waiting()
- }
- 
-+/// LOCAL: whether draws still wait for their pipelines at the start
-+/// (`VICTORY_LOAD_FIRST`).
-+#[cfg(windows)]
-+pub(crate) fn loading_first() -> bool {
-+    make::load_first()
-+}
-+
- /// Draws and dispatches asked of pipelines left out on purpose since the last
- /// call (ray-tracing passes without the structure builder).
- #[cfg(windows)]
-@@ -478,7 +485,7 @@ pub(crate) fn take_left_out() -> u64 {
- static DROPS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
- 
- /// Shader hashes as printed in the pipeline diagnostics.
--#[cfg(all(windows, feature = "diagnostics"))]
-+#[cfg(windows)]
- fn parse_skip_hashes(value: &str) -> Vec<String> {
-     value
-         .split(',')
-@@ -498,7 +505,7 @@ fn parse_skip_hashes(value: &str) -> Vec<String> {
-         .collect()
- }
- 
--#[cfg(all(windows, feature = "diagnostics"))]
-+#[cfg(windows)]
- fn skipped_shader(p: &Pipeline) -> Option<&str> {
-     static HASHES: OnceLock<Vec<String>> = OnceLock::new();
-     let hashes = HASHES.get_or_init(|| {
-@@ -514,13 +521,16 @@ fn skipped_shader(p: &Pipeline) -> Option<&str> {
-         .map(|shader| shader.hash.as_str())
- }
- 
--#[cfg(all(windows, feature = "diagnostics"))]
-+#[cfg(windows)]
- pub(crate) fn is_skipped(this: This) -> bool {
-     !this.is_null() && skipped_shader(pipeline(this)).is_some()
- }
- 
- /// Counts a draw or dispatch of `this` intentionally skipped or dropped
- /// for want of a host pipeline (diagnostics).
-+#[cfg(all(windows, not(feature = "diagnostics")))]
-+pub(crate) fn note_drop(_: This) {}
-+
- #[cfg(all(windows, feature = "diagnostics"))]
- pub(crate) fn note_drop(this: This) {
-     let why = if this.is_null() {
-diff --git a/crates/victory-gpu/src/pipeline/library.rs b/crates/victory-gpu/src/pipeline/library.rs
-index 06db5a1e..40f1f563 100644
---- a/crates/victory-gpu/src/pipeline/library.rs
-+++ b/crates/victory-gpu/src/pipeline/library.rs
-@@ -637,15 +637,56 @@ pub(crate) fn pipeline(
-     Ok(pso)
- }
- 
-+/// As [`save`], from a worker while more pipelines are still queued.
-+///
-+/// Every save serialises the whole library (over a gigabyte once it is warm)
-+/// and, while it does, holds off every store; in the middle of a burst of new
-+/// pipelines (a new area, a cutscene) that is exactly when the title is
-+/// waiting on them, and the write competes with texture streaming for the
-+/// disk. Saves in a burst are kept to one every `VICTORY_LIBRARY_SAVE_BUSY_S`
-+/// seconds (default 180; 20 as before); the save when the queue runs dry and
-+/// the one at exit are as they were.
-+pub(crate) fn save_while_busy() {
-+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
-+    static EVERY: OnceLock<std::time::Duration> = OnceLock::new();
-+    let every = *EVERY.get_or_init(|| {
-+        let secs = std::env::var("VICTORY_LIBRARY_SAVE_BUSY_S").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(180);
-+        std::time::Duration::from_secs(secs)
-+    });
-+    {
-+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-+        match *last {
-+            // The first busy save of the run waits a full interval too.
-+            None => {
-+                *last = Some(std::time::Instant::now());
-+                return;
-+            }
-+            Some(t) if t.elapsed() < every => return,
-+            _ => *last = Some(std::time::Instant::now()),
-+        }
-+    }
-+    save(false);
-+}
-+
- /// Writes the library and the early list if pipelines were added since the
- /// last save and `SAVE_EVERY` has passed (or `now`).
-+///
-+/// Under host memory pressure ([`crate::residency::pressured`]) the interval
-+/// is `SAVE_EVERY_PRESSURED` instead: the serialised library (over a gigabyte
-+/// once warm) is written through the PC's memory, and on a 32 GB PC that ran
-+/// pressured for a whole session (log of 2026-11-27, commit headroom 3.4 GB)
-+/// those pages pushed the title's own out, and its threads stalled on page
-+/// faults. The save at exit (`now`) is unchanged, so nothing made is lost
-+/// unless the process ends without one.
- pub(crate) fn save(now: bool) {
-     static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
-     const SAVE_EVERY: std::time::Duration = std::time::Duration::from_secs(20);
-+    const SAVE_EVERY_PRESSURED: std::time::Duration = std::time::Duration::from_secs(600);
-     let (Some(dir), Some(library)) = (DIR.get(), library()) else { return };
-     {
-         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
--        if !now && last.is_some_and(|t| t.elapsed() < SAVE_EVERY) {
-+        let every = if crate::residency::pressured() { SAVE_EVERY_PRESSURED } else { SAVE_EVERY };
-+        if !now && last.is_some_and(|t| t.elapsed() < every) {
-             return;
-         }
-         *last = Some(std::time::Instant::now());
-diff --git a/crates/victory-gpu/src/pipeline/make.rs b/crates/victory-gpu/src/pipeline/make.rs
-index 226f4784..6899692d 100644
---- a/crates/victory-gpu/src/pipeline/make.rs
-+++ b/crates/victory-gpu/src/pipeline/make.rs
-@@ -307,11 +307,60 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
-     }
-     if p.made.get().is_none() {
-         start(p, REQUESTED);
-+        if load_first() {
-+            // LOCAL (VICTORY_LOAD_FIRST): nothing drawn without its pipeline
-+            // until the first queue is made: the start is slower, not missing.
-+            let started = Instant::now();
-+            let (lock, done) = &DONE;
-+            let mut held = lock.lock().unwrap_or_else(|e| e.into_inner());
-+            while p.made.get().is_none() && started.elapsed() < Duration::from_secs(60) {
-+                held = done.wait_timeout(held, Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
-+            }
-+            drop(held);
-+            return p.made.get()?.as_ref();
-+        }
-         wait(p, crate::frame::current());
-     }
-     p.made.get()?.as_ref()
- }
- 
-+/// LOCAL: `VICTORY_LOAD_FIRST=1`: until the pipelines queued since the start
-+/// are all made (none waiting) a draw waits for its pipeline instead of being
-+/// left out, so the world is never shown with pieces missing while a cold
-+/// cache fills; then the usual budget. `VICTORY_LOAD_FIRST_MAX_S` (default
-+/// 900) ends it in any case.
-+pub(crate) fn load_first() -> bool {
-+    static ON: OnceLock<bool> = OnceLock::new();
-+    static OPEN: AtomicBool = AtomicBool::new(false);
-+    static BEGAN: OnceLock<Instant> = OnceLock::new();
-+    static TOLD: AtomicU64 = AtomicU64::new(0);
-+    if !*ON.get_or_init(|| std::env::var_os("VICTORY_LOAD_FIRST").is_some_and(|v| v == "1")) {
-+        return false;
-+    }
-+    if OPEN.load(Ordering::Relaxed) {
-+        return false;
-+    }
-+    let began = *BEGAN.get_or_init(Instant::now);
-+    let max = std::env::var("VICTORY_LOAD_FIRST_MAX_S").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(900);
-+    let left = waiting();
-+    if left == 0 || began.elapsed().as_secs() >= max {
-+        if !OPEN.swap(true, Ordering::Relaxed) {
-+            tracing::info!(
-+                seconds = began.elapsed().as_secs(),
-+                left,
-+                "VICTORY_LOAD_FIRST: the first pipelines are made; draws no longer wait for theirs"
-+            );
-+        }
-+        return false;
-+    }
-+    let secs = began.elapsed().as_secs();
-+    if secs >= TOLD.load(Ordering::Relaxed) + 5 {
-+        TOLD.store(secs, Ordering::Relaxed);
-+        tracing::info!(left, seconds = secs, "VICTORY_LOAD_FIRST: making the pipelines before drawing");
-+    }
-+    true
-+}
-+
- /// Makes `p` on this thread if it is not made yet (waiting for a worker
- /// that is making it); whether it has a host pipeline.
- pub(crate) fn now(p: &Arc<Pending>) -> bool {
-@@ -599,7 +648,7 @@ fn workers() -> bool {
-                         if WAITING.fetch_sub(1, Ordering::Relaxed) == 1 {
-                             drained();
-                         } else {
--                            super::library::save(false);
-+                            super::library::save_while_busy();
-                         }
-                     }
-                 });
-diff --git a/crates/victory-gpu/src/resource.rs b/crates/victory-gpu/src/resource.rs
-index 597ede59..08a7c09a 100644
---- a/crates/victory-gpu/src/resource.rs
-+++ b/crates/victory-gpu/src/resource.rs
-@@ -2588,6 +2588,10 @@ fn slot_evict(video: Option<[u64; 4]>, idle_ms: u64, frames: u64) {
-         frame_at(&ring, now_ms.saturating_sub(idle_ms))
-     };
-     static EVICTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-+    let line_pct = (room_line(budget) * 100 / budget.max(1)).clamp(50, 97);
-+    let high = high.min(line_pct);
-+    let low = low.min(high.saturating_sub(5).max(40));
-+    let used = used.saturating_sub(crate::pool::texture_room());
-     let (on, need) = slot_plan(EVICTING.load(Relaxed), budget, used, high, low, cap);
-     EVICTING.store(on, Relaxed);
-     SLOT_STATE[0].store(u64::from(on), Relaxed);
-@@ -5219,7 +5223,9 @@ float4 lit() : SV_Target { return 1.0; }
-         const MIB: u64 = 1 << 20;
-         let most = 3072 * MIB;
-         // Before the world: kept, however long.
--        assert_eq!(targets_kept(most, 652 * MIB, 60_000, 20_000), 2420 * MIB);
-+        assert_eq!(targets_kept(most, 652 * MIB, 300_000, 20_000), 2420 * MIB);
-+        // On 8 GB GPUs / Series S / DLSS, world targets settle around 1,185-1,450 MB.
-+        assert_eq!(targets_kept(most, 1185 * MIB, 25_000, 20_000), 0);
-         // The world's first frames: still growing.
-         assert_eq!(targets_kept(most, 2083 * MIB, 5_000, 20_000), 989 * MIB);
-         // Settled: nothing kept.
-diff --git a/crates/victory-gpu/src/shader_cache.rs b/crates/victory-gpu/src/shader_cache.rs
-index 39687d8b..b325a532 100644
---- a/crates/victory-gpu/src/shader_cache.rs
-+++ b/crates/victory-gpu/src/shader_cache.rs
-@@ -78,6 +78,8 @@ fn build() -> [u8; 32] {
-             "VICTORY_MESH_OUTPUT_STRICT",
-             "VICTORY_BVH_FENCES",
-             "VICTORY_BVH_BOUNDS",
-+            "VICTORY_BVH_MISS",
-+            "VICTORY_NAN_SCRUB",
-             "VICTORY_THREAD_TICKET",
-             "VICTORY_LDS_LOOP_ATOMICS",
-             "VICTORY_LDS_BOUNDS",
-@@ -99,6 +101,11 @@ fn build() -> [u8; 32] {
-             bytes.extend_from_slice(b"VICTORY_EARLY_DEPTH=1");
-             bytes.push(0);
-         }
-+        // And the NaN scrub (`VICTORY_NAN_SCRUB=1`), only while it is on, as above.
-+        if std::env::var_os("VICTORY_NAN_SCRUB").is_some_and(|v| v == "1") {
-+            bytes.extend_from_slice(b"VICTORY_NAN_SCRUB=1");
-+            bytes.push(0);
-+        }
-         // And which clean-up passes ran over the translated code.
-         bytes.extend_from_slice(&victory_shader::emit::shader_opt().to_le_bytes());
-         bytes
 diff --git a/crates/victory-gpu/src/streamline.rs b/crates/victory-gpu/src/streamline.rs
-index d6c743f6..9733c8f4 100644
+index d24e040f..7138d63f 100644
 --- a/crates/victory-gpu/src/streamline.rs
 +++ b/crates/victory-gpu/src/streamline.rs
-@@ -274,8 +274,10 @@ static PRESENT_HOOKED: AtomicBool = AtomicBool::new(false);
- /// between frames, one caller at a time.
- #[derive(Default)]
- struct Calls {
--    /// Optimal render sizes by output size and mode.
--    optimal: Vec<([u32; 2], u32, Option<[u32; 2]>)>,
-+    /// What DLSS answered by output size and mode: the optimal render size and the
-+    /// mode's minimum and maximum (none where it answered no size). Which size a scene
-+    /// gets is decided from these each frame, with that frame's render size.
-+    optimal: Vec<([u32; 2], u32, Option<[[u32; 2]; 3]>)>,
-     /// The mode, sizes and preset the last options named.
-     last: Option<(u32, [u32; 2], [u32; 2])>,
-     /// Frame generation: on, the frames for each rendered one last asked of it (0 off), and
-@@ -1368,22 +1370,74 @@ fn record(list: *mut c_void, textures: &Textures, camera: &plan::Camera, pre_exp
-         spent(T_UPSCALE_LOCK, began);
-     }
-     let output = camera.output;
--    let optimal = |calls: &mut Calls, mode: u32| -> Option<[u32; 2]> {
--        if let Some(&(_, _, size)) = calls.optimal.iter().find(|(o, m, _)| *o == output && *m == mode) {
--            return size;
-+    let answered = |calls: &mut Calls, mode: u32| -> Option<[[u32; 2]; 3]> {
-+        if let Some(&(_, _, sizes)) = calls.optimal.iter().find(|(o, m, _)| *o == output && *m == mode) {
-+            return sizes;
-         }
-         let options = abi::DlssOptions::new(mode, output, plan.asked.preset);
-         let mut settings = abi::DlssOptimalSettings::default();
-         // SAFETY: filled options and a structure to fill.
-         let code = unsafe { optimal_of(&options, &mut settings) };
--        let size = (code == 0 && settings.optimal_render_width > 0)
--            .then_some([settings.optimal_render_width, settings.optimal_render_height]);
--        calls.optimal.push((output, mode, size));
--        size
-+        tracing::info!(
-+            mode = plan::sl_mode_name(mode),
-+            ?output,
-+            code,
-+            result = abi::result_name(code),
-+            width = settings.optimal_render_width,
-+            height = settings.optimal_render_height,
-+            min = ?[settings.render_width_min, settings.render_height_min],
-+            max = ?[settings.render_width_max, settings.render_height_max],
-+            "DLSS: slDLSSGetOptimalSettings"
-+        );
-+        let sizes = (code == 0 && settings.optimal_render_width > 0).then_some([
-+            [settings.optimal_render_width, settings.optimal_render_height],
-+            [settings.render_width_min, settings.render_height_min],
-+            [settings.render_width_max, settings.render_height_max],
-+        ]);
-+        calls.optimal.push((output, mode, sizes));
-+        sizes
-+    };
-+    // A driver-side DLSS override (NVIDIA App) answers every mode with its own optimal
-+    // size (960x540 for 1080p on an RTX 3060 here), so a 1280x720 scene fit none and every
-+    // upscaling was dropped (a black picture). DLSS takes any render between the mode's
-+    // minimum and maximum: where the optimal size is smaller than the scene but the range
-+    // holds it, the mode is offered at its maximum. `VICTORY_DLSS_RANGE=0`: as before.
-+    // Decided here, not cached: the same output and mode see other render sizes.
-+    let range = std::env::var_os("VICTORY_DLSS_RANGE").is_none_or(|v| v != "0");
-+    let render = camera.render;
-+    let optimal = |calls: &mut Calls, mode: u32| -> Option<[u32; 2]> {
-+        let [opt, min, max] = answered(calls, mode)?;
-+        let smaller = opt[0] < render[0] || opt[1] < render[1];
-+        let held = min[0] <= render[0] && min[1] <= render[1] && max[0] >= render[0] && max[1] >= render[1];
-+        if range && smaller && held {
-+            once!(
-+                info,
-+                ?render,
-+                optimal = ?opt,
-+                ?max,
-+                "DLSS: the scene is larger than the optimal size (a driver override?); offered at the mode's maximum"
-+            );
-+            return Some(max);
-+        }
-+        Some(opt)
-     };
-     let sizes: Vec<(u32, Option<[u32; 2]>)> = plan::MODES.iter().map(|&m| (m, optimal(&mut calls, m))).collect();
+@@ -2110,7 +2110,20 @@ fn record_mode(list: *mut c_void, textures: &Textures, camera: &plan::Camera, pr
+     let modes = selected.as_ref().map_or(plan::MODES.as_slice(), std::slice::from_ref);
+     let sizes: Vec<(u32, Option<[u32; 2]>)> = modes.iter().map(|&m| (m, optimal(&mut calls, m))).collect();
      let optimal_of_mode = |m: u32| sizes.iter().find(|s| s.0 == m).and_then(|s| s.1);
-+    // LOCAL: where the library gives no mode's size that holds the render
-+    // (here every optimal-size query failed or came back smaller, with the
-+    // NVIDIA app's own DLSS override on), DLAA: its feature is the output's
-+    // size and takes the smaller render as a sub-rectangle.
-     let mode = plan::pick_mode(camera.render, output, optimal_of_mode)
-+        .or_else(|| {
-+            let fits = camera.render[0] > 0 && camera.render[1] > 0 && camera.render[0] <= output[0] && camera.render[1] <= output[1];
-+            if fits {
-+                static TOLD: std::sync::Once = std::sync::Once::new();
-+                TOLD.call_once(|| {
-+                    tracing::warn!(render = ?camera.render, ?output, ?sizes, "DLSS: no mode's optimal size holds the render; DLAA's feature takes it as a sub-rectangle");
-+                });
-+            }
-+            fits.then_some(abi::DLSS_DLAA)
-+        })
-         .ok_or_else(|| format!("no DLSS mode takes a {:?} render for a {output:?} output", camera.render))?;
-     let mut options = abi::DlssOptions::new(mode, output, plan.asked.preset);
-     options.pre_exposure = if pre_exposure > 0.0 { pre_exposure } else { 1.0 };
-@@ -1695,11 +1749,25 @@ pub(crate) fn present_begins(frame: u64, planes: Planes<'_>) -> Option<Presentin
-     // Where the interface is no plane of its own (Series X): the copy of
-     // this texture taken in front of the title's interface composite.
-     let hudless = if planes.overlay.is_none() && hudless_wanted() { hudless_for(planes.base.0) } else { None };
--    let (sl, functions) = (SL.get()?, FUNCTIONS.get()?);
--    let (set_options, marker) = (functions.dlssg_set_options?, functions.pcl_set_marker?);
-+    let (Some(sl), Some(functions)) = (SL.get(), FUNCTIONS.get()) else {
-+        once!(warn, "DLSS Frame Generation: present_begins: Streamline or its functions not set");
-+        return None;
+-    let Some(mode) = plan::pick_mode(camera.render, output, optimal_of_mode) else {
++    // LOCAL (Sunline): where the library gives no mode's size that holds the render (every
++    // optimal-size query failed or came back smaller, with the NVIDIA app's own DLSS override
++    // on), DLAA: its feature is the output's size and takes the smaller render as a sub-rectangle.
++    let fallback = || {
++        let fits = camera.render[0] > 0 && camera.render[1] > 0 && camera.render[0] <= output[0] && camera.render[1] <= output[1];
++        if fits {
++            static TOLD: std::sync::Once = std::sync::Once::new();
++            TOLD.call_once(|| {
++                tracing::warn!(render = ?camera.render, ?output, ?sizes, "DLSS: no mode's optimal size holds the render; DLAA's feature takes it as a sub-rectangle");
++            });
++        }
++        fits.then_some(abi::DLSS_DLAA)
 +    };
-+    let (Some(set_options), Some(marker)) = (functions.dlssg_set_options, functions.pcl_set_marker) else {
-+        once!(
-+            warn,
-+            "DLSS Frame Generation: present_begins: slDLSSGSetOptions {} / slPCLSetMarker {}",
-+            functions.dlssg_set_options.is_some(),
-+            functions.pcl_set_marker.is_some()
-+        );
-+        return None;
-+    };
-     let began = std::time::Instant::now();
-     let frame = frame as u32;
--    let token = frame_token(sl, frame)?;
-+    let Some(token) = frame_token(sl, frame) else {
-+        once!(warn, frame, "DLSS Frame Generation: present_begins: no frame token");
-+        return None;
-+    };
-     let mark = |m: u32| {
-         let began = std::time::Instant::now();
-         // SAFETY: a marker for a token of ours.
-@@ -1814,8 +1882,9 @@ pub(crate) fn present_begins(frame: u64, planes: Planes<'_>) -> Option<Presentin
-         // `VICTORY_FRAMEGEN_X=2..6`: frames shown for each one rendered (2 unless set), no more
-         // than this card and driver generate (the state says how many: 5 on an RTX 50).
-         let mut generated = wanted.max(2) - 1;
--        if on
--            && generated > 1
-+        // Off too: Streamline refuses an off with more frames than the card makes ("invalid state"), and
-+        // it was asked again at every present (711 times in a run with the menu's 4X on an RTX 40).
-+        if generated > 1
-             && let Some(get_state) = functions.dlssg_get_state
-         {
-             let mut state = abi::DlssgState::default();
-@@ -1994,6 +2063,22 @@ pub(crate) fn present_ends(presenting: Option<Presenting>) {
-         // SAFETY: a structure to fill, no options (no estimate asked).
-         let code = unsafe { get_state(&viewport, &mut state, std::ptr::null()) };
-         spent(T_STATE, asked);
-+        {
-+            static ASKED: AtomicU32 = AtomicU32::new(0);
-+            let n = ASKED.fetch_add(1, Relaxed);
-+            if n < 4 || n % 120 == 0 {
-+                tracing::info!(
-+                    n,
-+                    code,
-+                    status = format_args!("{:#x}", state.status),
-+                    presented = state.num_frames_actually_presented,
-+                    generate_max = state.num_frames_to_generate_max,
-+                    min_size = state.min_width_or_height,
-+                    vram_mb = state.estimated_vram_usage_in_bytes >> 20,
-+                    "DLSS Frame Generation: slDLSSGGetState after the present"
-+                );
-+            }
-+        }
-         if code == 0 {
-             FG_PER.store(state.num_frames_actually_presented.max(1), Relaxed);
-             FG_SHOWN.fetch_add(u64::from(state.num_frames_actually_presented), Relaxed);
-diff --git a/crates/victory-hle/src/modules/lifecycle.rs b/crates/victory-hle/src/modules/lifecycle.rs
-index 41f9fd6a..8cb2345c 100644
---- a/crates/victory-hle/src/modules/lifecycle.rs
-+++ b/crates/victory-hle/src/modules/lifecycle.rs
-@@ -98,28 +98,164 @@ pub extern "system" fn UnregisterAppConstrainedChangeNotification(registration:
- /// `title_window` looks for this property by its name too, to know the
- /// title's window from the others of the process.
- const TITLE_PROC: PCWSTR = w!("victory.wndproc");
-+/// An owned black backdrop window placed behind an aspect-fitted fullscreen window.
-+const BACKDROP_PROP: PCWSTR = w!("victory.backdrop");
- 
- /// Fullscreen, the English keyboard and the mouse capture are asked for
- /// (`=1`, or the F1 menu): left unset, the window and input stay as before.
- pub(super) fn enabled(name: &str) -> bool {
--    std::env::var_os(name).is_some_and(|v| v == "1")
-+    std::env::var_os(name).is_some_and(|v| v == "1" || (name == "VICTORY_FULLSCREEN" && v == "stretch"))
- }
- 
--fn fullscreen(hwnd: HWND) {
-+/// Opts the process into Per-Monitor V2 DPI awareness (`VICTORY_DPI_AWARE=0`
-+/// leaves Windows virtualization on) so high-DPI 4K and ultrawide displays
-+/// report physical pixels instead of DWM-scaled coordinates.
-+fn ensure_dpi_aware() {
-+    static ONCE: std::sync::Once = std::sync::Once::new();
-+    ONCE.call_once(|| {
-+        if std::env::var_os("VICTORY_DPI_AWARE").is_some_and(|v| v == "0") {
-+            return;
-+        }
-+        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
-+        // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (DPI_AWARENESS_CONTEXT)-4
-+        const PER_MONITOR_AWARE_V2: isize = -4;
-+        // SAFETY: `user32.dll` is loaded in GUI processes; signature matches Win32 ABI.
-+        unsafe {
-+            let user32 = GetModuleHandleW(w!("user32.dll"));
-+            if !user32.is_null()
-+                && let Some(proc) = GetProcAddress(user32, c"SetProcessDpiAwarenessContext".as_ptr().cast())
-+            {
-+                let set_dpi: unsafe extern "system" fn(isize) -> i32 = std::mem::transmute(proc);
-+                let ok = set_dpi(PER_MONITOR_AWARE_V2);
-+                tracing::info!(ok = ok != 0, "per-monitor v2 DPI awareness requested");
-+            }
-+        }
-+    });
-+}
-+
-+/// Computes the centred `(x, y, w, h)` box for `content_w` x `content_h`
-+/// inside `screen_w` x `screen_h`, preserving proportions unless `stretch`.
-+fn fullscreen_box(
-+    screen_w: i32,
-+    screen_h: i32,
-+    content_w: i32,
-+    content_h: i32,
-+    stretch: bool,
-+) -> (i32, i32, i32, i32) {
-+    if stretch || content_w <= 0 || content_h <= 0 || screen_w <= 0 || screen_h <= 0 {
-+        return (0, 0, screen_w, screen_h);
-+    }
-+    let scale = f64::min(
-+        f64::from(screen_w) / f64::from(content_w),
-+        f64::from(screen_h) / f64::from(content_h),
-+    );
-+    let w = ((f64::from(content_w) * scale).round() as i32).clamp(1, screen_w);
-+    let h = ((f64::from(content_h) * scale).round() as i32).clamp(1, screen_h);
-+    ((screen_w - w) / 2, (screen_h - h) / 2, w, h)
-+}
-+
-+fn spawn_backdrop(hwnd: HWND, screen_w: i32, screen_h: i32) {
-+    use windows_sys::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject};
-+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-+    static CLASS: std::sync::Once = std::sync::Once::new();
-+    const CLASS_NAME: PCWSTR = w!("VictoryBackdrop");
-+    // SAFETY: registers a minimal black-background class once and creates a disabled,
-+    // non-activating tool window placed directly behind `hwnd` in Z-order.
-+    unsafe {
-+        CLASS.call_once(|| {
-+            let wc = wm::WNDCLASSEXW {
-+                cbSize: size_of::<wm::WNDCLASSEXW>() as u32,
-+                style: 0,
-+                lpfnWndProc: Some(wm::DefWindowProcW),
-+                cbClsExtra: 0,
-+                cbWndExtra: 0,
-+                hInstance: GetModuleHandleW(std::ptr::null()),
-+                hIcon: std::ptr::null_mut(),
-+                hCursor: std::ptr::null_mut(),
-+                hbrBackground: GetStockObject(BLACK_BRUSH),
-+                lpszMenuName: std::ptr::null(),
-+                lpszClassName: CLASS_NAME,
-+                hIconSm: std::ptr::null_mut(),
-+            };
-+            let _ = wm::RegisterClassExW(&wc);
-+        });
-+        let backdrop = wm::CreateWindowExW(
-+            wm::WS_EX_TOOLWINDOW | wm::WS_EX_NOACTIVATE,
-+            CLASS_NAME,
-+            w!(""),
-+            wm::WS_POPUP | wm::WS_DISABLED,
-+            0,
-+            0,
-+            screen_w,
-+            screen_h,
-+            std::ptr::null_mut(),
-+            std::ptr::null_mut(),
-+            GetModuleHandleW(std::ptr::null()),
-+            std::ptr::null(),
-+        );
-+        if !backdrop.is_null() {
-+            wm::SetPropW(hwnd, BACKDROP_PROP, backdrop);
-+            wm::SetWindowPos(
-+                backdrop,
-+                hwnd,
-+                0,
-+                0,
-+                screen_w,
-+                screen_h,
-+                wm::SWP_NOACTIVATE | wm::SWP_SHOWWINDOW,
-+            );
-+        }
-+    }
-+}
-+
-+fn fullscreen(hwnd: HWND, orig_w: i32, orig_h: i32) {
-     if !enabled("VICTORY_FULLSCREEN") {
-         return;
-     }
-+    ensure_dpi_aware();
-+    let stretch = std::env::var_os("VICTORY_FULLSCREEN").is_some_and(|v| v == "stretch");
-     // SAFETY: this thread owns the newly created top-level window.
-     unsafe {
--        let (width, height) = std::env::var("VICTORY_FULLSCREEN_RES")
--            .ok().as_deref().and_then(parse_window_limit)
-+        let (cw, ch) = if orig_w > 0 && orig_h > 0 {
-+            (orig_w, orig_h)
-+        } else {
-+            let mut client = RECT::default();
-+            if wm::GetClientRect(hwnd, &mut client) != 0 {
-+                (client.right - client.left, client.bottom - client.top)
-+            } else {
-+                (0, 0)
-+            }
-+        };
-+        let (sw, sh) = std::env::var("VICTORY_FULLSCREEN_RES")
-+            .ok()
-+            .as_deref()
-+            .and_then(parse_window_limit)
-             .unwrap_or_else(|| (wm::GetSystemMetrics(wm::SM_CXSCREEN), wm::GetSystemMetrics(wm::SM_CYSCREEN)));
-+        let (x, y, width, height) = fullscreen_box(sw, sh, cw, ch, stretch);
-         let style = wm::GetWindowLongW(hwnd, wm::GWL_STYLE) as u32;
-         let ex = wm::GetWindowLongW(hwnd, wm::GWL_EXSTYLE) as u32;
-         wm::SetWindowLongW(hwnd, wm::GWL_STYLE, ((style & !wm::WS_OVERLAPPEDWINDOW) | wm::WS_POPUP) as i32);
-         wm::SetWindowLongW(hwnd, wm::GWL_EXSTYLE, (ex & !(wm::WS_EX_CLIENTEDGE | wm::WS_EX_WINDOWEDGE | wm::WS_EX_DLGMODALFRAME | wm::WS_EX_STATICEDGE)) as i32);
--        wm::SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, width, height,
--            wm::SWP_FRAMECHANGED | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
-+        wm::SetWindowPos(
-+            hwnd,
-+            std::ptr::null_mut(),
-+            x,
-+            y,
-+            width,
-+            height,
-+            wm::SWP_FRAMECHANGED | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE,
-+        );
-+        let bars = std::env::var_os("VICTORY_FULLSCREEN_BARS").is_none_or(|v| v != "0");
-+        if bars && cw >= 320 && ch >= 200 && (width < sw || height < sh) {
-+            spawn_backdrop(hwnd, sw, sh);
-+        }
-+        tracing::info!(
-+            screen = ?(sw, sh),
-+            content = ?(cw, ch),
-+            placed = ?(x, y, width, height),
-+            stretch,
-+            "borderless fullscreen applied"
-+        );
-     }
- }
- 
-@@ -222,6 +358,7 @@ pub extern "system" fn CreateWindowExW(
-     instance: HINSTANCE,
-     param: *const c_void,
- ) -> HWND {
-+    let (orig_w, orig_h) = (width, height);
-     let (x, y, width, height) = fit(parent, x, y, width, height);
-     // SAFETY: the title's own arguments, forwarded (the size fitted).
-     let hwnd = unsafe {
-@@ -229,7 +366,7 @@ pub extern "system" fn CreateWindowExW(
-             ex_style, class, name, style, x, y, width, height, parent, menu, instance, param,
-         )
-     };
--    hook(hwnd);
-+    hook(hwnd, orig_w, orig_h);
-     hwnd
- }
- 
-@@ -248,6 +385,7 @@ pub extern "system" fn CreateWindowExA(
-     instance: HINSTANCE,
-     param: *const c_void,
- ) -> HWND {
-+    let (orig_w, orig_h) = (width, height);
-     let (x, y, width, height) = fit(parent, x, y, width, height);
-     // SAFETY: the title's own arguments, forwarded (the size fitted).
-     let hwnd = unsafe {
-@@ -255,7 +393,7 @@ pub extern "system" fn CreateWindowExA(
-             ex_style, class, name, style, x, y, width, height, parent, menu, instance, param,
-         )
-     };
--    hook(hwnd);
-+    hook(hwnd, orig_w, orig_h);
-     hwnd
- }
- 
-@@ -266,13 +404,24 @@ pub extern "system" fn CreateWindowExA(
- /// chain stretches). `VICTORY_WINDOW_MAX=WIDTHxHEIGHT` applies a smaller
- /// limit without changing the title's render targets.
- fn fit(parent: HWND, x: i32, y: i32, width: i32, height: i32) -> (i32, i32, i32, i32) {
-+    if parent.is_null() && width >= 320 && height >= 200 {
-+        ensure_dpi_aware();
-+    }
-     let mut area = RECT::default();
-     // SAFETY: `area` receives the primary monitor's work area.
-     let known =
-         unsafe { wm::SystemParametersInfoW(wm::SPI_GETWORKAREA, 0, (&raw mut area).cast(), 0) };
-     let limit = window_limit();
-     let fitted = fit_with_limit(&area, width, height, limit);
--    if !parent.is_null() || known == 0 || fitted == (width, height) {
-+    if !parent.is_null() || known == 0 {
-+        return (x, y, width, height);
-+    }
-+    if fitted == (width, height) {
-+        if x == 0 && y == 0 && width >= 320 && height >= 200 {
-+            let left = area.left + (area.right - area.left - width) / 2;
-+            let top = area.top + (area.bottom - area.top - height) / 2;
-+            return (left, top, width, height);
-+        }
-         return (x, y, width, height);
-     }
-     tracing::info!(width, height, to = ?fitted, ?limit, "title window fitted to the screen");
-@@ -339,7 +488,7 @@ fn fit_into(area: &RECT, width: i32, height: i32) -> (i32, i32) {
- }
- 
- /// Puts our procedure in front of the title's.
--fn hook(hwnd: HWND) {
-+fn hook(hwnd: HWND, orig_w: i32, orig_h: i32) {
-     if hwnd.is_null() {
-         return;
-     }
-@@ -350,7 +499,7 @@ fn hook(hwnd: HWND) {
-         wm::SetPropW(hwnd, TITLE_PROC, title as *mut c_void);
-         wm::SetWindowLongPtrW(hwnd, wm::GWLP_WNDPROC, window_proc as *const () as isize);
-         if wm::GetParent(hwnd).is_null() {
--            fullscreen(hwnd);
-+            fullscreen(hwnd, orig_w, orig_h);
-             english_input();
-             capture_mouse(hwnd, true);
-         }
-@@ -368,7 +517,27 @@ extern "system" fn window_proc(
-     }
-     match message {
-         wm::WM_KILLFOCUS | wm::WM_NCDESTROY => capture_mouse(hwnd, false),
--        wm::WM_ACTIVATE => capture_mouse(hwnd, wparam & 0xffff != wm::WA_INACTIVE as usize),
-+        wm::WM_ACTIVATE => {
-+            let active = wparam & 0xffff != wm::WA_INACTIVE as usize;
-+            capture_mouse(hwnd, active);
-+            if active {
-+                // SAFETY: `backdrop` was stored by `spawn_backdrop` for this window.
-+                unsafe {
-+                    let backdrop = wm::GetPropW(hwnd, BACKDROP_PROP);
-+                    if !backdrop.is_null() {
-+                        wm::SetWindowPos(
-+                            backdrop,
-+                            hwnd,
-+                            0,
-+                            0,
-+                            0,
-+                            0,
-+                            wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE,
-+                        );
-+                    }
-+                }
-+            }
-+        }
-         wm::WM_SETFOCUS | wm::WM_MOVE | wm::WM_SIZE => capture_mouse(hwnd, true),
-         _ => {}
-     }
-@@ -391,6 +560,10 @@ extern "system" fn window_proc(
-     unsafe {
-         let title = wm::GetPropW(hwnd, TITLE_PROC);
-         if message == wm::WM_NCDESTROY {
-+            let backdrop = wm::RemovePropW(hwnd, BACKDROP_PROP);
-+            if !backdrop.is_null() {
-+                wm::DestroyWindow(backdrop);
-+            }
-             wm::RemovePropW(hwnd, TITLE_PROC);
-         }
-         let title = std::mem::transmute::<*mut c_void, wm::WNDPROC>(title);
-@@ -672,6 +845,20 @@ mod tests {
-         }
-     }
- 
-+    #[test]
-+    fn fullscreen_box_preserves_aspect_on_ultrawide_and_tall_screens() {
-+        // 4K 16:9 on a 5120x2160 (21:9) display: native 1:1 3840x2160 centred with 640px bars.
-+        assert_eq!(fullscreen_box(5120, 2160, 3840, 2160, false), (640, 0, 3840, 2160));
-+        // 1440p 16:9 on a 5120x2160 (21:9) display: scaled 1.5x to 3840x2160 centred.
-+        assert_eq!(fullscreen_box(5120, 2160, 2560, 1440, false), (640, 0, 3840, 2160));
-+        // 1440p 16:9 on a 5120x1440 (32:9) display: 2560x1440 centred with 1280px bars.
-+        assert_eq!(fullscreen_box(5120, 1440, 2560, 1440, false), (1280, 0, 2560, 1440));
-+        // 16:9 on a 16:10 (2560x1600) display: letterboxed vertically at 2560x1440.
-+        assert_eq!(fullscreen_box(2560, 1600, 2560, 1440, false), (0, 80, 2560, 1440));
-+        // Explicit stretch fills the screen.
-+        assert_eq!(fullscreen_box(5120, 2160, 3840, 2160, true), (0, 0, 5120, 2160));
-+    }
-+
-     #[test]
-     fn hooked_windows_still_reach_the_title_procedure() {
-         let null = std::ptr::null_mut();
-diff --git a/crates/victory-shader/src/emit/intersect.rs b/crates/victory-shader/src/emit/intersect.rs
-index b32afa89..d8342976 100644
---- a/crates/victory-shader/src/emit/intersect.rs
-+++ b/crates/victory-shader/src/emit/intersect.rs
-@@ -59,6 +59,20 @@ struct Ray {
-     inverse: [V; 3],
- }
- 
-+/// `VICTORY_BVH_MISS=1`: the node test misses every node. While the title's
-+/// structure builder is off its structures are never built, and a walk of
-+/// what lies in their memory brings back garbage light (purple/magenta on
-+/// plants). Ported from rorodev6's victory-nvidia-megafork.
-+fn bvh_miss() -> bool {
-+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-+    // Never while the title's own builder runs (VICTORY_BVH_BUILDER=1, the F1
-+    // menu's ray tracing): then the structures are real.
-+    *ON.get_or_init(|| {
-+        std::env::var_os("VICTORY_BVH_MISS").is_some_and(|v| v == "1")
-+            && !std::env::var_os("VICTORY_BVH_BUILDER").is_some_and(|v| v == "1")
-+    })
-+}
-+
- impl<'a> Lower<'a> {
-     /// `image_bvh_intersect_ray` and `image_bvh64_intersect_ray`.
-     pub(super) fn bvh(&mut self, inst: &Inst, b: usize, i: usize) -> Result<(), Why> {
-@@ -191,11 +205,22 @@ impl<'a> Lower<'a> {
-             .m
-             .terminate(leaf_block, Term::CondBr(is_triangle, triangle_block, join));
-         self.cur = box_block;
--        let boxes = self.bvh_boxes(at, kind, &ray, sort);
-+        // With `VICTORY_BVH_MISS=1` every node is missed without being read:
-+        // a box returns no child and a triangle the triangle miss, so a walk
-+        // ends at its first node.
-+        let boxes = if bvh_miss() {
-+            [self.s.m.i32(bvh::NONE); 4]
-+        } else {
-+            self.bvh_boxes(at, kind, &ray, sort)
-+        };
-         let box_end = self.cur;
-         self.s.m.terminate(box_end, Term::Br(join));
-         self.cur = triangle_block;
--        let triangle = self.bvh_triangle(at, kind, &ray);
-+        let triangle = if bvh_miss() {
-+            bvh::MISS.map(|f| self.s.m.i32(f.to_bits()))
-+        } else {
-+            self.bvh_triangle(at, kind, &ray)
-+        };
-         let triangle_end = self.cur;
-         self.s.m.terminate(triangle_end, Term::Br(join));
-         self.cur = join;
-diff --git a/crates/victory-shader/src/emit/lower.rs b/crates/victory-shader/src/emit/lower.rs
-index 8f1cefea..2a2baf2d 100644
---- a/crates/victory-shader/src/emit/lower.rs
-+++ b/crates/victory-shader/src/emit/lower.rs
-@@ -93,6 +93,13 @@ pub(crate) fn lower(parts: &Parts) -> Result<Lowered, ShaderError> {
-     lower_counted(parts, counted_in_threads(parts))
- }
- 
-+/// `VICTORY_NAN_SCRUB=1` (off by default): see `Lower::scrub_nan`. Ported
-+/// from rorodev6's victory-nvidia-megafork.
-+pub(crate) fn nan_scrub() -> bool {
-+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-+    *ON.get_or_init(|| std::env::var_os("VICTORY_NAN_SCRUB").is_some_and(|v| v == "1"))
-+}
-+
- /// Whether the title dispatches the program by a count of threads whose last
- /// group may be partial: the structure builder's programs of one dimension.
- /// Their lanes past the count must not run (they count the lanes of a wave
-@@ -4100,6 +4107,23 @@ impl<'a> Lower<'a> {
-         }
-     }
- 
-+    /// With `VICTORY_NAN_SCRUB=1`, `f` or 0 where it is NaN or an infinity. Used on the
-+    /// colours pixel shaders write and on float image stores: one such value reaching the
-+    /// title's bloom, blur or the upscaler spreads into black patches that stay in its
-+    /// history (black blobs on NVIDIA). Not what the console does, so it is a switch.
-+    fn scrub_nan(&mut self, f: V) -> V {
-+        if !nan_scrub() {
-+            return f;
-+        }
-+        // |f| >= inf, unordered: true for NaN too (an infinity alone whitened the picture).
-+        let c = self.cur;
-+        let a = self.unary(6, f);
-+        let inf = self.s.m.f32(0x7f80_0000);
-+        let bad = self.s.m.cmp(c, pred::UGE, a, inf);
-+        let zero = self.s.m.f32(0);
-+        self.s.m.select(c, bad, zero, f)
-+    }
-+
-     fn unary(&mut self, op: u32, f: V) -> V {
-         self.s.op(
-             self.cur,
-@@ -11798,6 +11822,10 @@ impl<'a> Lower<'a> {
-                     self.float_of(v)?
-                 });
-             }
-+            // `VICTORY_NAN_SCRUB=1` (see `scrub_nan`).
-+            for v in &mut vals {
-+                *v = self.scrub_nan(*v);
-+            }
-             let h = self.handle(site, src, false, props)?;
-             let at = self.begin_guarded(guard);
-             let mut args = vec![h];
-@@ -13187,6 +13215,8 @@ impl<'a> Lower<'a> {
-             (true, false) => ("storeVertexOutput", 171),
-             (true, true) => ("storePrimitiveOutput", 172),
-         };
-+        // A colour a pixel shader writes (`VICTORY_NAN_SCRUB`).
-+        let colour = self.s.pixel && matches!(e.target, Target::Color(_));
-         for (id, col, value, half) in stores {
-             let mut x = self.i32_of(value)?;
-             if let Some(high) = half {
-@@ -13205,12 +13235,19 @@ impl<'a> Lower<'a> {
-             let el = &mut elements(self, primitive)[id];
-             el.usage |= 1 << col;
-             let (suffix, x) = match el.comp {
--                9 if half.is_some() => (".f32", self.as_float(x)),
-+                9 if half.is_some() => {
-+                    let f = self.as_float(x);
-+                    (".f32", if colour { self.scrub_nan(f) } else { f })
-+                }
-                 9 => {
-                     let f = match self.floats.get(&value) {
-                         Some(&f) => f,
-                         None => self.as_float(x),
-                     };
-+                    // `VICTORY_NAN_SCRUB=1`: a colour a pixel shader writes is
-+                    // 0 where it is NaN, so one bad value does not spread
-+                    // through the title's blur and temporal passes.
-+                    let f = if colour { self.scrub_nan(f) } else { f };
-                     (".f32", f)
-                 }
-                 _ => (".i32", x),
++    let Some(mode) = plan::pick_mode(camera.render, output, optimal_of_mode).or_else(fallback) else {
+         // Said once, with what would work: the line below repeats every frame and names
+         // neither the cause nor the way out.
+         if let Some(fixed) = plan::one_size_for_all(&sizes) {
 diff --git a/scripts/play-foxhound.ps1 b/scripts/play-foxhound.ps1
-index 2d3ed3e6..aaf45fdc 100644
+index 11a45eec..c1553f68 100644
 --- a/scripts/play-foxhound.ps1
 +++ b/scripts/play-foxhound.ps1
-@@ -44,9 +44,14 @@ param(
-     # Every shader and the loading pipelines made first (`victory preload`), then the game; the F1 menu's
-     # PRELOAD SHADERS starts this again with it.
-     [switch]$Preload,
-+    # LOCAL: the pipelines earlier runs drew with made, and the loading ones put into the pipeline library,
-+    # before the game starts (`victory ready`); quick after the first time.
+@@ -63,6 +63,9 @@ param(
+     [string]$Splash = '',
+     [switch]$NoPreloadWindow,
+     [switch]$WarmUsed,
++    # LOCAL (Sunline): the pipelines earlier runs drew with made, and the loading ones put into the pipeline
++    # library, before the game starts (`victory ready`); quick after the first time.
 +    [switch]$Ready,
-     [hashtable]$More = @{}
+     # What the F1 menu saved (victory-settings.txt) is left out: this call's options stand. For runs
+     # that are compared with each other: a saved DLSS mode went over "-Dlss off" otherwise.
+     [switch]$NoMenu,
+@@ -73,6 +76,9 @@ param(
+     [object[]]$More = @()
  )
  $repo = Split-Path $PSScriptRoot -Parent
-+# LOCAL: victory.exe logs on stderr; a caller with $ErrorActionPreference = 'Stop' made Windows PowerShell end at its first line
++# LOCAL (Sunline): victory.exe logs on stderr; a caller with $ErrorActionPreference = 'Stop' made Windows PowerShell end
++# at its first line (NativeCommandError) before the game started.
 +$ErrorActionPreference = 'Continue'
+ . (Join-Path $PSScriptRoot 'preload-window.ps1')
+ $preloadWindow = $null
  # The F1 menu's "PRELOAD SHADERS" restarts this with -Preload (and VICTORY_PRELOAD=1, read here before the
- # switches below are cleared).
- $preload = $Preload -or $env:VICTORY_PRELOAD -eq '1'
-@@ -70,6 +75,18 @@ if ($menu.Contains('VICTORY_MENU_FRAMEGEN')) {
+@@ -104,6 +110,18 @@ if ($menu.Contains('VICTORY_MENU_FRAMEGEN')) {
      if ($menu['VICTORY_MENU_FRAMEGEN'] -match '^[2-6]$') { $timesWanted = [int]$menu['VICTORY_MENU_FRAMEGEN'] }
  }
  if ($menu['VICTORY_MENU_FG_TYPE'] -in 'auto', 'dlss', 'fsr') { $FgType = $menu['VICTORY_MENU_FG_TYPE'] }
-+# LOCAL: MFG Unlocker (F1, MFG UNLOCKER), someone else's mod for DLSS frame generation on GeForce RTX 20/30 cards,
-+# shipped by Sunline in mfg-unlocker\ (nothing is downloaded). Auto (unset): on such a card with frame generation on;
-+# 1: on; 0: off. On other cards it is left out.
++# LOCAL (Sunline): MFG Unlocker (F1, MFG UNLOCKER), someone else's mod for DLSS frame generation on GeForce RTX 20/30
++# cards, shipped by Sunline in mfg-unlocker\ here (nothing is downloaded). Auto (unset): on such a card with frame
++# generation on; 1: on; 0: off. On other cards it is left out.
 +$mfgDll = Join-Path $repo 'mfg-unlocker\MFGUnlocker.dll'
 +$mfgOn = $false
 +$mfgWanted = $menu['VICTORY_MFG_UNLOCKER']
@@ -1407,26 +226,44 @@ index 2d3ed3e6..aaf45fdc 100644
 +    elseif (-not (Test-Path -LiteralPath $mfgDll)) { Write-Host "MFG UNLOCKER is on, but $mfgDll is missing: left out." }
 +    else { $mfgOn = $true; if ($FgType -eq 'auto') { $FgType = 'dlss' } }
 +}
- if ($menu['VICTORY_MENU_FPS'] -match '^\d+$' -and [int]$menu['VICTORY_MENU_FPS'] -ge 1 -and [int]$menu['VICTORY_MENU_FPS'] -le 1000) { $fpsWanted = [int]$menu['VICTORY_MENU_FPS'] }
- $settings = @{
-     # Submission and copy machinery
-@@ -156,6 +173,7 @@ $settings.VICTORY_MENU_FPS = [string]$fpsWanted
- $settings.VICTORY_MENU_FILE = $menuFile
- $settings.VICTORY_MENU_PLAY = $MyInvocation.MyCommand.Path
- $settings.VICTORY_MENU_ARGS = "-Exe '$($Exe -replace "'", "''")' -Build $Build$(if ($FrameGenReady -and -not $NoFrameGenReady) { ' -FrameGenReady' })"
-+if ($mfgOn) { $settings.VICTORY_MFG_UNLOCKER_DLL = $mfgDll; Write-Host 'MFG Unlocker: on (DLSS frame generation on this RTX 20/30 card, not supported by NVIDIA).' }
- 
- $victory = Join-Path $repo "target\$Build\victory.exe"
- if (-not (Test-Path $victory)) {
-@@ -192,6 +210,11 @@ try {
-         $said = 'Preload {0} after {1:N1} min. Starting the game.' -f $how, ((Get-Date) - $began).TotalMinutes
-         $writer.WriteLine("# $said"); Write-Host $said
+ # F1's FORCE 3X ON RTX 40: MFG Unlocker (github.com/dashdogy/MFG-Unlocker, someone else's MIT mod, fetched and
+ # checked by scripts\get-mfg-unlocker.ps1) loaded by victory.exe, and 3x where frame generation is on at 2x. The
+ # layer keeps 2x if the card still reports one generated frame at most.
+@@ -293,16 +311,20 @@ $console = if ($SeriesS) { 'series-s' } else { 'series-x' }
+ $settings.VICTORY_MENU_CONSOLE = $console
+ $settings.VICTORY_MENU_RES = $Res
+ $settings.VICTORY_MENU_DLSS = if ($hasSavedDlss -or $settings.VICTORY_DLSS -eq '1') { $Dlss } else { 'off' }
++# LOCAL (Sunline): the copy shipped here (mfg-unlocker\), nothing downloaded.
+ if ($ForceMfg -and $settings.VICTORY_DLSS -eq '1') {
+-    $mfgDir = Join-Path $env:LOCALAPPDATA 'victory\mfg-unlocker'
+-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'get-mfg-unlocker.ps1') -To $mfgDir
+-    $mfgDll = Join-Path $mfgDir 'MFGUnlocker.dll'
+     if (Test-Path -LiteralPath $mfgDll) {
+         $settings.VICTORY_MFG_UNLOCKER = '1'; $settings.VICTORY_MFG_UNLOCKER_DLL = $mfgDll; $settings.VICTORY_FORCE_MFG_RTX40 = '1'
+     } else {
+-        Write-Warning 'MFG Unlocker did not arrive: frame generation stays at what the card gives (2x on RTX 40).'
++        Write-Warning "No $mfgDll`: frame generation stays at what the card gives (2x on RTX 40)."
      }
-+    elseif ($Ready) {
+ }
++# LOCAL (Sunline): the auto/on choice above; without it the switch is taken out, so that victory.exe does not fetch
++# the mod itself (load_mfg_from_menu).
++if ($mfgOn -and $settings.VICTORY_DLSS -eq '1') {
++    $settings.VICTORY_MFG_UNLOCKER = '1'; $settings.VICTORY_MFG_UNLOCKER_DLL = $mfgDll
++    Write-Host 'MFG Unlocker: on (DLSS frame generation on this RTX 20/30 card, not supported by NVIDIA).'
++} elseif (-not $settings.VICTORY_MFG_UNLOCKER_DLL) { $settings.Remove('VICTORY_MFG_UNLOCKER') }
+ $settings.VICTORY_MENU_FRAMEGEN = if ($settings.VICTORY_FRAMEGEN -eq '1' -or $settings.VICTORY_FSR_FRAMEGEN -eq '1') { [string]$settings.VICTORY_FRAMEGEN_X } else { '0' }
+ $settings.VICTORY_MENU_FG_TYPE = $FgType
+ $settings.VICTORY_MENU_FPS = [string]$fpsWanted
+@@ -387,6 +409,12 @@ try {
+         & $victory @warmArgs 2>&1 | ForEach-Object { $line = "$_"; $writer.WriteLine($line); $line }
+         exit $LASTEXITCODE
+     }
++    if (-not $preload -and $Ready) {
++        # LOCAL (Sunline): `victory ready`, its lines in the log too.
 +        Write-Host 'Building the shaders this game needs before it starts (progress below).'
 +        & $victory ready 2>&1 | ForEach-Object { $line = "$_"; $writer.WriteLine("# ready: $line"); $line }
 +        Write-Host 'Shaders ready. Starting the game.'
 +    }
- }
- finally { Pop-Location }
- Push-Location $repo
+     if ($preload) {
+         # With this start's switches (the translations depend on them); its lines go to the log too.
+         Write-Host 'Preloading shaders before the game starts. This takes a while (see the lines below).'
