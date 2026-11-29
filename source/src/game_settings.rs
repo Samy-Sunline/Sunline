@@ -33,10 +33,6 @@ pub const PATCHES: &[Patch] = &[
         desc_en: "Uses more processor threads to build shaders, so a new or cleared cache fills faster.",
         desc_ar: "يستخدم أنوية أكثر من المعالج لبناء الشيدرات، فيتجهّز الكاش الجديد أسرع.",
         env: &[("VICTORY_PIPELINE_WORKERS", "14")], env_off: &[], default_on: true, risky: false },
-    Patch { key: "memory_stack_off", en: "Turn off the new memory manager", ar: "إيقاف مدير الذاكرة الجديد",
-        desc_en: "VIctory-NVIDIA's memory manager (slot eviction, allocator trim, budget packing) made the game wait for memory 51,000 times in one session: 12 fps. Off here.",
-        desc_ar: "مدير الذاكرة الجديد في VIctory-NVIDIA خلّى اللعبة تنتظر الذاكرة 51 ألف مرة في جلسة وحدة، ونزلت الفريمات لـ 12. هذا الإصلاح يطفّيه.",
-        env: &[("VICTORY_SLOT_EVICT", "0"), ("VICTORY_ALLOCATOR_TRIM", "0"), ("VICTORY_BUDGET_PACK", "0")], env_off: &[], default_on: true, risky: false },
     Patch { key: "skip_water", en: "Fix dark squares on the sea", ar: "إصلاح المربعات الغامقة على البحر",
         desc_en: "Leaves out two water shaders that draw dark squares behind boats on NVIDIA cards. The wake behind boats may look simpler.",
         desc_ar: "يتخطّى شيدرين للماء يرسمون مربعات غامقة ورا القوارب على كروت NVIDIA. ممكن أثر الموج ورا القارب يصير أبسط.",
@@ -65,10 +61,6 @@ pub const PATCHES: &[Patch] = &[
         desc_en: "Experimental: may reduce stutter when entering a new scene. VIctory-NVIDIA's notes report one device-lost crash with it.",
         desc_ar: "تجريبي: ممكن يقلّل التقطيع لما تدخل مشهد جديد. ملاحظات VIctory-NVIDIA تذكر إنه سبّب كراش (device lost) مرة.",
         env: &[("VICTORY_WAIT_RESIDENT", "0")], env_off: &[], default_on: false, risky: true },
-    Patch { key: "load_first", en: "Wait for every shader before drawing", ar: "انتظار كل الشيدرات قبل الرسم",
-        desc_en: "Nothing is drawn until its shader is ready. With this engine the long waits trip the game's watchdog: Not Responding, then a crash. Keep off.",
-        desc_ar: "ما يرسم أي شي إلا بعد ما يجهز الشيدر حقه. مع هذا المحرك الانتظار الطويل يخلّي اللعبة Not Responding وتكرش. خلّه مطفّى.",
-        env: &[("VICTORY_LOAD_FIRST", "1")], env_off: &[], default_on: false, risky: true },
 ];
 
 /// Built into our VIctory-NVIDIA build (nv-ours.patch): always on, listed for information.
@@ -93,6 +85,11 @@ pub const BUILT_IN: &[(&str, &str, &str, &str)] = &[
 ];
 
 /// Every variable a patch can set: removed from the F1 file before the enabled ones are written.
+/// Switches older Sunline versions wrote into the F1 file and no longer write: taken out of it.
+/// The memory manager off (SLOT_EVICT/ALLOCATOR_TRIM/BUDGET_PACK=0) stopped the game at startup
+/// on VIctory-NVIDIA 2026.11.29 (int3 at victory-image+0x31f50); LOAD_FIRST is gone from it.
+pub const RETIRED_KEYS: &[&str] = &["VICTORY_SLOT_EVICT", "VICTORY_ALLOCATOR_TRIM", "VICTORY_BUDGET_PACK", "VICTORY_LOAD_FIRST"];
+
 pub fn patch_keys() -> impl Iterator<Item = &'static str> {
     PATCHES.iter().flat_map(|p| p.env.iter().chain(p.env_off.iter()).map(|&(k, _)| k))
 }
@@ -305,7 +302,7 @@ pub fn render_menu(game: &BTreeMap<String, String>, fixed: &[(&str, &str)], text
             .split_once('=')
             .map(|(key, _)| key.trim())
             .unwrap_or("");
-        if ours.iter().any(|(ours, _)| *ours == key) || patch_keys().any(|k| k == key) {
+        if ours.iter().any(|(ours, _)| *ours == key) || patch_keys().any(|k| k == key) || RETIRED_KEYS.contains(&key) {
             continue;
         }
         output.push(line.into());
@@ -398,7 +395,7 @@ mod tests {
     #[test]
     fn a_patch_switched_off_leaves_the_f1_file() {
         let game = BTreeMap::new();
-        let off = BTreeMap::from([("memory_stack_off".to_string(), false)]);
+        let off = BTreeMap::from([("skip_water".to_string(), true)]);
         let text = "VICTORY_SLOT_EVICT=0\nVICTORY_BUDGET_PACK=0\nVICTORY_TEST_CUSTOM=yes\n";
         let output = render_menu(&game, &fixed(&off), text);
         assert!(!output.contains("VICTORY_SLOT_EVICT"));
