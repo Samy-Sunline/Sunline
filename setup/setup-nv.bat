@@ -26,7 +26,7 @@ git apply --reverse --check "%PATCH%" >nul 2>&1 || (
 )
 echo === Building - about 10-20 minutes the first time ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\nv-build.log" || (echo Build failed - see logs\nv-build.log& popd& pause& exit /b 1)
-echo %COMMIT% p5> sunline-build.txt
+echo %COMMIT% p6> sunline-build.txt
 popd
 echo === Done. Press PLAY in Sunline ===
 pause
