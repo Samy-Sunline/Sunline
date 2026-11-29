@@ -1576,6 +1576,19 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
     {
         return false;
     }
+    // MFG Unlocker (F1, MFG UNLOCKER; RTX 20/30): shipped beside Sunline, put where the launch
+    // script looks for it (nothing is downloaded).
+    let mfg = PathBuf::from(here("mfg-unlocker"));
+    let to = repo.join("mfg-unlocker");
+    let size = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
+    if mfg.join("MFGUnlocker.dll").is_file() && size(&mfg.join("MFGUnlocker.dll")) != size(&to.join("MFGUnlocker.dll")) {
+        let _ = std::fs::create_dir_all(&to);
+        if let Ok(entries) = std::fs::read_dir(&mfg) {
+            for e in entries.flatten() {
+                let _ = std::fs::copy(e.path(), to.join(e.file_name()));
+            }
+        }
+    }
     let ready = Path::new(s.nv_cache.trim()).join("shaders-ready.txt");
     if !s.nv_cache.trim().is_empty() && !ready.is_file() {
         if !run_step(&tr(&l, "Translating the shaders (once, a few minutes)", "ترجمة الشيدرات (مرة واحدة، بضع دقائق)"), &exe, &["shaders".into()], &repo, &env, Some(&log), progress, slot, ctx) {
@@ -1630,7 +1643,7 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
 }
 
 /// The VIctory-NVIDIA commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
-const NV_COMMIT: &str = "63b902fe1720a5188ee79d94a88c8de0470f6349 p5";
+const NV_COMMIT: &str = "63b902fe1720a5188ee79d94a88c8de0470f6349 p6";
 
 fn run_setup(file: &str, arg: &str) {
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
