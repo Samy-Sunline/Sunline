@@ -1474,12 +1474,39 @@ fn find_exe(dir: &Path) -> Option<PathBuf> {
 /// The graphics cards Windows lists; NVIDIA first if there is one (an AMD
 /// processor's own graphics is listed too on many PCs).
 fn detect_gpu() -> Option<(Gpu, String)> {
+    // Asked once per run and never longer than a few seconds: Windows' WMI can take
+    // a long time (or not answer) on some PCs, and this runs on the window's thread,
+    // which then showed a white window that did not answer.
+    static FOUND: std::sync::OnceLock<Option<(Gpu, String)>> = std::sync::OnceLock::new();
+    FOUND.get_or_init(detect_gpu_once).clone()
+}
+
+fn detect_gpu_once() -> Option<(Gpu, String)> {
     let mut cmd = Command::new("powershell");
     cmd.args(["-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController).Name"]);
+    cmd.stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null());
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let out = cmd.output().ok()?;
-    let names = String::from_utf8_lossy(&out.stdout).to_string();
+    let mut child = cmd.spawn().ok()?;
+    let mut stdout = child.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(&mut stdout, &mut text);
+        text
+    });
+    let began = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if began.elapsed() < std::time::Duration::from_secs(4) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+    let names = reader.join().ok()?;
     let lines: Vec<&str> = names.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     if let Some(n) = lines.iter().find(|l| l.to_lowercase().contains("nvidia")) {
         return Some((Gpu::Nvidia, n.to_string()));
