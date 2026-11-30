@@ -1,0 +1,85 @@
+name: Rebuild the release zip (p14)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rebuild:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      RELEASE_TAG: v2.1.1
+      ZIP: Sunline-v2.1.1.zip
+      VICTORY_COMMIT: 84bd61e2c73e84933796bf8ede1a3343e64b26b1
+      MARK: p14
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the launcher
+        working-directory: source
+        shell: pwsh
+        run: |
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build the pinned VIctory-NVIDIA engine with our patch
+        shell: pwsh
+        run: |
+          $engine = Join-Path $env:RUNNER_TEMP 'nv'
+          git -c core.autocrlf=false clone --no-checkout https://github.com/trustno1-coder/VIctory-NVIDIA.git $engine
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $engine -c core.autocrlf=false checkout --detach $env:VICTORY_COMMIT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $engine apply -- (Join-Path $PWD 'patches/nv-ours.patch')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location $engine
+          try {
+            cargo build --locked --release -p victory
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
+      - name: Put the new files into the current release zip
+        shell: pwsh
+        run: |
+          $engine = Join-Path $env:RUNNER_TEMP 'nv'
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern $env:ZIP --dir old
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          tar -x -f "old/$env:ZIP" -C pkg
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $s = 'pkg/Sunline'
+          $n = "$s/VIctory-NVIDIA"
+          Copy-Item source/target/release/sunline.exe "$s/Sunline.exe" -Force
+          Copy-Item patches/nv-ours.patch "$s/patches/nv-ours.patch" -Force
+          Copy-Item setup/setup-nv.bat "$s/setup/setup-nv.bat" -Force
+          Copy-Item "$engine/target/release/victory.exe" "$n/target/release/victory.exe" -Force
+          Remove-Item "$n/scripts/play-foxhound.ps1" -ErrorAction SilentlyContinue
+          foreach ($f in 'play-nvidia.ps1', 'get-d3d12.ps1', 'get-nvidia-sdks.ps1', 'preload-window.ps1') {
+            Copy-Item "$engine/scripts/$f" "$n/scripts/$f" -Force
+          }
+          Copy-Item "$engine/bindings.ini" "$n/bindings.ini" -Force
+          [IO.File]::WriteAllText((Join-Path $PWD "$n/sunline-build.txt"), "$env:VICTORY_COMMIT $env:MARK`r`n")
+          if (Test-Path "$s/launcher.json") { throw 'launcher.json must not be in the zip' }
+          Push-Location pkg
+          tar -a -c -f "../$env:ZIP" Sunline
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          tar -t -f $env:ZIP | Select-String -Pattern 'victory.exe|Sunline.exe|play-nvidia|sunline-build'
+          (Get-FileHash $env:ZIP -Algorithm SHA256).Hash.ToLowerInvariant() + "  $env:ZIP" | Tee-Object sha256.txt
+          (Get-Item $env:ZIP).Length
+      - name: Replace the release asset
+        shell: pwsh
+        run: |
+          $repo = "repos/$env:GITHUB_REPOSITORY"
+          $rel = gh api "$repo/releases/tags/$env:RELEASE_TAG" | ConvertFrom-Json
+          $tmp = "Sunline-v2.1.1-new.zip"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $up = Invoke-RestMethod -Method Post -Uri "https://uploads.github.com/$repo/releases/$($rel.id)/assets?name=$tmp" -Headers $headers -ContentType 'application/zip' -InFile $env:ZIP
+          if ($up.state -ne 'uploaded' -or $up.size -ne (Get-Item $env:ZIP).Length) { throw 'upload not confirmed' }
+          foreach ($a in @($rel.assets | Where-Object name -CEQ $env:ZIP)) { gh api --method DELETE "$repo/releases/assets/$($a.id)" --silent }
+          gh api --method PATCH "$repo/releases/assets/$($up.id)" -f "name=$env:ZIP" --silent
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Asset $($up.id) is now $env:ZIP"
