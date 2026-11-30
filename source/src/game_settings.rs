@@ -146,25 +146,25 @@ pub const GAME_ITEMS: &[GameItem] = &[
     // Graphics
     GameItem { var: "VICTORY_MENU_CONSOLE", section: 0, en: "Console", ar: "نسخة الجهاز",
         desc_en: "Which Xbox the game thinks it runs on. Series X has more detail; Series S is lighter.", desc_ar: "أي جهاز Xbox تحسب اللعبة إنها شغّالة عليه. Series X تفاصيل أكثر، و Series S أخف.",
-        values: &[("series-x", "Series X (more detail)", "Series X (تفاصيل أكثر)"), ("series-s", "Series S (lighter)", "Series S (أخف)")] },
+        values: &[("series-s", "Series S (lighter)", "Series S (أخف)"), ("series-x", "Series X (more detail)", "Series X (تفاصيل أكثر)")] },
     GameItem { var: "VICTORY_MENU_RES", section: 0, en: "Series X picture", ar: "دقة الصورة على Series X",
         desc_en: "The size the game draws at on Series X.", desc_ar: "الدقة اللي ترسم فيها اللعبة على Series X.",
         values: &[("1440", "2560x1440", "2560x1440"), ("1080to1440", "1080p to 1440p (lighter)", "من 1080p إلى 1440p (أخف)"), ("4k", "3840x2160 (heaviest)", "3840x2160 (الأثقل)")] },
     GameItem { var: "VICTORY_MENU_S_RES", section: 0, en: "Series S picture", ar: "دقة الصورة على Series S",
         desc_en: "The size the game draws at on Series S; the picture shown is 1920x1080. Other than 720 sets the DLSS mode.", desc_ar: "الدقة اللي ترسم فيها اللعبة على Series S، والصورة المعروضة 1920x1080. أي خيار غير 720 يغيّر وضع DLSS.",
-        values: &[("720", "1280x720 (the game's)", "1280x720 (دقة اللعبة)"), ("1080", "1920x1080 (DLAA)", "1920x1080 (DLAA)"), ("626", "1113x626", "1113x626"), ("540", "960x540 (fastest)", "960x540 (الأسرع)")] },
+        values: &[("540", "960x540 (fastest)", "960x540 (الأسرع)"), ("720", "1280x720 (the game's)", "1280x720 (دقة اللعبة)"), ("1080", "1920x1080 (DLAA)", "1920x1080 (DLAA)"), ("626", "1113x626", "1113x626")] },
     GameItem { var: "VICTORY_MENU_DLSS", section: 0, en: "DLSS", ar: "DLSS",
         desc_en: "NVIDIA's upscaler: draws smaller and rebuilds a sharp picture. Quality looks best; Performance is fastest.", desc_ar: "تقنية NVIDIA لرفع الدقة: ترسم بدقة أقل وتعيد بناء صورة حادة. الجودة أوضح، والأداء أسرع.",
-        values: &[("quality", "Quality", "الجودة"), ("balanced", "Balanced", "متوازن"), ("performance", "Performance", "الأداء"), ("dlaa", "DLAA (native, heaviest)", "DLAA (بدقة كاملة، الأثقل)"), ("off", "Off", "إيقاف")] },
+        values: &[("performance", "Performance", "الأداء"), ("quality", "Quality", "الجودة"), ("balanced", "Balanced", "متوازن"), ("dlaa", "DLAA (native, heaviest)", "DLAA (بدقة كاملة، الأثقل)"), ("off", "Off", "إيقاف")] },
     GameItem { var: "VICTORY_DLSS_PRESET", section: 0, en: "DLSS model", ar: "نموذج DLSS",
-        desc_en: "Which DLSS AI model is used. Default lets the driver choose.", desc_ar: "أي نموذج ذكاء اصطناعي يستخدمه DLSS. الافتراضي يخلّي التعريف يختار.",
-        values: &[("", "Default", "الافتراضي"), ("k", "K", "K"), ("j", "J", "J"), ("m", "M", "M"), ("l", "L", "L")] },
+        desc_en: "Which DLSS AI model is used. L worked best here; Driver's choice lets the driver choose.", desc_ar: "أي نموذج ذكاء اصطناعي يستخدمه DLSS. نموذج L هو اللي اشتغل أفضل عندنا، و«اختيار التعريف» يخلّي التعريف يختار.",
+        values: &[("l", "L", "L"), ("", "Driver's choice", "اختيار التعريف"), ("k", "K", "K"), ("j", "J", "J"), ("m", "M", "M")] },
     GameItem { var: "VICTORY_MENU_FRAMEGEN", section: 0, en: "Frame generation", ar: "توليد الإطارات",
         desc_en: "Adds generated frames between real ones: smoother picture, slightly more input delay. More than 2x needs an RTX 50.", desc_ar: "يضيف إطارات مولّدة بين الإطارات الحقيقية: حركة أنعم مع تأخير بسيط في الاستجابة. أكثر من 2x يحتاج RTX 50.",
         values: &[("2", "2x", "2x"), ("0", "Off", "إيقاف"), ("3", "3x", "3x"), ("4", "4x", "4x"), ("5", "5x", "5x"), ("6", "6x (most)", "6x (الأعلى)")] },
     GameItem { var: "VICTORY_MENU_FG_TYPE", section: 0, en: "Frame generation type", ar: "نوع توليد الإطارات",
         desc_en: "DLSS frame generation on RTX 40/50; AMD FSR 3 on older cards (2x only). Auto picks.", desc_ar: "توليد إطارات DLSS على RTX 40/50، و FSR 3 من AMD على الكروت الأقدم (2x بس). التلقائي يختار.",
-        values: &[("auto", "Auto", "تلقائي"), ("dlss", "DLSS (RTX 40/50)", "DLSS (RTX 40/50)"), ("fsr", "FSR 3 (older cards)", "FSR 3 (للكروت الأقدم)")] },
+        values: &[("dlss", "DLSS (RTX 40/50)", "DLSS (RTX 40/50)"), ("auto", "Auto", "تلقائي"), ("fsr", "FSR 3 (older cards)", "FSR 3 (للكروت الأقدم)")] },
     GameItem { var: "VICTORY_MFG_UNLOCKER", section: 0, en: "MFG Unlocker (RTX 20/30)", ar: "MFG Unlocker (RTX 20/30)",
         desc_en: "Someone else's mod (MFG Unlocker 1.7.2, comes with Sunline) for DLSS frame generation on RTX 20/30 cards. Auto: on by itself on those cards with frame generation on, and DLSS is used for it. NVIDIA does not support it and it was not tested with this game: if the picture breaks or the game stops, choose Off. Ignored on other cards.", desc_ar: "مود من طرف ثاني (MFG Unlocker 1.7.2، يجي مع Sunline) يشغّل توليد إطارات DLSS على كروت RTX 20/30. تلقائي: يشتغل لحاله على هالكروت إذا توليد الإطارات شغّال، ويستخدم DLSS. NVIDIA ما تدعمه وما انجرّب مع هاللعبة: إذا خربت الصورة أو وقفت اللعبة اختر إيقاف. ما له تأثير على الكروت الثانية.",
         values: &[("", "Auto (RTX 20/30)", "تلقائي (RTX 20/30)"), ("1", "On", "تشغيل"), ("0", "Off", "إيقاف")] },
@@ -338,7 +338,9 @@ mod tests {
     #[test]
     fn dependent_options_follow_console_and_frame_generation_changes() {
         let mut game = BTreeMap::new();
-        assert!(option_visible(&game, "VICTORY_MENU_RES"));
+        // Series S is the default: its picture size is shown, Series X's is not.
+        assert!(option_visible(&game, "VICTORY_MENU_S_RES"));
+        assert!(!option_visible(&game, "VICTORY_MENU_RES"));
         assert!(option_visible(&game, "VICTORY_MENU_FG_TYPE"));
         game.insert("VICTORY_MENU_CONSOLE".into(), "series-s".into());
         game.insert("VICTORY_MENU_FRAMEGEN".into(), "0".into());
@@ -357,7 +359,7 @@ mod tests {
         adopt(&mut game, &pending, text);
         assert_eq!(value(&game, "VICTORY_MENU_FPS"), "60");
         assert_eq!(value(&game, "VICTORY_MENU_DLSS"), "balanced");
-        assert_eq!(value(&game, "VICTORY_MENU_CONSOLE"), "series-x");
+        assert_eq!(value(&game, "VICTORY_MENU_CONSOLE"), "series-s");
         adopt(&mut game, &BTreeSet::new(), text);
         assert_eq!(value(&game, "VICTORY_MENU_FPS"), "120");
     }
