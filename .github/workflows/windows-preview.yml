@@ -21,8 +21,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 55
     env:
-      RELEASE_VERSION: v2.1.0-preview.1
-      VICTORY_COMMIT: 63b902fe1720a5188ee79d94a88c8de0470f6349
+      RELEASE_VERSION: v2.1.1-preview
+      VICTORY_COMMIT: 84bd61e2c73e84933796bf8ede1a3343e64b26b1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,9 +43,9 @@ jobs:
         shell: pwsh
         run: |
           $engine = Join-Path $env:RUNNER_TEMP 'sunline-victory'
-          git clone --no-checkout https://github.com/trustno1-coder/VIctory-NVIDIA.git $engine
+          git -c core.autocrlf=false clone --no-checkout https://github.com/trustno1-coder/VIctory-NVIDIA.git $engine
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $engine checkout --detach $env:VICTORY_COMMIT
+          git -C $engine -c core.autocrlf=false checkout --detach $env:VICTORY_COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $patch = Join-Path $PWD 'patches/nv-ours.patch'
           git -C $engine apply -- $patch
@@ -54,7 +54,7 @@ jobs:
           try {
             cargo build --locked --release -p victory
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            Set-Content -Encoding ascii sunline-build.txt "${env:VICTORY_COMMIT} p2"
+            Set-Content -Encoding ascii sunline-build.txt "${env:VICTORY_COMMIT} p14"
           } finally {
             Pop-Location
           }
@@ -67,6 +67,6 @@ jobs:
         with:
           name: Sunline-Windows-preview
           path: |
-            dist/Sunline-v2.1.0-preview.1.zip
-            dist/Sunline-v2.1.0-preview.1.sha256
+            dist/Sunline-${{ env.RELEASE_VERSION }}.zip
+            dist/Sunline-${{ env.RELEASE_VERSION }}.sha256
           if-no-files-found: error
