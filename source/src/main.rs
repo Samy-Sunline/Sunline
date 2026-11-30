@@ -161,6 +161,41 @@ impl Default for Settings {
     }
 }
 
+/// The ready sets of the top bar ([`Settings::apply_preset`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Preset {
+    Weak,
+    Performance,
+    Balanced,
+    Quality,
+    Ultra,
+}
+
+impl Preset {
+    const ALL: [Preset; 5] = [Preset::Weak, Preset::Performance, Preset::Balanced, Preset::Quality, Preset::Ultra];
+
+    /// Name and description (English, Arabic).
+    fn text(self) -> (&'static str, &'static str, &'static str, &'static str) {
+        match self {
+            Preset::Weak => ("Weak cards", "كروت ضعيفة",
+                "For 6-8 GB cards (RTX 20/30, GTX 16): Series S at 960x540 with DLSS Performance, light estimate without reflections, 60 fps cap, gray stand-in for late textures.",
+                "لكروت 6-8 جيجا (RTX 20/30 و GTX 16): Series S بدقة 960x540 مع DLSS أداء، إضاءة تقديرية بدون انعكاسات، حد 60 فريم، وتكستر رمادي بدل المتأخر."),
+            Preset::Performance => ("Performance", "الأداء",
+                "Most frames on a mid card: Series S at 1280x720 with DLSS Quality, light estimate with reflections, frame generation.",
+                "أعلى فريمات على كرت متوسط: Series S بدقة 1280x720 مع DLSS جودة، إضاءة تقديرية مع انعكاسات، وتوليد إطارات."),
+            Preset::Balanced => ("Balanced", "متوازن",
+                "Series X from 1080p to 1440p with DLSS Balanced, light estimate with reflections, frame generation.",
+                "Series X من 1080p إلى 1440p مع DLSS متوازن، إضاءة تقديرية مع انعكاسات، وتوليد إطارات."),
+            Preset::Quality => ("Quality", "الجودة",
+                "Best picture with playable frames: Series X at 2560x1440 with DLSS Quality, brighter light estimate, frame generation. No ray tracing.",
+                "أفضل صورة مع فريمات قابلة للعب: Series X بدقة 2560x1440 مع DLSS جودة، إضاءة تقديرية أفتح، وتوليد إطارات. بدون تتبع أشعة."),
+            Preset::Ultra => ("Ultra: real ray tracing (experimental)", "ألترا: تتبع أشعة حقيقي (تجريبي)",
+                "Quality with the game's ray tracing on the card's RT cores (DXR) instead of the estimate. Slower, new and may flicker.",
+                "الجودة مع تتبع الأشعة حق اللعبة على أنوية RT في الكرت (DXR) بدل التقدير. أبطأ، جديد، وممكن يرمش."),
+        }
+    }
+}
+
 impl Settings {
     /// The set measured best so far on this PC (Ryzen 7 7700X, RTX 4070 Ti, 32 GB).
     /// Quality: the sharpest picture with the best frame rate measured.
@@ -204,28 +239,69 @@ impl Settings {
         self.frame_gen = self.game_value("VICTORY_MENU_FRAMEGEN") != "0";
     }
 
-    fn apply_preset(&mut self, performance: bool) {
+    /// A ready set of game settings and patches ([`Preset`]). The light estimate stands in for
+    /// the game's ray tracing in every one but [`Preset::Ultra`].
+    fn apply_preset(&mut self, preset: Preset) {
         if self.build != Build::Nvidia {
             let build = self.build;
             self.recommended_classic();
             self.build = build;
-            self.own_upscaler = performance;
+            self.own_upscaler = matches!(preset, Preset::Weak | Preset::Performance);
             return;
         }
-
         let amd = self.gpu == Gpu::Amd;
-        let mode = match (amd, performance) {
-            (true, _) => "off",
-            (false, true) => "performance",
-            (false, false) => "quality",
+        let card = detect_gpu().map(|(_, n)| n).unwrap_or_default();
+        let fg_dlss = card.contains("RTX 40") || card.contains("RTX 50");
+        let rtx_old = card.contains("RTX 20") || card.contains("RTX 30");
+        // Frame generation: DLSS on RTX 40/50, FSR 3 2x on older cards, none on AMD (no DLSS there).
+        let (fg, fg_type) = if amd { ("0", "auto") } else if fg_dlss { ("2", "dlss") } else { ("2", "fsr") };
+        let console = |x: bool| if x && !amd { "series-x" } else { "series-s" };
+        let dlss = |mode: &'static str| if amd { "off" } else { mode };
+        let mut set: Vec<(&str, &str)> = match preset {
+            // Weak cards (6-8 GB, RTX 20/30, GTX 16): the lightest picture, no reflections estimate.
+            Preset::Weak => vec![
+                ("VICTORY_MENU_CONSOLE", "series-s"), ("VICTORY_MENU_S_RES", "540"), ("VICTORY_MENU_DLSS", dlss("performance")),
+                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", ""), ("VICTORY_AMBIENT_AIR", "1.5"),
+                ("VICTORY_MENU_FPS", "60"),
+            ],
+            Preset::Performance => vec![
+                ("VICTORY_MENU_CONSOLE", "series-s"), ("VICTORY_MENU_S_RES", "720"), ("VICTORY_MENU_DLSS", dlss("quality")),
+                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1.5"),
+                ("VICTORY_MENU_FPS", "120"),
+            ],
+            Preset::Balanced => vec![
+                ("VICTORY_MENU_CONSOLE", console(true)), ("VICTORY_MENU_RES", "1080to1440"), ("VICTORY_MENU_S_RES", "720"),
+                ("VICTORY_MENU_DLSS", dlss("balanced")),
+                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1.5"),
+                ("VICTORY_MENU_FPS", "120"),
+            ],
+            Preset::Quality | Preset::Ultra => vec![
+                ("VICTORY_MENU_CONSOLE", console(true)), ("VICTORY_MENU_RES", "1440"), ("VICTORY_MENU_S_RES", "1080"),
+                ("VICTORY_MENU_DLSS", dlss("quality")),
+                ("VICTORY_AMBIENT", "1"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1.5"),
+                ("VICTORY_MENU_FPS", "120"),
+            ],
         };
-        for (key, value) in [
-            ("VICTORY_MENU_CONSOLE", if amd { "series-s" } else { "series-x" }),
-            ("VICTORY_MENU_RES", "1440"),
-            ("VICTORY_MENU_DLSS", mode),
-        ] {
+        set.extend([("VICTORY_MENU_FRAMEGEN", fg), ("VICTORY_MENU_FG_TYPE", fg_type), ("VICTORY_BVH_BUILDER", "")]);
+        if rtx_old && preset == Preset::Weak {
+            // RTX 20/30: the shipped MFG Unlocker gives DLSS frame generation.
+            set.push(("VICTORY_MFG_UNLOCKER", ""));
+        }
+        for (key, value) in set {
             self.game.insert(key.into(), value.into());
             self.pending_game.insert(key.into());
+        }
+        // Patches: real ray tracing only in Ultra; the gray stand-in and spare scaling on weak cards.
+        let weak = preset == Preset::Weak;
+        for (key, on) in [
+            ("hw_rt", preset == Preset::Ultra),
+            ("gray_stand_in", weak),
+            ("spare_scale", weak),
+            ("bench_set", true),
+            ("steady_vram", true),
+            ("copy_back_classes", false),
+        ] {
+            self.patches.insert(key.into(), on);
         }
         self.sync_game();
     }
@@ -1617,7 +1693,7 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
     };
     let mut line = format!(
         "$ErrorActionPreference = 'Stop'; & '{}' -Exe '{}' -Build release{} -Dlss {dlss}",
-        q(&repo.join("scripts").join("play-foxhound.ps1").to_string_lossy()),
+        q(&repo.join("scripts").join("play-nvidia.ps1").to_string_lossy()),
         q(&s.game_exe),
         if game_settings::patch_on(&s.patches, "ready") { " -Ready" } else { "" },
     );
@@ -1643,7 +1719,7 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
 }
 
 /// The VIctory-NVIDIA commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
-const NV_COMMIT: &str = "41adb55167fa778fcaa5dc36fa18a1fa8dacd657 p13";
+const NV_COMMIT: &str = "84bd61e2c73e84933796bf8ede1a3343e64b26b1 p14";
 
 fn run_setup(file: &str, arg: &str) {
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
@@ -1812,14 +1888,17 @@ impl eframe::App for App {
                         self.confirm_reset = true;
                     }
                     if self.page != Page::Setup && !(self.s.build == Build::Nvidia && self.s.gpu == Gpu::Amd) {
-                        for (performance, en, ar) in [
-                            (true, "Performance preset", "إعدادات الأداء"),
-                            (false, "Quality preset", "إعدادات الجودة"),
-                        ] {
-                            if ui.add_enabled(!running, egui::Button::new(tr(&l, en, ar))).clicked() {
-                                self.s.apply_preset(performance);
-                            }
-                        }
+                        ui.add_enabled_ui(!running, |ui| {
+                            ui.menu_button(tr(&l, "Presets ▾", "إعدادات جاهزة ▾"), |ui| {
+                                for preset in Preset::ALL {
+                                    let (en, ar, den, dar) = preset.text();
+                                    if ui.button(tr(&l, en, ar)).on_hover_text(tr_wrap(&l, den, dar, 46)).clicked() {
+                                        self.s.apply_preset(preset);
+                                        ui.close_menu();
+                                    }
+                                }
+                            });
+                        });
                     }
                 });
             }
