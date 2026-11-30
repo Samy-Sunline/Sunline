@@ -1643,7 +1643,7 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
 }
 
 /// The VIctory-NVIDIA commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
-const NV_COMMIT: &str = "41adb55167fa778fcaa5dc36fa18a1fa8dacd657 p8";
+const NV_COMMIT: &str = "41adb55167fa778fcaa5dc36fa18a1fa8dacd657 p13";
 
 fn run_setup(file: &str, arg: &str) {
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
