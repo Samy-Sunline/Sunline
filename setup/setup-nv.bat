@@ -7,7 +7,7 @@ set "ROOT=%~dp0.."
 set "REPO=%ROOT%\VIctory-NVIDIA"
 rem Sunline passes the folder set in its settings
 if not "%~1"=="" set "REPO=%~1"
-set "COMMIT=829188e969ffd2907e5867c5d9aca29bd91cb1b6"
+set "COMMIT=41adb55167fa778fcaa5dc36fa18a1fa8dacd657"
 set "PATCH=%ROOT%\patches\nv-ours.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
@@ -26,7 +26,7 @@ git apply --reverse --check "%PATCH%" >nul 2>&1 || (
 )
 echo === Building - about 10-20 minutes the first time ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\nv-build.log" || (echo Build failed - see logs\nv-build.log& popd& pause& exit /b 1)
-echo %COMMIT% p7> sunline-build.txt
+echo %COMMIT% p8> sunline-build.txt
 popd
 echo === Done. Press PLAY in Sunline ===
 pause
