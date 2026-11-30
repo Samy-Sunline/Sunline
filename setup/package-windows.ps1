@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$engineBuild = '63b902fe1720a5188ee79d94a88c8de0470f6349 p2'
+$engineBuild = '84bd61e2c73e84933796bf8ede1a3343e64b26b1 p14'
 $marker = Join-Path $VictoryRepo 'sunline-build.txt'
 if ((Get-Content -LiteralPath $marker -Raw).Trim() -ne $engineBuild) {
     throw "Expected VIctory-NVIDIA build $engineBuild."
@@ -26,7 +26,8 @@ $files = [ordered]@{
     'VIctory-NVIDIA/LICENSE' = (Join-Path $VictoryRepo 'LICENSE')
     'VIctory-NVIDIA/sunline-build.txt' = $marker
     'VIctory-NVIDIA/target/release/victory.exe' = (Join-Path $VictoryRepo 'target/release/victory.exe')
-    'VIctory-NVIDIA/scripts/play-foxhound.ps1' = (Join-Path $VictoryRepo 'scripts/play-foxhound.ps1')
+    'VIctory-NVIDIA/scripts/play-nvidia.ps1' = (Join-Path $VictoryRepo 'scripts/play-nvidia.ps1')
+    'VIctory-NVIDIA/scripts/preload-window.ps1' = (Join-Path $VictoryRepo 'scripts/preload-window.ps1')
     'VIctory-NVIDIA/scripts/get-d3d12.ps1' = (Join-Path $VictoryRepo 'scripts/get-d3d12.ps1')
     'VIctory-NVIDIA/scripts/get-nvidia-sdks.ps1' = (Join-Path $VictoryRepo 'scripts/get-nvidia-sdks.ps1')
 }
