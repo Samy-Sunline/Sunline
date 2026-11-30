@@ -216,7 +216,7 @@ pub const GAME_ITEMS: &[GameItem] = &[
         desc_en: "NVIDIA's upscaler: draws smaller and rebuilds a sharp picture. Quality looks best; Performance is fastest.", desc_ar: "تقنية NVIDIA لرفع الدقة: ترسم بدقة أقل وتعيد بناء صورة حادة. الجودة أوضح، والأداء أسرع.",
         values: &[("performance", "Performance", "الأداء"), ("quality", "Quality", "الجودة"), ("balanced", "Balanced", "متوازن"), ("dlaa", "DLAA (native, heaviest)", "DLAA (بدقة كاملة، الأثقل)"), ("off", "Off", "إيقاف")] },
     GameItem { var: "VICTORY_DLSS_PRESET", section: 0, en: "DLSS model", ar: "نموذج DLSS",
-        desc_en: "Which DLSS AI model is used. L worked best here; Driver's choice lets the driver choose.", desc_ar: "أي نموذج ذكاء اصطناعي يستخدمه DLSS. نموذج L هو اللي اشتغل أفضل عندنا، و«اختيار التعريف» يخلّي التعريف يختار.",
+        desc_en: "Which DLSS model (preset) is used. L worked best here; Driver's choice lets the driver choose.", desc_ar: "أي نموذج (Preset) يستخدمه DLSS. نموذج L هو اللي اشتغل أفضل عندنا، و«اختيار التعريف» يخلّي التعريف يختار.",
         values: &[("l", "L", "L"), ("", "Driver's choice", "اختيار التعريف"), ("k", "K", "K"), ("j", "J", "J"), ("m", "M", "M")] },
     GameItem { var: "VICTORY_MENU_FRAMEGEN", section: 0, en: "Frame generation", ar: "توليد الإطارات",
         desc_en: "Adds generated frames between real ones: smoother picture, slightly more input delay. More than 2x needs an RTX 50.", desc_ar: "يضيف إطارات مولّدة بين الإطارات الحقيقية: حركة أنعم مع تأخير بسيط في الاستجابة. أكثر من 2x يحتاج RTX 50.",
