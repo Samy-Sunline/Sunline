@@ -2316,7 +2316,7 @@ impl eframe::App for App {
         }
     }
 
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+    fn on_exit(&mut self) {
         let _ = self.s.save();
     }
 }
@@ -2335,6 +2335,13 @@ fn main() -> eframe::Result<()> {
             .with_min_inner_size([760.0, 600.0])
             .with_title("Sunline")
             .with_icon(icon()),
+        // Drawn with Direct3D 12 (Vulkan if not): on some PCs OpenGL stopped after the
+        // first frame and the window stayed white and did not answer.
+        renderer: eframe::Renderer::Wgpu,
+        wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
+            supported_backends: eframe::egui_wgpu::wgpu::Backends::DX12 | eframe::egui_wgpu::wgpu::Backends::VULKAN,
+            ..Default::default()
+        },
         ..Default::default()
     };
     eframe::run_native("Sunline", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
