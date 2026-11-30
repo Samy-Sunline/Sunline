@@ -1,5 +1,5 @@
 diff --git a/apps/victory/src/main.rs b/apps/victory/src/main.rs
-index 833e1058..ee4a32a4 100644
+index 001c9e89..9eeb0b73 100644
 --- a/apps/victory/src/main.rs
 +++ b/apps/victory/src/main.rs
 @@ -446,6 +446,11 @@ enum Command {
@@ -14,7 +14,7 @@ index 833e1058..ee4a32a4 100644
      #[cfg(windows)]
      Preload {
          /// The title's folder (default: the configured game folder).
-@@ -691,6 +696,20 @@ fn main() -> Result<()> {
+@@ -693,6 +698,20 @@ fn main() -> Result<()> {
          #[cfg(windows)]
          Command::Warm { jobs, limit, again, used, these } => warm::run(jobs, limit, again, used, these),
          #[cfg(windows)]
@@ -36,10 +36,10 @@ index 833e1058..ee4a32a4 100644
              // The launcher and the F1 menu's restart pass it as a switch.
              let jobs = jobs
 diff --git a/apps/victory/src/warm.rs b/apps/victory/src/warm.rs
-index ad516010..e9202f22 100644
+index 96626f4e..17d58bdc 100644
 --- a/apps/victory/src/warm.rs
 +++ b/apps/victory/src/warm.rs
-@@ -176,10 +176,8 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
+@@ -189,10 +189,8 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
                              state.0.push(ms);
                              state.1 += usize::from(!there);
                              let count = state.0.len();
@@ -51,7 +51,7 @@ index ad516010..e9202f22 100644
                              // One with no host pipeline was left out (a
                              // pipeline the run's switches leave out, such as
                              // `CS_RaytracingResolve` without the structure
-@@ -391,6 +389,42 @@ pub fn into_library(jobs: Option<usize>) -> Result<()> {
+@@ -404,6 +402,42 @@ pub fn into_library(jobs: Option<usize>) -> Result<()> {
      Ok(())
  }
  
@@ -95,7 +95,7 @@ index ad516010..e9202f22 100644
      m.lock().unwrap_or_else(|e| e.into_inner())
  }
 diff --git a/crates/victory-gpu/src/descriptor/host.rs b/crates/victory-gpu/src/descriptor/host.rs
-index 784d0390..1b11d786 100644
+index 53743b68..0b041ce9 100644
 --- a/crates/victory-gpu/src/descriptor/host.rs
 +++ b/crates/victory-gpu/src/descriptor/host.rs
 @@ -525,7 +525,19 @@ fn neutral() -> Option<&'static ID3D12Resource> {
@@ -119,10 +119,10 @@ index 784d0390..1b11d786 100644
      const TEXTURE2D_ARRAY: u32 = 5;
      let dimension = match view {
 diff --git a/crates/victory-gpu/src/host.rs b/crates/victory-gpu/src/host.rs
-index 7959e73a..53877a44 100644
+index 27457fae..1ab02681 100644
 --- a/crates/victory-gpu/src/host.rs
 +++ b/crates/victory-gpu/src/host.rs
-@@ -14300,9 +14300,12 @@ impl Meter {
+@@ -14417,9 +14417,12 @@ impl Meter {
          }
          let Some(caption) = &self.caption else { return };
          // With frame generation showing more frames than are rendered, both rates.
@@ -138,7 +138,7 @@ index 7959e73a..53877a44 100644
          let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
          text.push(0);
 diff --git a/crates/victory-gpu/src/host/menu.rs b/crates/victory-gpu/src/host/menu.rs
-index c79d9506..940b83d3 100644
+index 997645dd..83449c20 100644
 --- a/crates/victory-gpu/src/host/menu.rs
 +++ b/crates/victory-gpu/src/host/menu.rs
 @@ -123,7 +123,7 @@ const ABOUT_FORCE_MFG: [&str; 3] = [
