@@ -1,5 +1,5 @@
 diff --git a/apps/victory/src/main.rs b/apps/victory/src/main.rs
-index 001c9e89..9eeb0b73 100644
+index 7ee920d7..7d9a98b3 100644
 --- a/apps/victory/src/main.rs
 +++ b/apps/victory/src/main.rs
 @@ -446,6 +446,11 @@ enum Command {
@@ -14,7 +14,7 @@ index 001c9e89..9eeb0b73 100644
      #[cfg(windows)]
      Preload {
          /// The title's folder (default: the configured game folder).
-@@ -693,6 +698,20 @@ fn main() -> Result<()> {
+@@ -698,6 +703,20 @@ fn main() -> Result<()> {
          #[cfg(windows)]
          Command::Warm { jobs, limit, again, used, these } => warm::run(jobs, limit, again, used, these),
          #[cfg(windows)]
@@ -36,22 +36,22 @@ index 001c9e89..9eeb0b73 100644
              // The launcher and the F1 menu's restart pass it as a switch.
              let jobs = jobs
 diff --git a/apps/victory/src/warm.rs b/apps/victory/src/warm.rs
-index 96626f4e..17d58bdc 100644
+index 2ac4b45e..5238ef5d 100644
 --- a/apps/victory/src/warm.rs
 +++ b/apps/victory/src/warm.rs
-@@ -189,10 +189,8 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
-                             state.0.push(ms);
-                             state.1 += usize::from(!there);
-                             let count = state.0.len();
--                            if count.is_multiple_of(1000) {
--                                println!("{count} of {}, {:.0} s", all.len(), began.elapsed().as_secs_f64());
--                            }
-                             drop(state);
-+                            bar(count, all.len(), &keys[n], ms, began);
-                             // One with no host pipeline was left out (a
-                             // pipeline the run's switches leave out, such as
-                             // `CS_RaytracingResolve` without the structure
-@@ -404,6 +402,42 @@ pub fn into_library(jobs: Option<usize>) -> Result<()> {
+@@ -236,10 +236,8 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
+                                 state.0.push(ms);
+                                 state.1 += usize::from(!there);
+                                 let count = state.0.len();
+-                                if count.is_multiple_of(1000) {
+-                                    println!("{count} of {}, {:.0} s", total, began.elapsed().as_secs_f64());
+-                                }
+                                 drop(state);
++                                bar(count, total, &keys[n], ms, began);
+                                 // One with no host pipeline was left out (a
+                                 // pipeline the run's switches leave out, such as
+                                 // `CS_RaytracingResolve` without the structure
+@@ -473,6 +471,42 @@ pub fn into_library(jobs: Option<usize>) -> Result<()> {
      Ok(())
  }
  
@@ -95,13 +95,13 @@ index 96626f4e..17d58bdc 100644
      m.lock().unwrap_or_else(|e| e.into_inner())
  }
 diff --git a/crates/victory-gpu/src/descriptor/host.rs b/crates/victory-gpu/src/descriptor/host.rs
-index 53743b68..0b041ce9 100644
+index 716e2ea5..348f7eb0 100644
 --- a/crates/victory-gpu/src/descriptor/host.rs
 +++ b/crates/victory-gpu/src/descriptor/host.rs
-@@ -525,7 +525,19 @@ fn neutral() -> Option<&'static ID3D12Resource> {
- 
- /// Makes the descriptor of [`neutral`] for a slot of `view` at `at`, if the
- /// view is a 2D texture's or an array's; else a null one of its kind.
+@@ -573,6 +573,14 @@ fn make_neutral(kind: Neutral) -> Option<ID3D12Resource> {
+ /// of `view` at `at`, if the view is a 2D texture's or an array's (with
+ /// [`neutral_all_kinds`] also a 1D, 3D or cube texture's, of a stand-in of
+ /// that kind); else a null one of its kind.
 +/// LOCAL (Sunline): `VICTORY_NEUTRAL_VIEWS=1` (off by default): the gray stand-in is for 8 GB
 +/// cards; on larger ones a texture not there yet reads as a null view, as before (with the
 +/// stand-in, smoke and particles whose textures came late drew as gray triangles, RTX 4070 Ti).
@@ -111,18 +111,96 @@ index 53743b68..0b041ce9 100644
 +}
 +
  fn neutral_for(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) -> Option<ID3D12Resource> {
+     const TEXTURE1D: u32 = 2;
+     const TEXTURE1D_ARRAY: u32 = 3;
+@@ -581,6 +589,10 @@ fn neutral_for(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) -> Option<ID3D12Res
+     const TEXTURE3D: u32 = 8;
+     const TEXTURECUBE: u32 = 9;
+     const TEXTURECUBE_ARRAY: u32 = 10;
 +    if !neutral_on() {
 +        null_for(view, at);
 +        return None;
 +    }
-     const TEXTURE2D: u32 = 4;
-     const TEXTURE2D_ARRAY: u32 = 5;
      let dimension = match view {
+         View::Shader(_, Some(desc)) => desc[1],
+         View::Placed(false, resource, desc) if resource[0] != 1 => desc[1],
+diff --git a/crates/victory-gpu/src/draw.rs b/crates/victory-gpu/src/draw.rs
+index 1a1377e1..a8dd2c9f 100644
+--- a/crates/victory-gpu/src/draw.rs
++++ b/crates/victory-gpu/src/draw.rs
+@@ -2433,6 +2433,13 @@ impl State {
+     /// Restore guest bindings after a list cut or an internal depth pass.
+     /// The next draw or dispatch sets its pipeline, heaps and root arguments.
+     pub(crate) fn replay(&mut self, list: &HostList) {
++        // LOCAL (Sunline, after Whiplash's FIX-06A): `VICTORY_CUT_TABLES=1` (off by default):
++        // the part after a cut makes all its descriptor tables again instead of taking those
++        // made before it. Costs remade tables; for drawing faults after cut lists.
++        if cut_tables() {
++            CUT_TABLES_LET_GO.fetch_add(self.fresh_tables.len() as u64, Ordering::Relaxed);
++            self.fresh_tables.clear();
++        }
+         self.targets_synced = false;
+         self.last_depth_state = 0;
+         self.host_pipeline = 0;
+@@ -6286,7 +6293,12 @@ impl State {
+                     let was = (listed.ready, listed.tabled);
+                     if let Some(kind) = kind {
+                         let tested = TESTED_DEPTH.get();
+-                        if kind == ResourceType::Srv && listed.ready.0 == list.epoch() && listed.ready.1 == tested.0 {
++                        if kind == ResourceType::Srv
++                            && listed.ready.0 == list.epoch()
++                            && listed.ready.1 == tested.0
++                            && !(list_alias_exact()
++                                && crate::descriptor::host::listed_view(recording, words).is_some_and(|v| aliased_view(&v)))
++                        {
+                             if listed.ready.2 {
+                                 TESTED_DEPTH.set((tested.0, true));
+                             }
+@@ -9963,3 +9975,39 @@ void cs(uint3 tid : SV_DispatchThreadID) {
+         }
+     }
+ }
++
++/// LOCAL (Sunline, after Whiplash's FIX-06A): [`State::replay`]'s switch
++/// (`VICTORY_CUT_TABLES=1`, off by default).
++fn cut_tables() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ON.get_or_init(|| std::env::var_os("VICTORY_CUT_TABLES").is_some_and(|v| v == "1"))
++}
++
++/// Tables let go at cuts with [`cut_tables`], since the start.
++pub(crate) static CUT_TABLES_LET_GO: AtomicU64 = AtomicU64::new(0);
++
++/// LOCAL (Sunline, after Whiplash's FIX-06E): `VICTORY_LIST_ALIAS_EXACT=1` (off by
++/// default): a view of a new table known ready in the list is still made readable
++/// again when it shows an aliased texture, whose copy follows its source's writes
++/// (`crate::resource::alias_of`); without it such a view could read a stale copy.
++fn list_alias_exact() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ON.get_or_init(|| std::env::var_os("VICTORY_LIST_ALIAS_EXACT").is_some_and(|v| v == "1"))
++}
++
++#[cfg(windows)]
++fn aliased_view(view: &View) -> bool {
++    let placed = match view {
++        View::Placed(..) => crate::descriptor::host::placed_texture(view),
++        _ => None,
++    };
++    match placed.as_ref().unwrap_or(view) {
++        &View::Shader(r, _) if r != 0 => crate::resource::is_aliased(r as This),
++        _ => false,
++    }
++}
++
++#[cfg(not(windows))]
++fn aliased_view(_view: &View) -> bool {
++    false
++}
 diff --git a/crates/victory-gpu/src/host.rs b/crates/victory-gpu/src/host.rs
-index 27457fae..a2f01c8c 100644
+index 25514d2c..fc67884e 100644
 --- a/crates/victory-gpu/src/host.rs
 +++ b/crates/victory-gpu/src/host.rs
-@@ -1253,6 +1253,36 @@ fn reset_error(part: &str, error: &windows::core::Error) -> String {
+@@ -1495,6 +1495,36 @@ fn reset_error(part: &str, error: &windows::core::Error) -> String {
  /// are all sized from the budget, so a smaller one leaves the rest of the card to other
  /// programs, and keeps a card with little memory from being filled to the point where the
  /// system moves its memory into the PC's.
@@ -159,7 +237,7 @@ index 27457fae..a2f01c8c 100644
  fn vram_budget_cap() -> Option<u64> {
      static CAP: OnceLock<Option<u64>> = OnceLock::new();
      *CAP.get_or_init(|| {
-@@ -11699,6 +11729,25 @@ impl std::hash::Hasher for AddressHash {
+@@ -13135,6 +13165,25 @@ impl std::hash::Hasher for AddressHash {
  /// known to copy nothing, asking the write watch ahead, and the threads'
  /// copies; and the ranges asked ahead.
  static AMONG: [std::sync::atomic::AtomicU64; 4] = [const { std::sync::atomic::AtomicU64::new(0) }; 4];
@@ -185,7 +263,7 @@ index 27457fae..a2f01c8c 100644
  
  /// Since the last frame-rate line, nanoseconds of the submitting thread's
  /// preparing: the write-watch asking for a submission; the title's bytes put
-@@ -11840,6 +11889,30 @@ impl Split {
+@@ -13276,6 +13325,30 @@ impl Split {
  /// to the first number; refreshes and copies are inside the lists' steps),
  /// and its time after each sending.
  fn submit_split_line(frames: f64) {
@@ -216,7 +294,7 @@ index 27457fae..a2f01c8c 100644
      let ms: [f64; 16] = std::array::from_fn(|i| SPLIT[i].swap(0, Ordering::Relaxed) as f64 / 1e6 / frames);
      let f: [f64; 4] = std::array::from_fn(|i| FLUSHES[i].swap(0, Ordering::Relaxed) as f64 / frames);
      let after = AFTER_SEND.swap(0, Ordering::Relaxed) as f64 / 1e6 / frames;
-@@ -12514,6 +12587,9 @@ impl Batch {
+@@ -14026,6 +14099,9 @@ impl Batch {
              Self::update(&shadow, from, to);
          }
          let ns = started.elapsed().as_nanos() as u64;
@@ -226,34 +304,7 @@ index 27457fae..a2f01c8c 100644
          SPLIT[6].fetch_add(ns, Ordering::Relaxed);
          SPLIT[9].fetch_add(ns, Ordering::Relaxed);
          SPLIT[10].fetch_add(1, Ordering::Relaxed);
-@@ -12599,6 +12675,9 @@ impl Batch {
-         // `wide_each` so clean buffers never inflate `GetWriteWatch` ranges,
-         // thread dispatch counts, or cross-core atomic contention on `FLUSHES[2]`.
-         let mut spans = spans;
-+        if refresh_probe() {
-+            PROBE_FRONT[5].fetch_add(spans.len() as u64, Ordering::Relaxed);
-+        }
-         let batch = crate::shadow::new_batch();
-         let kept = crate::watch::is_kept();
-         let mut lap = std::time::Instant::now();
-@@ -12619,7 +12698,16 @@ impl Batch {
-                 FLUSHES[2].fetch_add(skipped, Ordering::Relaxed);
-             }
-         }
-+        if refresh_probe() {
-+            PROBE_FRONT[4].fetch_add(1, Ordering::Relaxed);
-+            PROBE_FRONT[1].fetch_add(lap.elapsed().as_nanos() as u64, Ordering::Relaxed);
-+            PROBE_FRONT[6].fetch_add(spans.len() as u64, Ordering::Relaxed);
-+            PROBE_FRONT[7].fetch_add(due.len() as u64, Ordering::Relaxed);
-+        }
-         if spans.is_empty() && due.is_empty() {
-+            if refresh_probe() {
-+                PROBE_FRONT[0].fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
-+            }
-             SPLIT[6].fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
-             return;
-         }
-@@ -12634,6 +12722,9 @@ impl Batch {
+@@ -14193,6 +14269,9 @@ impl Batch {
              }
          }
          FRONT[1].fetch_add(lap.elapsed().as_nanos() as u64, Ordering::Relaxed);
@@ -261,36 +312,13 @@ index 27457fae..a2f01c8c 100644
 +            PROBE_FRONT[2].fetch_add(lap.elapsed().as_nanos() as u64, Ordering::Relaxed);
 +        }
          lap = std::time::Instant::now();
-         if due.len() > 1 && !spans.is_empty() && crate::asked_for!("VICTORY_LARGE_TEXTURE_FIRST") {
-             largest_first(&mut due, |staging| staging.memory().1);
-@@ -12644,18 +12735,36 @@ impl Batch {
-         let ahead_snap = &self.ahead_snap;
-         FLUSHES[3].fetch_add(spans.len() as u64, Ordering::Relaxed);
-         // (The textures one to a thread; the copies as `VICTORY_WIDE_CHUNK` says.)
-+        let probing = refresh_probe();
-         crate::shadow::wide_each_scoped(spans.len() + due.len(), 1, &|lo, hi| {
-             for i in lo..hi {
-+                let piece = probing.then(std::time::Instant::now);
-                 // The textures first: they are the longer pieces.
-                 let Some(i) = i.checked_sub(due.len()) else {
-                     due[i].refresh();
-+                    if let Some(piece) = piece {
-+                        let ns = piece.elapsed().as_nanos() as u64;
-+                        PROBE_PIECES[0].fetch_add(ns, Ordering::Relaxed);
-+                        PROBE_PIECES[1].fetch_max(ns, Ordering::Relaxed);
-+                    }
-                     continue;
-                 };
-                 let (shadow, from, to) = &spans[i];
-                 Self::update(shadow, *from, *to);
-+                if let Some(piece) = piece {
-+                    let ns = piece.elapsed().as_nanos() as u64;
-+                    PROBE_PIECES[2].fetch_add(ns, Ordering::Relaxed);
-+                    PROBE_PIECES[3].fetch_max(ns, Ordering::Relaxed);
-+                }
+         if due.len() > 1 && !self.front_dirty.is_empty() && crate::asked_for!("VICTORY_LARGE_TEXTURE_FIRST") {
+             largest_first(due, due_bytes);
+@@ -14217,7 +14296,13 @@ impl Batch {
+                 }
              }
          });
-+        if probing {
++        if refresh_probe() {
 +            PROBE_PIECES[4].fetch_max(lap.elapsed().as_nanos() as u64, Ordering::Relaxed);
 +        }
          FRONT[2].fetch_add(lap.elapsed().as_nanos() as u64, Ordering::Relaxed);
@@ -300,7 +328,7 @@ index 27457fae..a2f01c8c 100644
          if ahead {
              crate::watch::ask_ahead_done();
          }
-@@ -12665,6 +12774,9 @@ impl Batch {
+@@ -14227,6 +14312,9 @@ impl Batch {
          PREPARING[2].fetch_sub(summed[1], Ordering::Relaxed);
          PREPARING[0].fetch_sub(summed[0], Ordering::Relaxed);
          PREPARING[0].fetch_add(took, Ordering::Relaxed);
@@ -310,14 +338,8 @@ index 27457fae..a2f01c8c 100644
          SPLIT[6].fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
      }
  
-@@ -12696,9 +12808,15 @@ impl Batch {
-             self.ahead.insert(std::sync::Arc::as_ptr(shadow) as usize, (*from, *to));
+@@ -14265,6 +14353,9 @@ impl Batch {
          }
-         let started = std::time::Instant::now();
-+        if refresh_probe() {
-+            PROBE_FRONT[9].fetch_add(1, Ordering::Relaxed);
-+        }
-         due.retain(|(shadow, from, to)| !shadow.nothing_new(*from, *to - *from));
          if due.is_empty() {
              let ns = started.elapsed().as_nanos() as u64;
 +            if refresh_probe() {
@@ -326,7 +348,7 @@ index 27457fae..a2f01c8c 100644
              SPLIT[6].fetch_add(ns, Ordering::Relaxed);
              SPLIT[9].fetch_add(ns, Ordering::Relaxed);
              return;
-@@ -12712,6 +12830,9 @@ impl Batch {
+@@ -14279,6 +14370,9 @@ impl Batch {
          let summed = PREPARING[0].load(Ordering::Relaxed).saturating_sub(before);
          PREPARING[0].fetch_sub(summed.saturating_sub(started.elapsed().as_micros() as u64), Ordering::Relaxed);
          let ns = started.elapsed().as_nanos() as u64;
@@ -336,7 +358,7 @@ index 27457fae..a2f01c8c 100644
          SPLIT[6].fetch_add(ns, Ordering::Relaxed);
          SPLIT[9].fetch_add(ns, Ordering::Relaxed);
      }
-@@ -12777,6 +12898,21 @@ impl Batch {
+@@ -14381,6 +14475,21 @@ impl Batch {
      }
  
      fn flush_all(&mut self) {
@@ -358,27 +380,9 @@ index 27457fae..a2f01c8c 100644
          // Most of a flush's copies are as they were: they are told so here,
          // from what the submission's asking found, before anything is asked
          // and any thread woken. (Thousands of them, the heap's buffer views
-@@ -12799,6 +12935,17 @@ impl Batch {
-             crate::cores::log::note(crate::cores::log::COPIES, started.elapsed().as_micros() as u64);
-             PREPARING[0].fetch_add(started.elapsed().as_micros() as u64, Ordering::Relaxed);
-             FLUSHES[2].fetch_add((all - self.refreshes.len()) as u64, Ordering::Relaxed);
-+            if probe {
-+                PROBE[0].fetch_add(1, Ordering::Relaxed);
-+                PROBE[1].fetch_add(all as u64, Ordering::Relaxed);
-+                PROBE[2].fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
-+            }
-+        } else if probe {
-+            PROBE[3].fetch_add(1, Ordering::Relaxed);
-+            PROBE[4].fetch_add(self.refreshes.len() as u64, Ordering::Relaxed);
-+        }
-+        if probe {
-+            PROBE[7].fetch_add(self.refreshes.len() as u64, Ordering::Relaxed);
-         }
-         let many = light && self.refreshes.len() > FEW;
-         let mut lap = std::time::Instant::now();
-@@ -12828,7 +12975,11 @@ impl Batch {
+@@ -14450,7 +14559,11 @@ impl Batch {
+                 snapped = false;
              }
-             crate::watch::ask_ahead(&ranges);
              PREPARING[0].fetch_add(started.elapsed().as_micros() as u64, Ordering::Relaxed);
 +            if probe {
 +                PROBE[5].fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
@@ -388,7 +392,7 @@ index 27457fae..a2f01c8c 100644
          if many {
              AMONG[1].fetch_add(lap.elapsed().as_nanos() as u64, Ordering::Relaxed);
              lap = std::time::Instant::now();
-@@ -12840,6 +12991,9 @@ impl Batch {
+@@ -14463,6 +14576,9 @@ impl Batch {
              let started = std::time::Instant::now();
              let before = PREPARING[0].load(Ordering::Relaxed);
              FLUSHES[3].fetch_add(self.refreshes.len() as u64, Ordering::Relaxed);
@@ -396,9 +400,9 @@ index 27457fae..a2f01c8c 100644
 +                PROBE[11].fetch_add(1, Ordering::Relaxed);
 +            }
              if light {
-                 // A number to a free thread, not a job to each copy.
-                 let check_noop = self.refreshes.len() > FEW && !sifted && !batch;
-@@ -12872,6 +13026,9 @@ impl Batch {
+                 // Zero-alloc scoped pass: grain 1 when no-ops were already
+                 // filtered out, grain 64 when checking thousands of no-ops in
+@@ -14518,6 +14634,9 @@ impl Batch {
                  Self::update(&shadow, from, to);
              }
          }
@@ -408,7 +412,7 @@ index 27457fae..a2f01c8c 100644
          if many {
              AMONG[2].fetch_add(lap.elapsed().as_nanos() as u64, Ordering::Relaxed);
          }
-@@ -14417,9 +14574,12 @@ impl Meter {
+@@ -16694,9 +16813,12 @@ impl Meter {
          }
          let Some(caption) = &self.caption else { return };
          // With frame generation showing more frames than are rendered, both rates.
@@ -423,7 +427,7 @@ index 27457fae..a2f01c8c 100644
          };
          let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
          text.push(0);
-@@ -15586,7 +15746,8 @@ impl Host {
+@@ -17905,7 +18027,8 @@ impl Host {
              self.log_video_memory("right after that change");
          }
          // (`VICTORY_VRAM_BUDGET_MB`: no more than that is taken as the budget)
@@ -434,10 +438,10 @@ index 27457fae..a2f01c8c 100644
      }
  
 diff --git a/crates/victory-gpu/src/host/menu.rs b/crates/victory-gpu/src/host/menu.rs
-index 997645dd..83449c20 100644
+index 1642912f..b1c27ac5 100644
 --- a/crates/victory-gpu/src/host/menu.rs
 +++ b/crates/victory-gpu/src/host/menu.rs
-@@ -123,7 +123,7 @@ const ABOUT_FORCE_MFG: [&str; 3] = [
+@@ -127,7 +127,7 @@ const ABOUT_FORCE_MFG: [&str; 3] = [
  ];
  const ABOUT_MFG: [&str; 3] = [
      "A MOD, NOT OURS: DLSS FRAME GEN ON RTX 20 AND 30 CARDS.",
@@ -446,7 +450,7 @@ index 997645dd..83449c20 100644
      "NVIDIA DOES NOT SUPPORT IT. IF THE GAME FAILS, TURN IT OFF.",
  ];
  /// The DLSS setting, and what is said while it is picked on in a start without NVIDIA's files.
-@@ -239,7 +239,8 @@ const ITEMS: &[Item] = &[
+@@ -243,7 +243,8 @@ const ITEMS: &[Item] = &[
      // about every frame, so ON leaves frame generation off for the whole game (streamline.rs).
      Item { var: "VICTORY_MOVIE_GATE", label: "FRAME GEN PAUSED IN MOVIES", values: UNSET_ON, live: false },
      // Someone else's mod (apps\victory\src\play.rs): downloaded at the next start, then loaded.
@@ -457,10 +461,10 @@ index 997645dd..83449c20 100644
      Item { var: "VICTORY_MENU_FPS", label: "FRAME RATE CAP", values: &[("1000", "NONE"), ("120", "120"), ("60", "60"), ("30", "30 (THE GAME)")], live: false },
      Item { var: "VICTORY_FPS_LINE", label: "FPS AT THE TOP", values: &[("1", "ON"), ("0", "OFF")], live: true },
 diff --git a/crates/victory-gpu/src/shadow.rs b/crates/victory-gpu/src/shadow.rs
-index 897226f5..4e88abd1 100644
+index 139ed3de..5da5893f 100644
 --- a/crates/victory-gpu/src/shadow.rs
 +++ b/crates/victory-gpu/src/shadow.rs
-@@ -2446,6 +2446,18 @@ fn run_scoped_helper(workers: &Workers, work: ScopedWork, len: usize, grain: usi
+@@ -2730,6 +2730,18 @@ fn run_scoped_helper(workers: &Workers, work: ScopedWork, len: usize, grain: usi
      }
  }
  
@@ -479,7 +483,7 @@ index 897226f5..4e88abd1 100644
  fn workers() -> &'static Workers {
      static WORKERS: std::sync::OnceLock<Workers> = std::sync::OnceLock::new();
      static STARTED: std::sync::Once = std::sync::Once::new();
-@@ -6653,6 +6665,28 @@ impl Shadow {
+@@ -7526,6 +7538,28 @@ impl Shadow {
                  at = next;
              }
          }
@@ -509,10 +513,10 @@ index 897226f5..4e88abd1 100644
              for &(from, to, known) in &parts[lo..hi] {
                  self.take(from, to, known);
 diff --git a/crates/victory-gpu/src/streamline.rs b/crates/victory-gpu/src/streamline.rs
-index d24e040f..7138d63f 100644
+index 9096102f..04c2c062 100644
 --- a/crates/victory-gpu/src/streamline.rs
 +++ b/crates/victory-gpu/src/streamline.rs
-@@ -2110,7 +2110,20 @@ fn record_mode(list: *mut c_void, textures: &Textures, camera: &plan::Camera, pr
+@@ -2260,7 +2260,20 @@ fn record_mode(list: *mut c_void, textures: &Textures, camera: &plan::Camera, pr
      let modes = selected.as_ref().map_or(plan::MODES.as_slice(), std::slice::from_ref);
      let sizes: Vec<(u32, Option<[u32; 2]>)> = modes.iter().map(|&m| (m, optimal(&mut calls, m))).collect();
      let optimal_of_mode = |m: u32| sizes.iter().find(|s| s.0 == m).and_then(|s| s.1);
@@ -534,11 +538,11 @@ index d24e040f..7138d63f 100644
          // Said once, with what would work: the line below repeats every frame and names
          // neither the cause nor the way out.
          if let Some(fixed) = plan::one_size_for_all(&sizes) {
-diff --git a/scripts/play-foxhound.ps1 b/scripts/play-foxhound.ps1
-index 11a45eec..c1553f68 100644
---- a/scripts/play-foxhound.ps1
-+++ b/scripts/play-foxhound.ps1
-@@ -63,6 +63,9 @@ param(
+diff --git a/scripts/play-nvidia.ps1 b/scripts/play-nvidia.ps1
+index 31de6152..4bdce52c 100644
+--- a/scripts/play-nvidia.ps1
++++ b/scripts/play-nvidia.ps1
+@@ -67,6 +67,9 @@ param(
      [string]$Splash = '',
      [switch]$NoPreloadWindow,
      [switch]$WarmUsed,
@@ -548,7 +552,7 @@ index 11a45eec..c1553f68 100644
      # What the F1 menu saved (victory-settings.txt) is left out: this call's options stand. For runs
      # that are compared with each other: a saved DLSS mode went over "-Dlss off" otherwise.
      [switch]$NoMenu,
-@@ -73,6 +76,9 @@ param(
+@@ -77,6 +80,9 @@ param(
      [object[]]$More = @()
  )
  $repo = Split-Path $PSScriptRoot -Parent
@@ -558,10 +562,10 @@ index 11a45eec..c1553f68 100644
  . (Join-Path $PSScriptRoot 'preload-window.ps1')
  $preloadWindow = $null
  # The F1 menu's "PRELOAD SHADERS" restarts this with -Preload (and VICTORY_PRELOAD=1, read here before the
-@@ -104,6 +110,18 @@ if ($menu.Contains('VICTORY_MENU_FRAMEGEN')) {
+@@ -108,6 +114,18 @@ if ($menu.Contains('VICTORY_MENU_FRAMEGEN')) {
      if ($menu['VICTORY_MENU_FRAMEGEN'] -match '^[2-6]$') { $timesWanted = [int]$menu['VICTORY_MENU_FRAMEGEN'] }
  }
- if ($menu['VICTORY_MENU_FG_TYPE'] -in 'auto', 'dlss', 'fsr') { $FgType = $menu['VICTORY_MENU_FG_TYPE'] }
+ if ($menu['VICTORY_MENU_FG_TYPE'] -in 'auto', 'dlss', 'fsr', 'fsr4') { $FgType = $menu['VICTORY_MENU_FG_TYPE'] }
 +# LOCAL (Sunline): MFG Unlocker (F1, MFG UNLOCKER), someone else's mod for DLSS frame generation on GeForce RTX 20/30
 +# cards, shipped by Sunline in mfg-unlocker\ here (nothing is downloaded). Auto (unset): on such a card with frame
 +# generation on; 1: on; 0: off. On other cards it is left out.
@@ -577,7 +581,7 @@ index 11a45eec..c1553f68 100644
  # F1's FORCE 3X ON RTX 40: MFG Unlocker (github.com/dashdogy/MFG-Unlocker, someone else's MIT mod, fetched and
  # checked by scripts\get-mfg-unlocker.ps1) loaded by victory.exe, and 3x where frame generation is on at 2x. The
  # layer keeps 2x if the card still reports one generated frame at most.
-@@ -293,16 +311,20 @@ $console = if ($SeriesS) { 'series-s' } else { 'series-x' }
+@@ -313,16 +331,20 @@ $console = if ($SeriesS) { 'series-s' } else { 'series-x' }
  $settings.VICTORY_MENU_CONSOLE = $console
  $settings.VICTORY_MENU_RES = $Res
  $settings.VICTORY_MENU_DLSS = if ($hasSavedDlss -or $settings.VICTORY_DLSS -eq '1') { $Dlss } else { 'off' }
@@ -599,10 +603,10 @@ index 11a45eec..c1553f68 100644
 +    $settings.VICTORY_MFG_UNLOCKER = '1'; $settings.VICTORY_MFG_UNLOCKER_DLL = $mfgDll
 +    Write-Host 'MFG Unlocker: on (DLSS frame generation on this RTX 20/30 card, not supported by NVIDIA).'
 +} elseif (-not $settings.VICTORY_MFG_UNLOCKER_DLL) { $settings.Remove('VICTORY_MFG_UNLOCKER') }
- $settings.VICTORY_MENU_FRAMEGEN = if ($settings.VICTORY_FRAMEGEN -eq '1' -or $settings.VICTORY_FSR_FRAMEGEN -eq '1') { [string]$settings.VICTORY_FRAMEGEN_X } else { '0' }
+ $settings.VICTORY_MENU_FRAMEGEN = if ($settings.VICTORY_FRAMEGEN -eq '1' -or $settings.VICTORY_FSR_FRAMEGEN -in '1', '4') { [string]$settings.VICTORY_FRAMEGEN_X } else { '0' }
  $settings.VICTORY_MENU_FG_TYPE = $FgType
  $settings.VICTORY_MENU_FPS = [string]$fpsWanted
-@@ -387,6 +409,12 @@ try {
+@@ -410,6 +432,12 @@ try {
          & $victory @warmArgs 2>&1 | ForEach-Object { $line = "$_"; $writer.WriteLine($line); $line }
          exit $LASTEXITCODE
      }
