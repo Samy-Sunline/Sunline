@@ -24,7 +24,7 @@ jobs:
         working-directory: source
         shell: pwsh
         run: |
-          cargo build --release --locked
+          cargo build --release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build the pinned VIctory-NVIDIA engine with our patch
         shell: pwsh
