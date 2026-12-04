@@ -9,8 +9,6 @@ on:
       - 'source/**'
       - 'patches/**'
       - 'setup/**'
-      - 'README.md'
-      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
@@ -19,10 +17,9 @@ permissions:
 jobs:
   windows-preview:
     runs-on: windows-2022
-    timeout-minutes: 55
+    timeout-minutes: 90
     env:
-      RELEASE_VERSION: v2.1.1-preview
-      VICTORY_COMMIT: 84bd61e2c73e84933796bf8ede1a3343e64b26b1
+      DARNER_COMMIT: e3dc83a1d3b8fd16de2302d496d4cb11b25bc38f
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,39 +31,24 @@ jobs:
           cargo test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: Sunline-Launcher-build
           path: source/target/release/sunline.exe
           if-no-files-found: error
-      - name: Build the pinned VIctory-NVIDIA engine
+      - name: Build the pinned Darner engine with our patch
         shell: pwsh
         run: |
-          $engine = Join-Path $env:RUNNER_TEMP 'sunline-victory'
-          git -c core.autocrlf=false clone --no-checkout https://github.com/trustno1-coder/VIctory-NVIDIA.git $engine
+          $engine = Join-Path $env:RUNNER_TEMP 'darner'
+          git -c core.autocrlf=false clone --no-checkout https://github.com/tyr0nsur/Darner.git $engine
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $engine -c core.autocrlf=false checkout --detach $env:VICTORY_COMMIT
+          git -C $engine -c core.autocrlf=false checkout --detach $env:DARNER_COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $patch = Join-Path $PWD 'patches/nv-ours.patch'
-          git -C $engine apply -- $patch
+          git -C $engine apply -- (Join-Path $PWD 'patches/darner-ours.patch')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Push-Location $engine
           try {
-            cargo build --locked --release -p victory
+            cargo build --locked --release -p darner
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            Set-Content -Encoding ascii sunline-build.txt "${env:VICTORY_COMMIT} p14"
-          } finally {
-            Pop-Location
-          }
-      - name: Package the Windows preview
-        shell: pwsh
-        run: |
-          $engine = Join-Path $env:RUNNER_TEMP 'sunline-victory'
-          ./setup/package-windows.ps1 -LauncherExe ./source/target/release/sunline.exe -VictoryRepo $engine -OutputDirectory ./dist -Version $env:RELEASE_VERSION
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Sunline-Windows-preview
-          path: |
-            dist/Sunline-${{ env.RELEASE_VERSION }}.zip
-            dist/Sunline-${{ env.RELEASE_VERSION }}.sha256
-          if-no-files-found: error
+          } finally { Pop-Location }

@@ -1,4 +1,4 @@
-name: Rebuild the release zip (p14)
+name: Rebuild the release zip (p15, Darner)
 
 on:
   workflow_dispatch:
@@ -9,12 +9,12 @@ permissions:
 jobs:
   rebuild:
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       RELEASE_TAG: v2.1.1
       ZIP: Sunline-v2.1.1.zip
-      VICTORY_COMMIT: 84bd61e2c73e84933796bf8ede1a3343e64b26b1
-      MARK: p14
+      DARNER_COMMIT: e3dc83a1d3b8fd16de2302d496d4cb11b25bc38f
+      MARK: p15
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -26,48 +26,54 @@ jobs:
         run: |
           cargo build --release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build the pinned VIctory-NVIDIA engine with our patch
+      - name: Build the pinned Darner engine with our patch
         shell: pwsh
         run: |
-          $engine = Join-Path $env:RUNNER_TEMP 'nv'
-          git -c core.autocrlf=false clone --no-checkout https://github.com/trustno1-coder/VIctory-NVIDIA.git $engine
+          $engine = Join-Path $env:RUNNER_TEMP 'darner'
+          git -c core.autocrlf=false clone --no-checkout https://github.com/tyr0nsur/Darner.git $engine
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $engine -c core.autocrlf=false checkout --detach $env:VICTORY_COMMIT
+          git -C $engine -c core.autocrlf=false checkout --detach $env:DARNER_COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $engine apply -- (Join-Path $PWD 'patches/nv-ours.patch')
+          git -C $engine apply -- (Join-Path $PWD 'patches/darner-ours.patch')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Push-Location $engine
           try {
-            cargo build --locked --release -p victory
+            cargo build --locked --release -p darner
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally { Pop-Location }
       - name: Put the new files into the current release zip
         shell: pwsh
         run: |
-          $engine = Join-Path $env:RUNNER_TEMP 'nv'
+          $engine = Join-Path $env:RUNNER_TEMP 'darner'
           gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern $env:ZIP --dir old
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force pkg | Out-Null
           tar -x -f "old/$env:ZIP" -C pkg
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $s = 'pkg/Sunline'
-          $n = "$s/VIctory-NVIDIA"
+          $old = "$s/VIctory-NVIDIA"
+          $d = "$s/Darner"
+          New-Item -ItemType Directory -Force "$d/target/release" | Out-Null
+          # The bundled Microsoft and NVIDIA files move from the old engine folder.
+          if (Test-Path "$old/target/release/D3D12") { Move-Item "$old/target/release/D3D12" "$d/target/release/D3D12" -Force }
+          if (Test-Path "$old/nvidia-sdk") { Move-Item "$old/nvidia-sdk" "$d/nvidia-sdk" -Force }
+          if (Test-Path $old) { Remove-Item -Recurse -Force $old }
+          Copy-Item "$engine/target/release/darner.exe" "$d/target/release/darner.exe" -Force
+          Copy-Item "$engine/scripts" "$d/scripts" -Recurse -Force
+          Copy-Item "$engine/locales" "$d/locales" -Recurse -Force
+          Copy-Item "$engine/bindings.ini", "$engine/LICENSE", "$engine/CREDITS.md" $d -Force
+          [IO.File]::WriteAllText((Join-Path $PWD "$d/sunline-build.txt"), "$env:DARNER_COMMIT $env:MARK`r`n")
           Copy-Item source/target/release/sunline.exe "$s/Sunline.exe" -Force
-          Copy-Item patches/nv-ours.patch "$s/patches/nv-ours.patch" -Force
-          Copy-Item setup/setup-nv.bat "$s/setup/setup-nv.bat" -Force
-          Copy-Item "$engine/target/release/victory.exe" "$n/target/release/victory.exe" -Force
-          Remove-Item "$n/scripts/play-foxhound.ps1" -ErrorAction SilentlyContinue
-          foreach ($f in 'play-nvidia.ps1', 'get-d3d12.ps1', 'get-nvidia-sdks.ps1', 'preload-window.ps1') {
-            Copy-Item "$engine/scripts/$f" "$n/scripts/$f" -Force
-          }
-          Copy-Item "$engine/bindings.ini" "$n/bindings.ini" -Force
-          [IO.File]::WriteAllText((Join-Path $PWD "$n/sunline-build.txt"), "$env:VICTORY_COMMIT $env:MARK`r`n")
+          Remove-Item "$s/patches/nv-ours.patch" -ErrorAction SilentlyContinue
+          Copy-Item patches/darner-ours.patch "$s/patches/darner-ours.patch" -Force
+          foreach ($f in 'setup-nv.bat', 'build-progress.ps1', 'lab.ps1', 'lab.bat') { Copy-Item "setup/$f" "$s/setup/$f" -Force }
+          Copy-Item README.md, RELEASE-NOTES.md $s -Force
           if (Test-Path "$s/launcher.json") { throw 'launcher.json must not be in the zip' }
           Push-Location pkg
           tar -a -c -f "../$env:ZIP" Sunline
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
-          tar -t -f $env:ZIP | Select-String -Pattern 'victory.exe|Sunline.exe|play-nvidia|sunline-build'
+          tar -t -f $env:ZIP | Select-String -Pattern 'darner.exe|Sunline.exe|D3D12Core|nvngx_dlss.dll|sunline-build|VIctory-NVIDIA'
           (Get-FileHash $env:ZIP -Algorithm SHA256).Hash.ToLowerInvariant() + "  $env:ZIP" | Tee-Object sha256.txt
           (Get-Item $env:ZIP).Length
       - name: Replace the release asset
