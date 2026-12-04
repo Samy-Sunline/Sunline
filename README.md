@@ -1,138 +1,140 @@
 # Sunline
 
-A simple Windows launcher for **VIctory** (Xbox Series compatibility layer), built around
-**[VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA)** (on the
-[foxhound](https://github.com/readmet3xt-lab/foxhound) line): **DLSS**, a 2560x1440 picture and DLSS frame generation.
+A simple Windows launcher for **Darner** (formerly VIctory-NVIDIA), an Xbox Series compatibility layer:
+**DLSS**, a 2560x1440 picture, DLSS frame generation, and the game's own graphics settings tuned per preset.
 **Download → choose your game folder → PLAY.**
 
-> ⚠️ Experimental. Now on VIctory-NVIDIA **v2026.11.30.02** with our patch **p14**. Measured on one PC (Windows 10,
-> Ryzen 7 7700X, RTX 4070 Ti, 32 GB) with p13: menus 120 fps, about **15-22 fps** rendered in the heaviest places
-> (the limit is the CPU preparing each frame, not the card); frame generation 2x doubles what is shown.
+> ⚠️ Experimental. Now on **Darner** (`e3dc83a`, 2026-12-04) with our patch **p15**. Measured on one PC (Windows 10,
+> Ryzen 7 7700X, RTX 4070 Ti, 32 GB): menus 120 fps, about **19-27 fps** rendered in the world (the limit is the CPU
+> preparing each frame, not the card); frame generation 2x doubles what is shown. With every shader built ahead,
+> stops longer than a quarter second went from 24 to 5 in a session (the longest from 3.8 s to 0.35 s).
 > No game files are included. You need your own legally obtained copy of the game.
 
 ## How to play
 1. Download `Sunline-v2.1.1.zip` from **[Releases](../../releases/latest)** and extract it anywhere (an SSD is best).
 2. Open `Sunline.exe`, choose your language, your game folder and your graphics card.
-3. Press **▶ PLAY**.
+3. Pick a preset (**Presets ▾**) and press **▶ PLAY**.
 
-Everything is in the zip: Microsoft's D3D12 runtime and NVIDIA's DLSS and frame generation files are bundled
-(see `THIRD-PARTY-NOTICES.txt`), so nothing is downloaded. The first PLAY builds the shaders (a few minutes).
-If Windows SmartScreen warns about the app, click **More info → Run anyway** (it isn't signed).
+The first PLAY after an update builds **every shader of the game** before it starts (10-30 minutes, once); after
+that the game no longer stops to build them while you play. If Windows SmartScreen warns about the app, click
+**More info → Run anyway** (it isn't signed).
 
-**Important:** NVIDIA Control Panel → Manage 3D Settings → **Shader Cache Size → Unlimited**. A part of the shaders
-is kept only in the driver's own cache; with a small cache they are built again at every start.
+**Important:**
+- NVIDIA Control Panel → Manage 3D Settings → **Shader Cache Size → Unlimited**. The built shaders live in the
+  driver's own cache; with a small cache they are thrown away and built again.
+- Close other programs before playing: the game and the layer use 20+ GB of RAM.
+- Resizable BAR on, and Windows 11 24H2 if you can: Darner's graphics-heap twin (+15 % in its own runs) needs
+  GPU upload heaps, which Windows 10 does not have.
 
-In the game: **F1** settings menu, **F3** stats panel. The window title shows the shaders still being built.
+In the game: **F1** settings menu, **F3** stats panel.
 
 ## Requirements
 - Windows 10 (19045) or Windows 11, 64-bit, a CPU with AVX2
 - NVIDIA GeForce RTX (DLSS); frame generation needs an RTX 40/50 and hardware-accelerated GPU scheduling.
-  Other cards run with the game's own upscaler (Series S profile), not tested here.
 - 32 GB RAM, a Windows paging file of 16-48 GB on an SSD
 
+## Presets
+**Presets ▾** in the top bar sets the picture, the light estimate and the game's own engine settings at once:
+
+| Preset | Picture | Engine settings |
+|---|---|---|
+| Weak cards | Series S 960x540, DLSS Performance, 60 fps | detail 0.25, shadows 1024, low fog, small far objects hidden (3.0), simpler cars, no grass/glass shadows |
+| Max performance | Series S 960x540, DLSS Performance | detail 0.35, shadows 1280, low fog, small far objects hidden (2.0), simpler cars |
+| Balanced | Series S 1280x720, DLSS Quality | the game's detail, shadows 1536 |
+| Quality | Series X 2560x1440, DLSS Balanced | the game's own |
+| Ultra | Series X 2560x1440, DLSS Quality, lit water | **above the console:** detail 1.00, shadows 2048, ultra trees |
+
+Every engine setting is also in **Game Settings → Engine quality**, one by one. They are changed in the game's
+code before it starts; each place is checked byte for byte against the game's file (Xbox Series 1.0.2.1) and left
+alone if it differs. Reflex is on and DLSS picks its model per mode (Darner's tested choice).
+
 ## Settings
-Sunline opens to Home, with Game Settings (F1), Menu Music and Advanced in the sidebar.
+- **Game Settings (F1):** the in-game F1 menu's options, set before you play, plus **Engine quality**.
+- **Advanced → Patches:** each of our patches with an on/off switch and a description. The risky ones are off and
+  marked ⚠.
+- **Setup → Performance lab:** plays the game by itself from the same save and route once per engine variant and
+  shows which is fastest on your PC (needs a source build of Darner; see below).
 
-- **Game Settings (F1):** every option of the in-game F1 menu (32), in four sections: graphics, display and
-  controls, lighting, and engine switches. Hover an option for a short description. Set them before you play: no
-  need to start the game and restart it. What you change in F1 during the game shows here at the next start.
-- **Presets ▾ (top bar):** one click sets the game and the engine for your card: **Weak cards** (6-8 GB: Series S
-  960x540, DLSS Performance, no reflection estimate, 60 fps), **Performance**, **Balanced**, **Quality**, and
-  **Ultra** (Quality with the card's real ray tracing, experimental). All but Ultra use the light estimate instead of
-  ray tracing; frame generation is picked for your card (DLSS on RTX 40/50, FSR 3 on older cards).
-- **Advanced → Patches:** each of our patches with an on/off switch and a description (list below). The risky ones
-  are off and marked ⚠. **Back to the recommended patches** restores the measured set.
-
-Choose a local MP3 or WAV in Menu Music. The controls next to Play change the level or stop the track.
-The default is 10% and the range is 0–25%. Music pauses while the game runs. Sunline saves your music
-preferences with the other launcher settings. The language switch is at the far right of the header.
-Reset All Settings asks for confirmation before restoring defaults, including saved game paths.
-
-## What Sunline adds to VIctory-NVIDIA
+## What Sunline adds to Darner
 Switches in **Advanced → Patches** (on by default unless marked):
 
 | Patch | What it does |
 |---|---|
-| Build shaders before the game starts | the shaders earlier runs drew with are built first (`victory ready`, a progress bar) |
-| Game buffers in card memory (2 GB) | copying data back went from 22 to 13 ms a frame |
-| 14 shader build workers | a new cache fills faster |
-| Fix dark squares on the sea / Fix purple plants | two water shaders left out; light rays miss at once without ray tracing |
-| Steady card memory budget | the lowest budget Windows gives is kept: fewer hitches |
-| Split long copies over the threads | a long copy no longer runs on one thread while the others wait |
-| Engine's 2026-11-30 speed set | the author's measured set: 15.7 fps to 17.4-18.4, dips 12.7-15.7 instead of 8.8-10 |
-| Clean broken colour values | NaN scrub: no black or white specks |
-| Map streamed memory in one go (off) | worst frame while the world streams 170-210 ms instead of 300-555 (author's runs) |
-| ⚠ Real ray tracing on the card (off) | DXR 1.1 on the RT cores instead of the light estimate; slower, may flicker |
-| ⚠ Leave shader writes on the card by memory class (off) | like Whiplash's GPU_RESIDENT: about +1 fps, faces and hair can break |
+| Skip the intro movies | a 4K intro movie stayed open and the game waited on its loading screen |
+| Steady card memory budget | the lowest budget Windows gives is kept (it moved 2,924 times in a 16-minute session): fewer hitches |
+| Smoother frame generation | the sending thread presents: late frames 31-43 % → 15-28 %, no flicker (Darner's numbers) |
+| Startup crash guard | holds one first-frame call until the game's ring buffer exists (from VIctory-Hydra) |
+| Skip, don't freeze, for a new shader (off) | draws wait at most a few frames for a shader not built yet instead of up to 10 s |
+| Gray stand-in for late textures (off) | for 8 GB cards; on an RTX 4070 Ti it drew smoke as gray triangles |
+| ⚠ Split sending to the card (off) | submit prep 43 → 27 ms in one player's run; distant trees may flicker |
+| ⚠ Ask Windows about written memory ahead / without resetting (off) | moves the 7-8 ms a frame the submitting thread spends on the write watch; not measured yet: use the lab |
+| ⚠ Lock-free texture checks (off) | +0.3 to +0.9 fps on one PC; textures may go wrong |
+| ⚠ Real ray tracing on the card (off) | DXR on the RT cores instead of the light estimate; much slower |
 | Remake tables after cut lists / Exact shared-texture reads (off) | from Whiplash: for wrong textures or stale lighting |
-| Spare card blocks by budget, gray stand-in (off) | for 8 GB cards |
 
-Built into our VIctory-NVIDIA build (`patches/nv-ours.patch`), always on:
-- **The shaders still being built in the window title**, while you play.
+Built into our Darner build (`patches/darner-ours.patch`):
+- **Engine quality settings** (VIctory-Hydra's engine patches): detail distance, shadow resolution, light shafts and
+  fog, small far objects, car detail, trees, grass, glass and particle shadows. Off unless a preset or you set them.
 - DLSS keeps working when the driver gives no DLSS mode for the render size (DLAA takes it) instead of a black screen.
-- The shader skip list works in a release build (it was diagnostics-only).
-- The launch script keeps going when VIctory writes its normal messages (a caller that stopped at stderr ended it).
+- The steady card memory budget, the gray stand-in switch and the two Whiplash switches above.
 
-Sunline also shows a progress bar with the time left while VIctory-NVIDIA is built or updated, and notices an
-outdated build and offers **Update**.
+Sunline starts `darner.exe play` itself (with Darner's full tested settings), builds every shader before the first
+start of each build with a progress bar, and notices an outdated build and offers **Update**.
 
 ## What's in the folder
 | Path | What it is |
 |---|---|
 | `Sunline.exe` | the launcher |
-| `VIctory-NVIDIA\target\release\victory.exe` | VIctory-NVIDIA v2026.11.30.02 (`84bd61e`) + `patches/nv-ours.patch` (p14) |
-| `VIctory-NVIDIA\target\release\D3D12\` | Microsoft's D3D12 runtime 1.614 (signed by Microsoft) and its licence |
-| `VIctory-NVIDIA\nvidia-sdk\` | NVIDIA Streamline, DLSS, DLSS Frame Generation and Reflex, with their licences |
-| `VIctory-NVIDIA\scripts\` | its launch script and download scripts |
+| `Darner\target\release\darner.exe` | Darner `e3dc83a` + `patches/darner-ours.patch` (p15) |
+| `Darner\target\release\D3D12\` | Microsoft's D3D12 runtime 1.614 (signed by Microsoft) and its licence |
+| `Darner\nvidia-sdk\` | NVIDIA Streamline, DLSS, DLSS Frame Generation and Reflex, with their licences |
+| `Darner\scripts\` | its scripts (D3D12 and DLSS downloads, the benchmark) |
 | `logs\`, `launcher.json` | logs and your settings (made at the first start) |
 
-Sunline never writes into the game folder.
+Sunline never writes into the game folder. Darner keeps its shader cache, settings and saves in
+`%LOCALAPPDATA%\darner`.
 
 ## Building from source
-
-The Windows GitHub Actions workflow tests the launcher, builds the pinned VIctory-NVIDIA revision
-with the patch in this repository, and produces a preview ZIP and SHA-256 checksum. Find the files
-in the completed run's `Sunline-Windows-preview` artifact.
-
 - Launcher: install Rust, then `source\build.bat`.
-- VIctory-NVIDIA: `setup\setup-nv.bat` (Git, Rust and the Visual Studio C++ build tools): it clones
-  `trustno1-coder/VIctory-NVIDIA` at `84bd61e2c73e84933796bf8ede1a3343e64b26b1` (v2026.11.30.02), applies the patch and builds.
+- Darner: `setup\setup-nv.bat` (Git, Rust and the Visual Studio C++ build tools): it clones Darner at
+  `e3dc83a1d3b8fd16de2302d496d4cb11b25bc38f`, applies the patch and builds (about 5-30 minutes).
+- The performance lab (`setup\lab.bat`) builds Darner's measuring build once and runs `scripts\bench.ps1` for each
+  variant; results in `logs\lab-results.md`.
 
 ## License and credits
-GPL-3.0-or-later, as VIctory. VIctory-NVIDIA by trustno1-coder, foxhound by readmet3xt-lab, VIctory and its forks
-by their authors. Microsoft's D3D12 runtime and NVIDIA's Streamline / DLSS files are bundled unchanged with their
-licences and remain theirs (`THIRD-PARTY-NOTICES.txt`). NVIDIA, DLSS and Reflex are trademarks of NVIDIA
-Corporation; Sunline is not made or endorsed by NVIDIA or Microsoft.
+GPL-3.0-or-later, as VIctory. Darner (formerly VIctory-NVIDIA) by trustno1-coder and its contributors, VIctory-Hydra
+by ToLIManl (engine quality patches), Whiplash, foxhound, VIctory and its forks by their authors. Microsoft's D3D12
+runtime and NVIDIA's Streamline / DLSS files are bundled unchanged with their licences and remain theirs
+(`THIRD-PARTY-NOTICES.txt`). NVIDIA, DLSS and Reflex are trademarks of NVIDIA Corporation; Sunline is not made or
+endorsed by NVIDIA or Microsoft.
 
 ---
 
 ## بالعربي
 
-**Sunline** مشغّل بسيط لـ VIctory، مبني على **VIctory-NVIDIA**: فيه **DLSS** وصورة بدقة 1440p وتوليد الإطارات.
+**Sunline** مشغّل بسيط لـ **Darner** (اسمه القديم VIctory-NVIDIA): فيه **DLSS** وصورة بدقة 1440p وتوليد الإطارات،
+وإعدادات رسوم اللعبة نفسها مضبوطة في كل إعداد جاهز.
 
 **طريقة اللعب:**
 1. حمّل `Sunline-v2.1.1.zip` من صفحة **[Releases](../../releases/latest)** وفك الضغط في أي مكان (يفضّل على SSD).
 2. افتح `Sunline.exe`، واختر اللغة ومجلد اللعبة وكرت الشاشة.
-3. اضغط **▶ تشغيل**.
+3. اختر إعداد جاهز (**إعدادات جاهزة ▾**) واضغط **▶ تشغيل**.
 
-كل الملفات داخل الملف المضغوط (مكتبة D3D12 من مايكروسوفت وملفات DLSS من NVIDIA)، فما يحتاج يحمّل شي.
-أول تشغيل بس يبني الشيدرات، ويصير مرة وحدة.
+أول تشغيل بعد أي تحديث يبني **كل شيدرات اللعبة** قبل ما تبدأ (من 10 إلى 30 دقيقة، مرة وحدة)، وبعدها اللعبة ما توقف
+تبني شيدرات وأنت تلعب.
 
-**مهم:** افتح لوحة تحكم NVIDIA، وخل **Shader Cache Size** على **Unlimited**. بدونه تنبني الشيدرات من جديد كل مرة.
+**مهم:**
+- لوحة تحكم NVIDIA ← **Shader Cache Size** على **Unlimited**، وإلا الشيدرات تنمسح وتنبني من جديد.
+- سكّر البرامج الثانية قبل اللعب: اللعبة تاخذ أكثر من 20 جيجا رام.
+- Resizable BAR شغّال، وWindows 11 24H2 لو تقدر (ميزة heap twin في Darner تحتاجه).
 
-داخل اللعبة: **F1** للإعدادات و**F3** للإحصائيات.
+**الإعدادات الجاهزة:** كروت ضعيفة، أقصى أداء، متوازن، الجودة، وألترا (أعلى من إعدادات الإكس بوكس: مسافة التفاصيل
+1.00 وظلال 2048 وأشجار ألترا). كل إعدادات المحرك موجودة كمان وحدة وحدة في **إعدادات اللعبة ← جودة المحرك**، وكل
+تعديل يتحقق منه على ملف اللعبة قبل ما يتطبق.
 
-**الإعدادات:**
-- **إعدادات اللعبة (F1):** كل خيارات قائمة F1 (32 خيار) في أربع أقسام: الرسوم، والعرض والتحكم، والإضاءة،
-  ومفاتيح المحرك. وقّف بالماوس على أي خيار يطلع لك وصفه. تضبطها قبل اللعب بدون ما تشغّل اللعبة وتقفلها.
-- **إعدادات جاهزة ▾ (أعلى البرنامج):** ضغطة وحدة تضبط اللعبة والمحرك حسب كرتك: كروت ضعيفة، الأداء، متوازن، الجودة،
-  وألترا (تتبع أشعة حقيقي، تجريبي). كلها غير ألترا تستخدم الإضاءة التقديرية بدل تتبع الأشعة.
-- **إعدادات متقدمة ← الإصلاحات:** كل ترقيعاتنا مع زر تشغيل وإيقاف ووصف بسيط. الخطيرة مطفّية ومعلّمة ⚠،
-  وزر «رجّع الترقيعات الموصى بها» يرجّع الإعداد اللي قسناه.
+**مختبر الأداء (صفحة الإعداد):** يشغّل اللعبة لحاله من نفس الحفظ ونفس المسار مرة لكل نسخة من إعدادات المحرك،
+ويوريك أيها الأسرع على جهازك.
 
-> ⚠️ البرنامج تجريبي، والمحرك الحين VIctory-NVIDIA v2026.11.30.02 مع إصلاحاتنا p14. على كرت 4070 Ti (p13) القوائم 120 فريم، وفي أثقل الأماكن 15 إلى 22 فريم، وتوليد الإطارات يضاعفها في العرض.
-> ما فيه أي ملفات من اللعبة، ولازم تكون عندك نسختك الخاصة.
-
-تقدر تختار ملف MP3 أو WAV من صفحة «موسيقى المنيو». التحكم بالصوت والإيقاف جنب زر التشغيل،
-والصوت يبدأ على 10% وحدّه الأعلى 25%. يحفظ Sunline تفضيلاتك تلقائيًا.
-زر اللغة بأقصى اليمين، وإعادة ضبط الإعدادات تسترجع الإعدادات الافتراضية بعد التأكيد.
+> ⚠️ البرنامج تجريبي. على RTX 4070 Ti: القوائم 120 فريم، وفي العالم حوالي 19 إلى 27 فريم، وتوليد الإطارات يضاعفها
+> في العرض. ومع بناء الشيدرات مسبقًا، التوقفات الطويلة نزلت من 24 إلى 5 في الجلسة. ما فيه أي ملفات من اللعبة،
+> ولازم تكون عندك نسختك الخاصة.
