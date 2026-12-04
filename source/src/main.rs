@@ -29,7 +29,7 @@ const AGILITY_URL: &str = "https://www.nuget.org/api/v2/package/Microsoft.Direct
 enum Build {
     Main,
     New,
-    /// VIctory-NVIDIA (foxhound line) + our fixes: DLSS, Series X 1440p, frame generation.
+    /// Darner (formerly VIctory-NVIDIA) + our fixes: DLSS, Series X 1440p, frame generation.
     Nvidia,
 }
 
@@ -78,7 +78,7 @@ struct Settings {
     extra: String,
     main_cache: String,
     new_cache: String,
-    /// The VIctory-NVIDIA repository (its own launcher script is used).
+    /// The Darner repository (its own launcher script is used).
     nv_repo: String,
     nv_cache: String,
     /// DLSS mode: quality, balanced, performance, dlaa, off.
@@ -143,8 +143,8 @@ impl Default for Settings {
             extra: String::new(),
             main_cache: Settings::home_cache("main"),
             new_cache: Settings::home_cache("new"),
-            nv_repo: here("VIctory-NVIDIA"),
-            nv_cache: std::env::var("LOCALAPPDATA").map(|l| format!(r"{l}\VIctory\cache-nv")).unwrap_or_default(),
+            nv_repo: here("Darner"),
+            nv_cache: std::env::var("LOCALAPPDATA").map(|l| format!(r"{l}\darner\cache-sunline")).unwrap_or_default(),
             dlss: "performance".into(),
             frame_gen: true,
             game: BTreeMap::new(),
@@ -178,20 +178,20 @@ impl Preset {
     fn text(self) -> (&'static str, &'static str, &'static str, &'static str) {
         match self {
             Preset::Weak => ("Weak cards", "كروت ضعيفة",
-                "For 6-8 GB cards (RTX 20/30, GTX 16): Series S at 960x540 with DLSS Performance, light estimate without reflections, 60 fps cap, gray stand-in for late textures.",
-                "لكروت 6-8 جيجا (RTX 20/30 و GTX 16): Series S بدقة 960x540 مع DLSS أداء، إضاءة تقديرية بدون انعكاسات، حد 60 فريم، وتكستر رمادي بدل المتأخر."),
-            Preset::Performance => ("Performance", "الأداء",
-                "Most frames on a mid card: Series S at 1280x720 with DLSS Quality, light estimate with reflections, frame generation.",
-                "أعلى فريمات على كرت متوسط: Series S بدقة 1280x720 مع DLSS جودة، إضاءة تقديرية مع انعكاسات، وتوليد إطارات."),
+                "For 6-8 GB cards: Series S at 960x540 with DLSS Performance, the lightest engine settings (detail 0.25, shadows 1024, low fog, small far objects hidden), light estimate without reflections, 60 fps cap, gray stand-in for late textures.",
+                "لكروت 6-8 جيجا: Series S بدقة 960x540 مع DLSS أداء، وأخف إعدادات للمحرك (التفاصيل 0.25، الظلال 1024، ضباب منخفض، إخفاء الأشياء الصغيرة البعيدة)، إضاءة تقديرية بدون انعكاسات، حد 60 فريم، وتكستر رمادي بدل المتأخر."),
+            Preset::Performance => ("Max performance", "أقصى أداء",
+                "The most frames: Series S at 960x540 with DLSS Performance, lighter engine settings (detail 0.35, shadows 1280, low fog, simpler far objects), light estimate with reflections, frame generation.",
+                "أعلى فريمات: Series S بدقة 960x540 مع DLSS أداء، وإعدادات محرك أخف (التفاصيل 0.35، الظلال 1280، ضباب منخفض، أشياء بعيدة أبسط)، إضاءة تقديرية مع انعكاسات، وتوليد إطارات."),
             Preset::Balanced => ("Balanced", "متوازن",
-                "Series X from 1080p to 1440p with DLSS Balanced, light estimate with reflections, frame generation.",
-                "Series X من 1080p إلى 1440p مع DLSS متوازن، إضاءة تقديرية مع انعكاسات، وتوليد إطارات."),
+                "Series S at 1280x720 with DLSS Quality, the game's detail with shadows at 1536, light estimate with reflections, frame generation.",
+                "Series S بدقة 1280x720 مع DLSS جودة، تفاصيل اللعبة نفسها مع ظلال 1536، إضاءة تقديرية مع انعكاسات، وتوليد إطارات."),
             Preset::Quality => ("Quality", "الجودة",
-                "Best picture with playable frames: Series X at 2560x1440 with DLSS Quality, brighter light estimate, frame generation. No ray tracing.",
-                "أفضل صورة مع فريمات قابلة للعب: Series X بدقة 2560x1440 مع DLSS جودة، إضاءة تقديرية أفتح، وتوليد إطارات. بدون تتبع أشعة."),
-            Preset::Ultra => ("Ultra: real ray tracing (experimental)", "ألترا: تتبع أشعة حقيقي (تجريبي)",
-                "Quality with the game's ray tracing on the card's RT cores (DXR) instead of the estimate. Slower, new and may flicker.",
-                "الجودة مع تتبع الأشعة حق اللعبة على أنوية RT في الكرت (DXR) بدل التقدير. أبطأ، جديد، وممكن يرمش."),
+                "Series X at 2560x1440 with DLSS Balanced, the game's own engine settings, brighter light estimate, frame generation.",
+                "Series X بدقة 2560x1440 مع DLSS متوازن، إعدادات المحرك نفسها حق اللعبة، إضاءة تقديرية أفتح، وتوليد إطارات."),
+            Preset::Ultra => ("Ultra: above the console", "ألترا: أعلى من الإكس بوكس",
+                "Series X at 2560x1440 with DLSS Quality, more than the console gives: detail 1.00, shadows 2048, ultra trees, lit water, frame generation. Heaviest.",
+                "Series X بدقة 2560x1440 مع DLSS جودة، وأعلى من إعدادات الإكس بوكس: التفاصيل 1.00، الظلال 2048، أشجار ألترا، إضاءة الماء، وتوليد إطارات. الأثقل."),
         }
     }
 }
@@ -201,7 +201,7 @@ impl Settings {
     /// Quality: the sharpest picture with the best frame rate measured.
     fn recommended(&mut self) {
         self.recommended_classic();
-        // VIctory-NVIDIA + our fixes: DLSS Quality at 2560x1440 (Series X), sharp, no crashes
+        // Darner + our fixes: DLSS Quality at 2560x1440 (Series X), sharp, no crashes
         // (2026-11-28); the water's dark squares left out.
         self.build = Build::Nvidia;
         self.series_s = false;
@@ -252,61 +252,74 @@ impl Settings {
         let amd = self.gpu == Gpu::Amd;
         let card = detect_gpu().map(|(_, n)| n).unwrap_or_default();
         let fg_dlss = card.contains("RTX 40") || card.contains("RTX 50");
-        let rtx_old = card.contains("RTX 20") || card.contains("RTX 30");
         // Frame generation: DLSS on RTX 40/50, FSR 3 2x on older cards, none on AMD (no DLSS there).
         let (fg, fg_type) = if amd { ("0", "auto") } else if fg_dlss { ("2", "dlss") } else { ("2", "fsr") };
         let console = |x: bool| if x && !amd { "series-x" } else { "series-s" };
         let dlss = |mode: &'static str| if amd { "off" } else { mode };
+        // Picture, light, then the engine's own settings (LOD, shadows, fog, culling, cars, trees).
         let mut set: Vec<(&str, &str)> = match preset {
-            // Weak cards (6-8 GB, RTX 20/30, GTX 16): the lightest picture, no reflections estimate.
             Preset::Weak => vec![
                 ("VICTORY_MENU_CONSOLE", "series-s"), ("VICTORY_MENU_S_RES", "540"), ("VICTORY_MENU_DLSS", dlss("performance")),
-                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", ""), ("VICTORY_AMBIENT_AIR", "1.5"),
+                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", ""), ("VICTORY_AMBIENT_AIR", "1"), ("VICTORY_WATER_LIGHT", ""),
                 ("VICTORY_MENU_FPS", "60"),
+                ("VICTORY_LOD_SCALE", "0.25"), ("VICTORY_LOW_SHADOWS", "1024"), ("VICTORY_LOW_VOLUMETRIC", "1"), ("VICTORY_SMALL_CULL", "3.0"),
+                ("VICTORY_VEHICLE_LOD_BIAS", "1.0"), ("VICTORY_TREE_QUALITY", ""), ("VICTORY_GRASS_SHADOWS", "0"), ("VICTORY_SHADOW_EXTRAS", "0"),
             ],
             Preset::Performance => vec![
-                ("VICTORY_MENU_CONSOLE", "series-s"), ("VICTORY_MENU_S_RES", "720"), ("VICTORY_MENU_DLSS", dlss("quality")),
-                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1.5"),
+                ("VICTORY_MENU_CONSOLE", "series-s"), ("VICTORY_MENU_S_RES", "540"), ("VICTORY_MENU_DLSS", dlss("performance")),
+                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1"), ("VICTORY_WATER_LIGHT", ""),
                 ("VICTORY_MENU_FPS", "120"),
+                ("VICTORY_LOD_SCALE", "0.35"), ("VICTORY_LOW_SHADOWS", "1280"), ("VICTORY_LOW_VOLUMETRIC", "1"), ("VICTORY_SMALL_CULL", "2.0"),
+                ("VICTORY_VEHICLE_LOD_BIAS", "0.5"), ("VICTORY_TREE_QUALITY", ""), ("VICTORY_GRASS_SHADOWS", "0"), ("VICTORY_SHADOW_EXTRAS", "0"),
             ],
             Preset::Balanced => vec![
-                ("VICTORY_MENU_CONSOLE", console(true)), ("VICTORY_MENU_RES", "1080to1440"), ("VICTORY_MENU_S_RES", "720"),
-                ("VICTORY_MENU_DLSS", dlss("balanced")),
-                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1.5"),
+                ("VICTORY_MENU_CONSOLE", "series-s"), ("VICTORY_MENU_S_RES", "720"), ("VICTORY_MENU_DLSS", dlss("quality")),
+                ("VICTORY_AMBIENT", "0.8"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1"), ("VICTORY_WATER_LIGHT", ""),
                 ("VICTORY_MENU_FPS", "120"),
+                ("VICTORY_LOD_SCALE", ""), ("VICTORY_LOW_SHADOWS", "1536"), ("VICTORY_LOW_VOLUMETRIC", ""), ("VICTORY_SMALL_CULL", "1.5"),
+                ("VICTORY_VEHICLE_LOD_BIAS", ""), ("VICTORY_TREE_QUALITY", ""), ("VICTORY_GRASS_SHADOWS", ""), ("VICTORY_SHADOW_EXTRAS", ""),
             ],
-            Preset::Quality | Preset::Ultra => vec![
+            Preset::Quality => vec![
+                ("VICTORY_MENU_CONSOLE", console(true)), ("VICTORY_MENU_RES", "1440"), ("VICTORY_MENU_S_RES", "720"),
+                ("VICTORY_MENU_DLSS", dlss("balanced")),
+                ("VICTORY_AMBIENT", "1"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1"), ("VICTORY_WATER_LIGHT", ""),
+                ("VICTORY_MENU_FPS", "120"),
+                ("VICTORY_LOD_SCALE", ""), ("VICTORY_LOW_SHADOWS", ""), ("VICTORY_LOW_VOLUMETRIC", ""), ("VICTORY_SMALL_CULL", ""),
+                ("VICTORY_VEHICLE_LOD_BIAS", ""), ("VICTORY_TREE_QUALITY", ""), ("VICTORY_GRASS_SHADOWS", ""), ("VICTORY_SHADOW_EXTRAS", ""),
+            ],
+            Preset::Ultra => vec![
                 ("VICTORY_MENU_CONSOLE", console(true)), ("VICTORY_MENU_RES", "1440"), ("VICTORY_MENU_S_RES", "1080"),
                 ("VICTORY_MENU_DLSS", dlss("quality")),
-                ("VICTORY_AMBIENT", "1"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1.5"),
+                ("VICTORY_AMBIENT", "1"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1"), ("VICTORY_WATER_LIGHT", "1"),
                 ("VICTORY_MENU_FPS", "120"),
+                ("VICTORY_LOD_SCALE", "1.0"), ("VICTORY_LOW_SHADOWS", "2048"), ("VICTORY_LOW_VOLUMETRIC", ""), ("VICTORY_SMALL_CULL", ""),
+                ("VICTORY_VEHICLE_LOD_BIAS", ""), ("VICTORY_TREE_QUALITY", "ultra"), ("VICTORY_GRASS_SHADOWS", ""), ("VICTORY_SHADOW_EXTRAS", ""),
             ],
         };
-        set.extend([("VICTORY_MENU_FRAMEGEN", fg), ("VICTORY_MENU_FG_TYPE", fg_type), ("VICTORY_BVH_BUILDER", "")]);
-        if rtx_old && preset == Preset::Weak {
-            // RTX 20/30: the shipped MFG Unlocker gives DLSS frame generation.
-            set.push(("VICTORY_MFG_UNLOCKER", ""));
-        }
+        set.extend([
+            ("VICTORY_MENU_FRAMEGEN", fg), ("VICTORY_MENU_FG_TYPE", fg_type), ("VICTORY_BVH_BUILDER", ""),
+            ("VICTORY_DLSS_PRESET", "auto"), ("VICTORY_REFLEX", if amd { "" } else { "on" }),
+        ]);
         for (key, value) in set {
             self.game.insert(key.into(), value.into());
             self.pending_game.insert(key.into());
         }
-        // Patches: real ray tracing only in Ultra; the gray stand-in and spare scaling on weak cards.
         let weak = preset == Preset::Weak;
         for (key, on) in [
-            ("hw_rt", preset == Preset::Ultra),
             ("gray_stand_in", weak),
-            ("spare_scale", weak),
-            ("bench_set", true),
             ("steady_vram", true),
-            ("copy_back_classes", false),
+            ("present_sent", true),
+            ("skip_intro", true),
+            ("ring_guard", true),
+            ("hw_rt", false),
+            ("submit_split", false),
         ] {
             self.patches.insert(key.into(), on);
         }
         self.sync_game();
     }
 
-    /// The best set on the 7900XTX builds (before VIctory-NVIDIA).
+    /// The best set on the 7900XTX builds (before Darner).
     fn recommended_classic(&mut self) {
         // New build (latest VIctory-7900XTX with all Belobug ports): best picture, and with
         // VICTORY_VIEW_BYTES=0 9.8 fps against 5 without it.
@@ -331,7 +344,7 @@ impl Settings {
         self.warm_after = true;
     }
 
-    /// Built and current: for VIctory-NVIDIA the build must be of the commit Sunline is made for
+    /// Built and current: for Darner the build must be of the commit Sunline is made for
     /// (setup-nv.bat and _NV.bat write it to sunline-build.txt after a good build).
     fn build_current(&self) -> bool {
         if !Path::new(&self.victory_exe()).is_file() {
@@ -357,7 +370,7 @@ impl Settings {
         match self.build {
             Build::Main => self.main_exe.clone(),
             Build::New => self.new_exe.clone(),
-            Build::Nvidia => Path::new(self.nv_repo.trim()).join("target").join("release").join("victory.exe").to_string_lossy().into_owned(),
+            Build::Nvidia => Path::new(self.nv_repo.trim()).join("target").join("release").join("darner.exe").to_string_lossy().into_owned(),
         }
     }
 
@@ -414,21 +427,31 @@ impl Settings {
         if s.game.is_empty() {
             s.game_defaults();
         }
+        // VIctory-NVIDIA became Darner: the old folder and cache move to the new ones.
+        if s.nv_repo.trim().ends_with(concat!("VIctory", "-NVIDIA")) {
+            if let Some(parent) = Path::new(s.nv_repo.trim()).parent() {
+                s.nv_repo = parent.join("Darner").to_string_lossy().into_owned();
+            }
+        }
+        if s.nv_cache.contains("cache-nv") || s.nv_cache.trim().is_empty() {
+            s.nv_cache = darner_home().join("cache-sunline").to_string_lossy().into_owned();
+        }
         if s.build == Build::Nvidia {
             s.adopt_menu();
         }
         s
     }
 
-    /// The F1 menu's file (`victory-settings.txt` beside VIctory-NVIDIA's scripts).
+    /// The F1 menu's file (`darner-settings.txt` in `%LOCALAPPDATA%\darner`, where darner.exe reads it).
     fn menu_file(&self) -> PathBuf {
-        Path::new(self.nv_repo.trim()).join("victory-settings.txt")
+        darner_home().join("darner-settings.txt")
     }
 
     /// What was last chosen in the game's F1 menu shows here too (the menu's file goes over
     /// the script's options, so the two stay the same).
     fn adopt_menu(&mut self) {
         let Ok(text) = std::fs::read_to_string(self.menu_file()) else { return };
+        let text = game_settings::keys_to_victory(&text);
         game_settings::adopt(&mut self.game, &self.pending_game, &text);
         self.sync_game();
     }
@@ -440,8 +463,14 @@ impl Settings {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(err) => return Err(err),
         };
-        // SAVE AND RESTART in F1 reads these settings and fixes without the launcher's -More.
-        game_settings::write_settings_file(&file, &game_settings::render_menu(&self.game, &game_settings::fixed(&self.patches), &text))
+        // Only the menu's own choices go into the file (darner.exe drops engine switch lines from it
+        // on a new version); our patches and the engine's quality go in as --set at the start.
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let text = game_settings::keys_to_victory(&text);
+        let out = game_settings::render_menu(&self.game, &[], &text);
+        game_settings::write_settings_file(&file, &game_settings::keys_to_darner(&out))
     }
 
     fn save(&self) -> std::io::Result<()> {
@@ -570,6 +599,8 @@ struct App {
     page: Page,
     detected: String,
     saved: String,
+    /// Sunline minimized itself for the running game (and comes back when it ends).
+    hidden_for_game: bool,
 }
 
 impl App {
@@ -592,6 +623,7 @@ impl App {
             page,
             detected: String::new(),
             saved: String::new(),
+            hidden_for_game: false,
         }
     }
 
@@ -921,12 +953,27 @@ impl App {
         card(ui, &tr(&l, "4 · VIctory", "4 · VIctory"), |ui| {
             step(ui, build_ok, &tr(&l, "Build VIctory (one time)", "بناء VIctory (مرة واحدة)"), &tr(&l, "Builds the compatibility layer with our fixes, in a window of its own: about 10-15 minutes the first time.", "يبني طبقة التوافق مع إصلاحاتنا في نافذة مستقلة: حوالي 10 إلى 15 دقيقة أول مرة."));
             if built && !build_ok {
-                ui.label(RichText::new(tr(&l, "A newer VIctory-NVIDIA with our fixes is ready to build: press Update.", "فيه نسخة أحدث من VIctory-NVIDIA مع إصلاحاتنا جاهزة للبناء: اضغط تحديث.")).color(Color32::from_rgb(230, 170, 60)));
+                ui.label(RichText::new(tr(&l, "A newer Darner with our fixes is ready to build: press Update.", "فيه نسخة أحدث من Darner مع إصلاحاتنا جاهزة للبناء: اضغط تحديث.")).color(Color32::from_rgb(230, 170, 60)));
             }
             if !build_ok && ui.button(if built { tr(&l, "Update the build", "حدّث البناء") } else { tr(&l, "Build it now", "ابنه الآن") }).clicked() {
                 run_setup(match self.s.build { Build::Nvidia => "setup-nv.bat", Build::Main if Path::new(&here("setup")).join("setup-main.bat").is_file() => "setup-main.bat", _ => "setup-new.bat" }, if self.s.build == Build::Nvidia { self.s.nv_repo.trim() } else { "" });
             }
         });
+
+        if self.s.build == Build::Nvidia && built {
+            card(ui, &tr(&l, "Performance lab", "مختبر الأداء"), |ui| {
+                ui.label(tr(&l, "Plays the game by itself from the same save and route once per engine variant (the write-watch switches, split sending, the engine's fast settings) and shows which is fastest on this PC. It takes over the PC: close other programs and leave it. Results: logs\\lab-results.md.", "يشغّل اللعبة لحاله من نفس الحفظ ونفس المسار مرة لكل نسخة من إعدادات المحرك (مفاتيح سؤال الذاكرة، تقسيم الإرسال، إعدادات المحرك السريعة) ويوريك أيها الأسرع على جهازك. ياخذ الجهاز كامل: سكّر البرامج الثانية واتركه. النتائج في logs\\lab-results.md."));
+                ui.horizontal(|ui| {
+                    let cache = self.s.nv_cache.trim().to_string();
+                    if ui.button(tr(&l, "Quick (6 runs, ~30 min)", "سريع (6 تشغيلات، ~30 دقيقة)")).clicked() {
+                        run_lab(self.s.nv_repo.trim(), &self.s.game_exe, &cache, true);
+                    }
+                    if ui.button(tr(&l, "Full (9 runs, ~45 min)", "كامل (9 تشغيلات، ~45 دقيقة)")).clicked() {
+                        run_lab(self.s.nv_repo.trim(), &self.s.game_exe, &cache, false);
+                    }
+                });
+            });
+        }
 
         card(ui, &tr(&l, "5 · Good to know", "5 · نصائح مهمة"), |ui| {
             ui.label(tr(&l, "•  NVIDIA Control Panel > Shader Cache Size > Unlimited.", "•  لوحة تحكم NVIDIA > Shader Cache Size > Unlimited."));
@@ -974,7 +1021,7 @@ impl App {
         for (en, ar, items) in sections {
             ui.with_layout(egui::Layout::top_down(align), |ui| card(ui, &tr(&l, en, ar), |ui| {
                 if en.starts_with("Engine") {
-                    desc_label(ui, &l, tr_wrap(&l, "VIctory's own switches, as in the F1 menu. The first value of each is the one that worked here.", "مفاتيح المحرك نفسه زي ما هي في قائمة F1. أول قيمة في كل خيار هي اللي اشتغلت عندنا.", 90));
+                    desc_label(ui, &l, tr_wrap(&l, "The game's own graphics settings, changed in its code before it starts (from VIctory-Hydra, checked against this game's file). Not in the F1 menu. The game's: as the console has it.", "إعدادات الرسوم حق اللعبة نفسها، تتغيّر في كودها قبل ما تبدأ (من VIctory-Hydra، ومتحقق منها على ملف لعبتك). مو موجودة في قائمة F1. «حق اللعبة»: زي ما هي في الإكس بوكس.", 90));
                 }
                 for item in items {
                     if !game_settings::option_visible(&self.s.game, item.var) {
@@ -1630,16 +1677,16 @@ fn run_step(
     status.is_some_and(|exit| exit.success())
 }
 
-/// The VIctory-NVIDIA start: Microsoft's D3D12 runtime 1.614 (its script),
-/// NVIDIA's DLSS files (its script, once), the shaders (once), then its own
-/// launcher with `-Ready` (the shaders earlier runs drew with built first)
-/// and our measured extras.
+/// The Darner start: Microsoft's D3D12 runtime (its script), NVIDIA's DLSS files (its script,
+/// once), then `darner.exe play` itself, which carries Darner's tested settings, makes every
+/// shader on the first start of a new build, and reads the F1 menu's file Sunline writes. Our
+/// patches and the engine's quality settings go in as `--set` (they win over the menu's file).
 fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &Arc<Mutex<Option<Child>>>, ctx: &egui::Context) -> bool {
     let l = s.lang.clone();
     let repo = PathBuf::from(s.nv_repo.trim());
     let exe = PathBuf::from(s.victory_exe());
     if !exe.is_file() {
-        progress.lock().unwrap().log.push(tr(&l, "VIctory-NVIDIA is not built yet: Files > Set up.", "VIctory-NVIDIA غير مبني بعد: الملفات > إعداد."));
+        progress.lock().unwrap().log.push(tr(&l, "Darner is not built yet: Files > Set up.", "Darner غير مبني بعد: الملفات > إعداد."));
         return false;
     }
     let logs = PathBuf::from(&s.logs_dir);
@@ -1652,10 +1699,12 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
     } else {
         Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
     };
-    env.insert("VICTORY_GAME_DIR".into(), game_dir);
+    env.insert("DARNER_GAME_DIR".into(), game_dir);
     if !s.nv_cache.trim().is_empty() {
-        env.insert("VICTORY_CACHE_DIR".into(), s.nv_cache.trim().into());
+        env.insert("DARNER_CACHE_DIR".into(), s.nv_cache.trim().into());
     }
+    let streamline = repo.join("nvidia-sdk").join("Streamline").join("bin").join("x64");
+    env.insert("DARNER_STREAMLINE_DIR".into(), streamline.to_string_lossy().into_owned());
     let ps = PathBuf::from("powershell");
     let script = |name: &str| -> Vec<String> {
         vec![
@@ -1666,76 +1715,91 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
             repo.join("scripts").join(name).to_string_lossy().into_owned(),
         ]
     };
-    // Windows 10: the runtime this build is made for (1.620 made Windows refuse Direct3D 12).
-    let d3d = exe.parent().map(|d| d.join("D3D12")).unwrap_or_default();
-    if d3d.join("D3D12StateObjectCompiler.dll").is_file() {
-        let _ = std::fs::remove_dir_all(&d3d);
-    }
     if !run_step(&tr(&l, "Checking Microsoft's D3D12 runtime", "التحقق من مكتبة D3D12"), &ps, &script("get-d3d12.ps1"), &repo, &env, Some(&log), progress, slot, ctx) {
         return false;
     }
-    if !repo.join("nvidia-sdk").join("Streamline").join("bin").join("x64").is_dir()
+    if !streamline.is_dir()
         && !run_step(&tr(&l, "Downloading NVIDIA's DLSS files (once, ~70 MB)", "تنزيل ملفات DLSS من NVIDIA (مرة واحدة)"), &ps, &script("get-nvidia-sdks.ps1"), &repo, &env, Some(&log), progress, slot, ctx)
     {
         return false;
     }
-    // MFG Unlocker (F1, MFG UNLOCKER; RTX 20/30): shipped beside Sunline, put where the launch
-    // script looks for it (nothing is downloaded).
+    // MFG Unlocker (RTX 20/30): shipped beside Sunline (nothing is downloaded).
     let mfg = PathBuf::from(here("mfg-unlocker"));
-    let to = repo.join("mfg-unlocker");
-    let size = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
-    if mfg.join("MFGUnlocker.dll").is_file() && size(&mfg.join("MFGUnlocker.dll")) != size(&to.join("MFGUnlocker.dll")) {
-        let _ = std::fs::create_dir_all(&to);
-        if let Ok(entries) = std::fs::read_dir(&mfg) {
-            for e in entries.flatten() {
-                let _ = std::fs::copy(e.path(), to.join(e.file_name()));
-            }
-        }
+    let mfg_dll = mfg.join("MFGUnlocker.dll");
+    if mode == "all" {
+        return run_step(&tr(&l, "Building all shaders", "بناء كل الشيدرز"), &exe, &["preload".into()], &repo, &env, Some(&log), progress, slot, ctx);
     }
-    let ready = Path::new(s.nv_cache.trim()).join("shaders-ready.txt");
-    if !s.nv_cache.trim().is_empty() && !ready.is_file() {
-        if !run_step(&tr(&l, "Translating the shaders (once, a few minutes)", "ترجمة الشيدرات (مرة واحدة، بضع دقائق)"), &exe, &["shaders".into()], &repo, &env, Some(&log), progress, slot, ctx) {
+    // Every shader made before the first start of each build (about 10 minutes, once): with
+    // Sunline's own cache folder darner.exe does not do it by itself, and the first session of
+    // p15 stopped 68 times for over half a second (up to 5 s) while the world's pipelines were
+    // made as it played.
+    let preloaded = Path::new(s.nv_cache.trim()).join("sunline-preloaded.txt");
+    // `--all`: every pipeline the game is known to make, not only those earlier runs drew with
+    // (with only those, the second session still stopped 16 times for 1.1-1.3 s in new places).
+    let mark = format!("{NV_COMMIT} all");
+    if !s.nv_cache.trim().is_empty() && std::fs::read_to_string(&preloaded).map(|t| t.trim() != mark).unwrap_or(true) {
+        if !run_step(&tr(&l, "Building every shader before the game (once per update, 10-30 minutes)", "بناء كل الشيدرات قبل اللعبة (مرة وحدة بعد كل تحديث، 10 إلى 30 دقيقة)"), &exe, &["preload".into(), "--all".into()], &repo, &env, Some(&log), progress, slot, ctx) {
             return false;
         }
         let _ = std::fs::create_dir_all(s.nv_cache.trim());
-        let _ = std::fs::write(&ready, "ok");
+        let _ = std::fs::write(&preloaded, &mark);
     }
-    if mode == "all" {
-        return run_step(&tr(&l, "Building all shaders", "بناء كل الشيدرز"), &exe, &["warm".into()], &repo, &env, Some(&log), progress, slot, ctx);
+    // The F1 menu's file: Sunline's picture choices, read by darner.exe at the start.
+    if let Err(e) = s.write_menu() {
+        progress.lock().unwrap().log.push(format!("darner-settings.txt: {e}"));
     }
-    let q = |t: &str| t.replace('\'', "''");
-    // Measured here: title buffer copies in card memory, more pipeline workers; their memory stack
-    // off (on: new memory waited for 51,000 times, 18 s, 12 fps with the card 41% busy).
-    let mut more: Vec<String> = game_settings::fixed(&s.patches).iter().map(|(k, v)| format!("{k}='{v}'")).collect();
+    let g = |k: &str| game_settings::value(&s.game, k).to_string();
+    let series_s = g("VICTORY_MENU_CONSOLE") == "series-s";
+    let dlss = match g("VICTORY_MENU_DLSS").as_str() {
+        d @ ("dlaa" | "quality" | "balanced" | "performance" | "ultraperformance" | "off") => d.to_string(),
+        _ => "quality".into(),
+    };
+    let mut args: Vec<String> = vec!["play".into(), s.game_exe.clone()];
+    if series_s {
+        args.push("--series-s".into());
+    }
+    let res = g("VICTORY_MENU_RES");
+    if matches!(res.as_str(), "1440" | "1080to1440" | "4k") {
+        args.extend(["--res".into(), res]);
+    }
+    args.extend(["--dlss".into(), dlss.clone()]);
+    let fg = g("VICTORY_MENU_FRAMEGEN");
+    if dlss != "off" && matches!(fg.as_str(), "2" | "3" | "4" | "5" | "6") {
+        args.extend(["--framegen".into(), fg]);
+        let fg_type = g("VICTORY_MENU_FG_TYPE");
+        if matches!(fg_type.as_str(), "auto" | "dlss" | "fsr" | "fsr4") {
+            args.extend(["--fg-type".into(), fg_type]);
+        }
+    }
+    let fps = g("VICTORY_MENU_FPS");
+    if fps.parse::<u32>().is_ok_and(|f| (1..=1000).contains(&f)) {
+        args.extend(["--fps".into(), fps]);
+    }
+    let mut set = |k: &str, v: &str| args.extend(["--set".into(), format!("{}={v}", darner_key(k))]);
+    for (k, v) in game_settings::fixed(&s.patches) {
+        set(k, v);
+    }
+    for (k, v) in game_settings::engine_quality(&s.game) {
+        set(k, &v);
+    }
+    if g("VICTORY_MFG_UNLOCKER") != "0" && mfg_dll.is_file() {
+        let card = detect_gpu().map(|(_, n)| n).unwrap_or_default();
+        if g("VICTORY_MFG_UNLOCKER") == "1" || card.contains("RTX 20") || card.contains("RTX 30") {
+            set("DARNER_MFG_UNLOCKER", "1");
+            set("DARNER_MFG_UNLOCKER_DLL", &mfg_dll.to_string_lossy());
+        }
+    }
     for pair in s.extra.split_whitespace() {
         if let Some((k, v)) = pair.split_once('=') {
-            if k.starts_with("VICTORY_") {
-                more.push(format!("{k}='{}'", q(v)));
+            if k.starts_with("VICTORY_") || k.starts_with("DARNER_") {
+                set(k, v);
             }
         }
     }
-    let dlss = match s.dlss.as_str() {
-        "dlaa" | "quality" | "balanced" | "performance" | "off" => s.dlss.clone(),
-        _ => "quality".into(),
-    };
-    let mut line = format!(
-        "$ErrorActionPreference = 'Stop'; & '{}' -Exe '{}' -Build release{} -Dlss {dlss}",
-        q(&repo.join("scripts").join("play-nvidia.ps1").to_string_lossy()),
-        q(&s.game_exe),
-        if game_settings::patch_on(&s.patches, "ready") { " -Ready" } else { "" },
-    );
-    if s.series_s {
-        line.push_str(" -SeriesS");
-    }
-    if s.frame_gen && dlss != "off" {
-        line.push_str(" -FrameGen");
-    }
-    line.push_str(&format!(" -More @{{{}}}", more.join(";")));
-    line.push_str("; exit $LASTEXITCODE");
     run_step(
         &tr(&l, "Preparing shaders and starting the game", "تجهيز الشيدرز وتشغيل اللعبة"),
-        &ps,
-        &["-NoProfile".into(), "-ExecutionPolicy".into(), "Bypass".into(), "-Command".into(), line],
+        &exe,
+        &args,
         &repo,
         &env,
         Some(&log),
@@ -1745,8 +1809,28 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
     )
 }
 
-/// The VIctory-NVIDIA commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
-const NV_COMMIT: &str = "84bd61e2c73e84933796bf8ede1a3343e64b26b1 p14";
+/// A switch's name as darner.exe reads it (`VICTORY_X` is `DARNER_X`).
+fn darner_key(k: &str) -> String {
+    match k.strip_prefix("VICTORY_") {
+        Some(rest) => format!("DARNER_{rest}"),
+        None => k.to_string(),
+    }
+}
+
+/// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
+const NV_COMMIT: &str = "e3dc83a1d3b8fd16de2302d496d4cb11b25bc38f p15";
+
+/// The performance lab (setup\\lab.bat) in a window of its own.
+fn run_lab(repo: &str, game_exe: &str, cache: &str, quick: bool) {
+    if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
+        let bat = dir.join("setup").join("lab.bat");
+        let _ = Command::new("cmd")
+            .arg("/c").arg("start").arg("").arg(bat)
+            .arg(repo).arg(game_exe).arg(if cache.is_empty() { "-" } else { cache })
+            .arg(if quick { "quick" } else { "full" })
+            .spawn();
+    }
+}
 
 fn run_setup(file: &str, arg: &str) {
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
@@ -1763,7 +1847,8 @@ fn run_setup(file: &str, arg: &str) {
 fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
     let mut p = progress.lock().unwrap();
     let t = line.trim();
-    if t == "Shaders ready. Starting the game." {
+    // darner.exe says where the title was mapped once the game itself starts.
+    if t == "Shaders ready. Starting the game." || t.starts_with("mapped at ") {
         p.game_started = true;
         p.line.clear();
     }
@@ -1778,10 +1863,29 @@ fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
             return;
         }
     }
+    // darner.exe preload: "1200 of 72265, 47 s" (pipelines) and
+    // "29 shaders in the cache, file 3 of 34 (8 %, ...)" (translation).
+    let pair = |x: &str| -> Option<(u64, u64)> {
+        let (d, rest) = x.split_once(" of ")?;
+        let d = d.trim().rsplit(' ').next()?.parse().ok()?;
+        let tot = rest.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
+        Some((d, tot))
+    };
+    let found = if let Some(i) = t.find("file ") { pair(&t[i + 5..]) } else if t.chars().next().is_some_and(|c| c.is_ascii_digit()) { pair(t) } else { None };
+    if let Some((d, tot)) = found {
+        if tot > 0 && d <= tot {
+            p.done = d as _;
+            p.total = tot as _;
+            p.line = t.to_string();
+            return;
+        }
+    }
     // "N pipelines known, M made before (..), K bad; T to make, J processes"
     if t.contains("pipelines known") {
-        if let Some(to) = t.split("; ").nth(1).and_then(|x| x.split_whitespace().next()) {
+        // (Darner: "...; 19688 made before ..., 0 bad; 60855 to make, 10 processes")
+        if let Some(to) = t.split("; ").find(|x| x.contains("to make")).and_then(|x| x.split_whitespace().next()) {
             p.total = to.parse().unwrap_or(0);
+            p.done = 0;
         }
     }
     p.log.push(format!("   {t}"));
@@ -1900,7 +2004,7 @@ impl eframe::App for App {
             ui.painter().text(
                 egui::pos2(rect.right() - 18.0, rect.center().y),
                 egui::Align2::RIGHT_CENTER,
-                if self.s.build == Build::Nvidia { "VIctory-NVIDIA" } else { "VIctory" },
+                if self.s.build == Build::Nvidia { "Darner" } else { "VIctory" },
                 egui::FontId::proportional(15.0),
                 Color32::from_gray(210),
             );
@@ -2036,7 +2140,7 @@ impl eframe::App for App {
                         card(ui, &tr(&lang, "Build", "نسخة المحرك"), |ui| {
                             ui.radio_value(&mut self.s.build, Build::Main, tr(&lang, "Old (VIctory-7900XTX first build + our fixes) - faster, some flicker", "VIctory-7900XTX القديم — أداء أسرع مع احتمال وميض"));
                             ui.radio_value(&mut self.s.build, Build::New, tr(&lang, "New (latest 7900XTX + all Belobug ports)", "VIctory-7900XTX الأحدث — يشمل إصلاحات Belobug"));
-                            ui.radio_value(&mut self.s.build, Build::Nvidia, tr(&lang, "VIctory-NVIDIA + our fixes - DLSS, 1440p, frame generation (recommended)", "VIctory-NVIDIA — يدعم DLSS ودقة 1440p وتوليد الإطارات"));
+                            ui.radio_value(&mut self.s.build, Build::Nvidia, tr(&lang, "Darner + our fixes - DLSS, 1440p, frame generation (recommended)", "Darner — يدعم DLSS ودقة 1440p وتوليد الإطارات"));
                         });
                         if self.s.build != Build::Nvidia {
                             card(ui, &tr(&lang, "Console profile", "نسخة الجهاز"), |ui| {
@@ -2055,8 +2159,8 @@ impl eframe::App for App {
                     1 => {
                         if self.s.build == Build::Nvidia {
                             let side = if lang == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
-                            card(ui, &tr(&lang, "Our patches (VIctory-NVIDIA)", "ترقيعاتنا (VIctory-NVIDIA)"), |ui| { ui.with_layout(egui::Layout::top_down(side), |ui| {
-                                desc_label(ui, &lang, tr_wrap(&lang, "Each one can be switched on or off. They apply the next time you play. Off: VIctory-NVIDIA's own behaviour.", "كل ترقيعة تقدر تشغّلها أو توقفها، وتطبّق في التشغيل الجاي. إذا أوقفتها يرجع سلوك VIctory-NVIDIA الأصلي.", 70));
+                            card(ui, &tr(&lang, "Our patches (Darner)", "ترقيعاتنا (Darner)"), |ui| { ui.with_layout(egui::Layout::top_down(side), |ui| {
+                                desc_label(ui, &lang, tr_wrap(&lang, "Each one can be switched on or off. They apply the next time you play. Off: Darner's own behaviour.", "كل ترقيعة تقدر تشغّلها أو توقفها، وتطبّق في التشغيل الجاي. إذا أوقفتها يرجع سلوك Darner الأصلي.", 70));
                                 ui.add_space(4.0);
                                 for patch in PATCHES {
                                     let mut on = game_settings::patch_on(&self.s.patches, patch.key);
@@ -2293,8 +2397,20 @@ impl eframe::App for App {
         let running = self.progress.lock().unwrap().running;
         self.reset_dialog(ctx, running);
         self.update_music(ctx, running);
+        // While the game runs Sunline is minimized and draws once every 2 s: a launcher
+        // that drew 4 times a second with its own Direct3D 12 device beside the game made
+        // Windows move the game's card memory budget up and down (2,096 times in a session).
+        if running && !self.hidden_for_game {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            self.hidden_for_game = true;
+        } else if !running && self.hidden_for_game {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            self.hidden_for_game = false;
+        }
         if running {
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            let every = if self.hidden_for_game { 2000 } else { 250 };
+            ctx.request_repaint_after(std::time::Duration::from_millis(every));
         }
         // Only acknowledge a settings snapshot after it reaches disk.
         if let Ok(now) = serde_json::to_string(&self.s) {
@@ -2346,3 +2462,14 @@ fn main() -> eframe::Result<()> {
     };
     eframe::run_native("Sunline", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }
+
+/// Darner's own folder (`DARNER_HOME`, else `%LOCALAPPDATA%\darner`): its F1 settings file, caches and logs.
+fn darner_home() -> PathBuf {
+    if let Ok(h) = std::env::var("DARNER_HOME") {
+        if !h.trim().is_empty() {
+            return PathBuf::from(h.trim());
+        }
+    }
+    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join("darner")
+}
+

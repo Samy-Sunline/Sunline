@@ -21,127 +21,72 @@ pub struct Patch {
 
 #[rustfmt::skip]
 pub const PATCHES: &[Patch] = &[
-    Patch { key: "ready", en: "Build shaders before the game starts", ar: "بناء الشيدرات قبل بدء اللعبة",
-        desc_en: "Builds the shaders of places you already visited before the game opens, so they show at once instead of popping in. Quick after the first time.",
-        desc_ar: "يبني شيدرات الأماكن اللي زرتها قبل ما تفتح اللعبة، فتظهر مباشرة بدل ما تتأخر. سريع بعد أول مرة.",
-        env: &[], env_off: &[], default_on: true, risky: false },
-    Patch { key: "card_buffers", en: "Game buffers in graphics card memory (2 GB)", ar: "ذاكرة مؤقتة للعبة داخل ذاكرة الكرت (2 جيجا)",
-        desc_en: "Keeps copies of the game's buffers in the card's own memory. Copying data back went from 22 to 13 ms a frame.",
-        desc_ar: "يحفظ نسخ من بيانات اللعبة في ذاكرة كرت الشاشة نفسها. وقت نسخ البيانات نزل من 22 إلى 13 ملي ثانية لكل فريم.",
-        env: &[("VICTORY_CARD_BUFFERS_MB", "2048")], env_off: &[], default_on: true, risky: false },
-    Patch { key: "workers", en: "14 shader build workers", ar: "14 عامل لبناء الشيدرات",
-        desc_en: "Uses more processor threads to build shaders, so a new or cleared cache fills faster.",
-        desc_ar: "يستخدم أنوية أكثر من المعالج لبناء الشيدرات، فيتجهّز الكاش الجديد أسرع.",
-        env: &[("VICTORY_PIPELINE_WORKERS", "14")], env_off: &[], default_on: true, risky: false },
-    Patch { key: "skip_water", en: "Fix dark squares on the sea", ar: "إصلاح المربعات الغامقة على البحر",
-        desc_en: "Leaves out two water shaders that draw dark squares behind boats on NVIDIA cards. The wake behind boats may look simpler.",
-        desc_ar: "يتخطّى شيدرين للماء يرسمون مربعات غامقة ورا القوارب على كروت NVIDIA. ممكن أثر الموج ورا القارب يصير أبسط.",
-        env: &[("VICTORY_SKIP_PIPELINES", "5dc3b25986622949,6f225b641c5b0708")], env_off: &[], default_on: true, risky: false },
-    Patch { key: "bvh_miss", en: "Fix purple plants", ar: "إصلاح النباتات البنفسجية",
-        desc_en: "Without the game's ray tracing, light rays read leftover memory and plants turned purple or magenta outdoors on NVIDIA. Rays now miss at once.",
-        desc_ar: "بدون تتبّع الأشعة حق اللعبة، كانت أشعة الإضاءة تقرأ بيانات قديمة من الذاكرة فتطلع النباتات بنفسجية برّا على كروت NVIDIA. الحين الأشعة تتجاهلها مباشرة.",
-        env: &[("VICTORY_BVH_MISS", "1")], env_off: &[], default_on: true, risky: false },
-    Patch { key: "sweep_15s", en: "Clean card memory every 15 s (new)", ar: "تنظيف ذاكرة الكرت كل 15 ثانية (جديد)",
-        desc_en: "The memory sweep paused a frame every 1.5 s (a small regular stutter). Now every 15 s, back to 1.5 s when memory runs short. Off: every 1.5 s, as before.",
-        desc_ar: "تنظيف الذاكرة كان يوقف فريم كل ثانية ونص (تقطيع خفيف ومتكرر). الحين كل 15 ثانية، ويرجع كل ثانية ونص إذا ضاقت الذاكرة. إيقاف: كل ثانية ونص زي قبل.",
-        env: &[], env_off: &[("VICTORY_SWEEP_EVERY_MS", "1500")], default_on: true, risky: false },
-    Patch { key: "dstorage_low", en: "Game data unpacked at lower priority (new)", ar: "فك بيانات اللعبة بأولوية أقل (جديد)",
-        desc_en: "The threads that unpack streamed data give way to the drawing threads: fewer big stutters (361 to 98 ms on an RTX 4070 Ti). Textures may arrive a moment later.",
-        desc_ar: "خيوط فك ضغط البيانات تعطي الأولوية لخيوط الرسم: تقطيع كبير أقل (من 361 إلى 98 ملي ثانية على 4070 Ti). ممكن التكسترات تتأخر لحظة.",
-        env: &[], env_off: &[("VICTORY_DSTORAGE_PRIORITY", "0")], default_on: true, risky: false },
-    Patch { key: "library_save_late", en: "Save the shader file less often while playing (new)", ar: "حفظ ملف الشيدرات أقل وقت اللعب (جديد)",
-        desc_en: "The shader file (over 1 GB) was saved every 20 s while new places loaded, a stutter. Now at most every 3 minutes, when the game is quiet, and on exit. After a crash the last minutes are built again.",
-        desc_ar: "ملف الشيدرات (أكثر من جيجا) كان ينحفظ كل 20 ثانية وقت دخول أماكن جديدة، ويسبب تقطيع. الحين كل 3 دقايق كحد أقصى، ولما يهدى اللعب، وعند الإغلاق. إذا كرشت اللعبة تنبني شيدرات آخر الدقايق من جديد.",
-        env: &[], env_off: &[("VICTORY_LIBRARY_SAVE_BUSY_S", "20")], default_on: true, risky: false },
-    Patch { key: "steady_vram", en: "Steady card memory budget (new)", ar: "تثبيت مساحة ذاكرة الكرت (جديد)",
-        desc_en: "Windows moved the card memory the game may use up and down 2,924 times in one 16-minute session (up to 19 a second, while other programs used the card), and every move changed which textures were made or let go: stutter. Now the lowest budget given is kept.",
-        desc_ar: "ويندوز كان يغيّر مساحة ذاكرة الكرت المسموحة للعبة 2,924 مرة في جلسة 16 دقيقة (لين 19 مرة بالثانية، لما برامج ثانية تستخدم الكرت)، وكل تغيير يغيّر التكسترات اللي تنبني أو تنشال، ويسبب تهنيق. الحين تثبت على أقل مساحة أعطاها.",
-        env: &[("VICTORY_VRAM_BUDGET_MB", "auto")], env_off: &[], default_on: true, risky: false },
-    Patch { key: "nested_split", en: "Split long copies over the threads (new)", ar: "تقسيم النسخ الطويلة على الخيوط (جديد)",
-        desc_en: "Before each batch goes to the card, game memory is copied on helper threads. A long piece met there ran on one thread while the others waited (8.7 ms a frame typically, up to 37 ms, measured here). Now its parts go to whichever thread is free.",
-        desc_ar: "قبل ما تروح كل دفعة للكرت، تنتسخ ذاكرة اللعبة على خيوط مساعدة. القطعة الطويلة هناك كانت تشتغل على خيط واحد والباقي ينتظرون (8.7 مللي ثانية كل فريم عادةً، ولين 37، حسب القياس عندنا). الحين أجزاءها تروح لأي خيط فاضي.",
-        env: &[("VICTORY_NESTED_SPLIT", "1")], env_off: &[], default_on: true, risky: false },
-    Patch { key: "wide_threads", en: "12 threads for memory and texture refreshes (test)", ar: "12 خيط لتحديث الذاكرة والتكسترات (تجربة)",
-        desc_en: "Before each batch goes to the card, some 1,100 copies of game memory and 350 textures are brought up to date on helper threads while the game waits: 17.6 ms a frame in heavy places. The engine keeps 6 threads for it on a 16-thread processor; this gives it 12.",
-        desc_ar: "قبل ما تروح كل دفعة للكرت، يتحدث حوالي 1,100 جزء من ذاكرة اللعبة و350 تكستر على خيوط مساعدة واللعبة تنتظر: 17.6 مللي ثانية كل فريم في الأماكن الثقيلة. المحرك يخصص لها 6 خيوط على معالج فيه 16، وهذا يعطيها 12.",
-        env: &[("VICTORY_WIDE_THREADS", "12")], env_off: &[], default_on: false, risky: false },
-    Patch { key: "refresh_probe", en: "Measure the refreshes (diagnostics)", ar: "قياس التحديثات (تشخيص)",
-        desc_en: "Writes once a second to the log where the time of the refreshes of game memory goes: telling unchanged ones, asking the write watch, copying. Changes nothing in the game.",
-        desc_ar: "يكتب في السجل كل ثانية وين يروح وقت تحديثات ذاكرة اللعبة: فحص اللي ما تغير، وسؤال مراقب الكتابة، والنسخ. ما يغيّر شي في اللعبة.",
-        env: &[("VICTORY_REFRESH_PROBE", "1")], env_off: &[], default_on: false, risky: false },
-    Patch { key: "new_batch", en: "Check unchanged refreshes in one pass (test)", ar: "فحص التحديثات اللي ما تغيرت بمرة وحدة (تجربة)",
-        desc_en: "Every frame some 8,700 copies of game memory are checked, about 85% unchanged, and each check locked and read the engine's list of written pages again. With this the list is read once for all the copies of a flush, the way emulators check their dirty pages in bulk. The engine's own switch (VICTORY_NEW_BATCH), off in it by default.",
-        desc_ar: "كل فريم ينفحص حوالي 8,700 نسخة من ذاكرة اللعبة، وحوالي 85% منها ما تغيرت. وكل فحص كان يقفل ويقرا قائمة الصفحات المكتوبة في المحرك من جديد. مع هذا الخيار القائمة تنقرا مرة وحدة لكل النسخ، بنفس الطريقة اللي تفحص فيها المحاكيات صفحاتها المتغيرة دفعة وحدة. هذا مفتاح من المحرك نفسه (VICTORY_NEW_BATCH)، ومطفّى فيه افتراضياً.",
-        env: &[("VICTORY_NEW_BATCH", "1")], env_off: &[], default_on: false, risky: false },
-    Patch { key: "flush_sift", en: "Sort out unchanged refreshes on all cores (test)", ar: "فرز التحديثات اللي ما تغيرت على كل الأنوية (تجربة)",
-        desc_en: "Every frame the engine brings some 8,700 copies of game memory up to date, and about 85% of them have not changed. With this, the unchanged ones are found on all CPU cores at once before any work is done, instead of one by one. The engine's own switch (VICTORY_FLUSH_SIFT), off in it by default.",
-        desc_ar: "كل فريم المحرك يحدّث حوالي 8,700 نسخة من ذاكرة اللعبة، وحوالي 85% منها ما تغيرت. مع هذا الخيار، يفرز اللي ما تغير على كل أنوية المعالج مرة وحدة قبل أي شغل، بدل ما يمر عليها وحدة وحدة. هذا مفتاح من المحرك نفسه (VICTORY_FLUSH_SIFT)، ومطفّى فيه افتراضياً.",
-        env: &[("VICTORY_FLUSH_SIFT", "1")], env_off: &[], default_on: false, risky: false },
-    Patch { key: "gray_stand_in", en: "Gray stand-in for late textures (8 GB cards)", ar: "تكستر رمادي بدل التكستر المتأخر (كروت 8 جيجا)",
-        desc_en: "A texture not loaded yet is drawn gray instead of black or green. For 8 GB cards. On larger cards it draws smoke and particles as gray triangles and some objects flat, so it is off.",
-        desc_ar: "التكستر اللي ما تحمّل بعد ينرسم رمادي بدل أسود أو أخضر. مخصص لكروت 8 جيجا. على الكروت الأكبر يخلّي الدخان والمؤثرات مثلثات رمادية وبعض المجسمات مسطّحة، عشان كذا مطفي.",
-        env: &[("VICTORY_NEUTRAL_VIEWS", "1")], env_off: &[], default_on: false, risky: false },
-    Patch { key: "no_wait_resident", en: "Don't wait for new memory (test)", ar: "عدم انتظار الذاكرة الجديدة (تجربة)",
-        desc_en: "Experimental: may reduce stutter when entering a new scene. VIctory-NVIDIA's notes report one device-lost crash with it.",
-        desc_ar: "تجريبي: ممكن يقلّل التقطيع لما تدخل مشهد جديد. ملاحظات VIctory-NVIDIA تذكر إنه سبّب كراش (device lost) مرة.",
-        env: &[("VICTORY_WAIT_RESIDENT", "0")], env_off: &[], default_on: false, risky: true },
-    Patch { key: "bench_set", en: "Engine's 2026-11-30 speed set (new)", ar: "حزمة السرعة الجديدة من المحرك (جديد)",
-        desc_en: "The set the engine's author measured on 2026-11-30: work kept on the card, fewer waits, lazier compares. 15.7 fps to 17.4-18.4 there, dips 12.7-15.7 instead of 8.8-10.",
-        desc_ar: "الحزمة اللي قاسها صاحب المحرك يوم 30-11: شغل أكثر يبقى على الكرت، انتظار أقل، ومقارنات أخف. عنده الفريمات من 15.7 إلى 17.4-18.4، والهبوطات صارت 12.7-15.7 بدل 8.8-10.",
-        env: &[("VICTORY_CARD_ALL", "1"), ("VICTORY_UAV_FOLD", "1"), ("VICTORY_WAIT_SHARE", "1"), ("VICTORY_QUIET_WAITS", "1"),
-               ("VICTORY_TEXTURE_SOFT_MB", "3000"), ("VICTORY_LAZY_COMPARE_MB", "64"), ("VICTORY_LAZY_NARROW", "1"),
-               ("VICTORY_TABLE_SAME", "1"), ("VICTORY_CARD_CPU_FILE", "1")], env_off: &[], default_on: true, risky: false },
-    Patch { key: "map_once", en: "Map streamed memory in one go (test)", ar: "ربط ذاكرة العالم دفعة وحدة (تجربة)",
-        desc_en: "Takes the locks once per mapping call instead of once per range. The author measured the worst frame while the world streams at 170-210 ms instead of 300-555. Off in the engine by default.",
-        desc_ar: "يقفل الذاكرة مرة وحدة لكل عملية ربط بدل كل جزء. صاحب المحرك قاس أسوأ فريم وقت تحميل العالم 170-210 ملي ثانية بدل 300-555. مطفي افتراضيًا في المحرك.",
-        env: &[("VICTORY_MAP_ONCE", "1")], env_off: &[], default_on: false, risky: false },
-    Patch { key: "nan_scrub", en: "Clean broken colour values", ar: "تنظيف قيم الألوان الخربانة",
-        desc_en: "Broken numbers (NaN) a shader makes are cleaned before they spread into black or white specks. Turning it off rebuilds the shaders once.",
-        desc_ar: "القيم الخربانة (NaN) اللي تطلع من الشيدرات تتنظف قبل ما تنتشر وتصير نقط سودا أو بيضا. إطفاؤه يعيد بناء الشيدرات مرة وحدة.",
-        env: &[], env_off: &[("VICTORY_NAN_SCRUB", "0")], default_on: true, risky: false },
-    Patch { key: "copy_back_classes", en: "Leave shader writes on the card by memory class (test)", ar: "إبقاء كتابات الشيدر على الكرت حسب نوع الذاكرة (تجربة)",
-        desc_en: "Like Whiplash's GPU_RESIDENT: writes the game never reads stay on the card (copy-back 12.9 to 10 ms, about +1 fps). The engine took it out of its defaults: faces and hair were pulled to a point.",
-        desc_ar: "زي GPU_RESIDENT حق Whiplash: الكتابات اللي اللعبة ما تقراها تبقى على الكرت (النسخ من 12.9 إلى 10 ملي ثانية، تقريبًا +1 فريم). المحرك شاله من الافتراضي لأنه خرّب الوجوه والشعر.",
-        env: &[("VICTORY_UNIFIED_BACK", "wc,coherent,cpu-only,unknown"), ("VICTORY_WC_PIECES", "2"), ("VICTORY_WC_NO_BACK_PC", "1"), ("VICTORY_WC_NO_BACK_MIN_BYTES", "1024")],
-        env_off: &[], default_on: false, risky: true },
+    Patch { key: "skip_intro", en: "Skip the intro movies", ar: "تخطّي فيديوهات البداية",
+        desc_en: "The 4K intro movies are skipped. One of them stayed open and the game waited on its loading screen.",
+        desc_ar: "يتخطّى فيديوهات البداية (4K). واحد منها كان يعلق واللعبة تنتظر في شاشة التحميل.",
+        env: &[("VICTORY_SKIP_BINK", "1")], env_off: &[], default_on: true, risky: false },
+    Patch { key: "steady_vram", en: "Steady card memory budget", ar: "تثبيت مساحة ذاكرة الكرت",
+        desc_en: "Windows moved the card memory the game may use up and down 2,924 times in one 16-minute session, and every move changed which textures were made or let go: stutter. Now the lowest budget given is kept.",
+        desc_ar: "ويندوز كان يغيّر مساحة ذاكرة الكرت المسموحة للعبة 2,924 مرة في جلسة 16 دقيقة، وكل تغيير يغيّر التكسترات اللي تنبني أو تنشال ويسبب تقطيع. الحين تثبت على أقل مساحة أعطاها.",
+        env: &[("VICTORY_VRAM_STEADY", "1")], env_off: &[], default_on: true, risky: false },
+    Patch { key: "present_sent", en: "Smoother frame generation", ar: "توليد إطارات أنعم",
+        desc_en: "With DLSS frame generation the frame is presented by the sending thread: frames late by 10 ms or more fell from 31-43 % to 15-28 % and the flicker went away (Darner's measurement). Only with frame generation on.",
+        desc_ar: "مع توليد إطارات DLSS، الخيط اللي يرسل للكرت هو اللي يعرض الفريم: الفريمات المتأخرة 10 ملي ثانية أو أكثر نزلت من 31-43% إلى 15-28% وراح الوميض (قياس Darner). يشتغل بس مع توليد الإطارات.",
+        env: &[("VICTORY_PRESENT_SENT", "1")], env_off: &[], default_on: true, risky: false },
+    Patch { key: "ring_guard", en: "Startup crash guard", ar: "حماية من كراش البداية",
+        desc_en: "Holds back one call of the game's first frame until its ring buffer is set up: an occasional crash at start on fast SSDs (from VIctory-Hydra). Checked byte for byte; left out if the game file differs.",
+        desc_ar: "يأخّر استدعاء واحد في أول فريم لين ما تجهز ذاكرة اللعبة: كان فيه كراش أحياناً في البداية مع الـSSD السريعة (من VIctory-Hydra). يتحقق من الكود قبل التطبيق، وإذا ملف اللعبة مختلف ما يطبقه.",
+        env: &[("VICTORY_RING_INIT_GUARD", "1")], env_off: &[], default_on: true, risky: false },
+    Patch { key: "no_shader_freeze", en: "Skip, don't freeze, for a new shader", ar: "تخطّي بدل التجميد عند شيدر جديد",
+        desc_en: "When the game meets a shader not built yet, it waits for it (up to 10 s): the 1-2 s freezes in new places. On: such draws are skipped for a few frames instead (full-screen passes wait at most 150 ms), so a building or trees may be missing for a moment instead of a freeze.",
+        desc_ar: "لما اللعبة تقابل شيدر ما انبنى، تنتظره (لين 10 ثواني): هذا سبب التجميد ثانية أو ثانيتين في الأماكن الجديدة. التشغيل: يتخطّى الرسم كم فريم بدل الانتظار (الطبقات اللي تغطي الشاشة تنتظر 150 ملي ثانية كحد أقصى)، فممكن مبنى أو أشجار تختفي لحظة بدل التجميد.",
+        env: &[("VICTORY_PIPELINE_WAIT_ALL", "0"), ("VICTORY_SCREEN_WAIT_MS", "150")], env_off: &[], default_on: false, risky: false },
+    Patch { key: "gray_stand_in", en: "Gray stand-in for late textures", ar: "تكستر رمادي بدل التكستر المتأخر",
+        desc_en: "A texture not loaded yet is drawn gray instead of black or green. Good for 8 GB cards. On an RTX 4070 Ti it drew smoke and particles as gray triangles, so it is off unless you choose it.",
+        desc_ar: "التكستر اللي ما تحمّل بعد ينرسم رمادي بدل أسود أو أخضر. مفيد لكروت 8 جيجا. على 4070 Ti خلّى الدخان والمؤثرات مثلثات رمادية، عشان كذا مطفي إلا إذا اخترته.",
+        env: &[], env_off: &[("VICTORY_NEUTRAL_VIEWS", "0")], default_on: false, risky: false },
+    Patch { key: "submit_split", en: "Split sending to the card (faster, test)", ar: "تقسيم الإرسال للكرت (أسرع، تجربة)",
+        desc_en: "Sends the game's work in parts with a present queue: submit time 43.4 to 27.3 ms and long frames 8.5 to 2.2 a second in one player's run. Darner turned it off because distant trees flickered now and then.",
+        desc_ar: "يرسل شغل اللعبة للكرت على أجزاء مع طابور عرض: وقت الإرسال نزل من 43.4 إلى 27.3 ملي ثانية والفريمات الطويلة من 8.5 إلى 2.2 بالثانية عند لاعب. Darner طفاه لأن الأشجار البعيدة كانت تختفي أحياناً.",
+        env: &[("VICTORY_SUBMIT_SPLIT", "1"), ("VICTORY_PRESENT_QUEUE", "1")], env_off: &[], default_on: false, risky: true },
+    Patch { key: "ask_line", en: "Ask Windows about written memory ahead (test)", ar: "سؤال ويندوز عن الذاكرة مسبقاً (تجربة)",
+        desc_en: "The submitting thread spends 7-8 ms a frame here asking Windows which memory the game wrote (measured on this PC). A helper thread asks ahead for the submissions waiting in line, so the thread the frame waits for asks less. Darner's own switch, not measured yet: the performance lab compares it.",
+        desc_ar: "خيط الإرسال يقضي 7-8 ملي ثانية كل فريم يسأل ويندوز وش الذاكرة اللي تغيّرت (مقاس على جهازك). خيط مساعد يسأل مسبقاً للأوامر اللي بالطابور، فيخف الشغل على الخيط اللي الفريم ينتظره. مفتاح من Darner ما انقاس بعد: مختبر الأداء يقارنه.",
+        env: &[("VICTORY_ASK_LINE", "1")], env_off: &[], default_on: false, risky: true },
+    Patch { key: "ask_fast", en: "Ask without resetting (test)", ar: "السؤال بدون إعادة ضبط (تجربة)",
+        desc_en: "The submitting thread asks which pages were written without resetting them; a helper resets them after. Each reset makes every processor core stop for a moment, so asking without it is cheaper when all cores are busy. Darner's own switch, not measured yet.",
+        desc_ar: "خيط الإرسال يسأل عن الصفحات المكتوبة بدون ما يصفّرها، وخيط مساعد يصفّرها بعدين. كل تصفير يوقف كل أنوية المعالج لحظة، فالسؤال بدونه أرخص لما تكون الأنوية مشغولة. مفتاح من Darner ما انقاس بعد.",
+        env: &[("VICTORY_ASK_FAST", "1")], env_off: &[], default_on: false, risky: true },
+    Patch { key: "fast_publish", en: "Lock-free texture checks (test)", ar: "فحص التكسترات بدون قفل (تجربة)",
+        desc_en: "Clean memory blocks are read without the guards' lock: +0.3 to +0.9 fps and 2.5 GB less memory on one PC. If textures look wrong, turn it off.",
+        desc_ar: "يقرأ حالة الذاكرة بدون قفل: +0.3 إلى +0.9 فريم و2.5 جيجا ذاكرة أقل على جهاز. إذا طلعت تكسترات غلط طفّه.",
+        env: &[("VICTORY_FAST_PUBLISH", "1")], env_off: &[], default_on: false, risky: true },
     Patch { key: "hw_rt", en: "Real ray tracing on the card (experimental)", ar: "تتبع أشعة حقيقي بالكرت (تجريبي)",
-        desc_en: "The game's ray tracing on the card's own RT cores (DXR) instead of the light estimate. New and experimental: slower, may flicker.",
-        desc_ar: "تتبع الأشعة حق اللعبة على أنوية RT في الكرت (DXR) بدل الإضاءة التقديرية. جديد وتجريبي: أبطأ وممكن يرمش.",
+        desc_en: "The game's ray tracing on the card's RT cores (DXR) instead of the light estimate. Better light and reflections, much slower.",
+        desc_ar: "تتبّع أشعة اللعبة على أنوية RT في الكرت بدل الإضاءة التقديرية. إضاءة وانعكاسات أحلى، بس أبطأ بكثير.",
         env: &[("VICTORY_HW_RT", "1")], env_off: &[], default_on: false, risky: true },
-    Patch { key: "cut_tables", en: "Remake tables after cut lists (Whiplash, test)", ar: "إعادة بناء الجداول بعد القوائم المقطوعة (Whiplash، تجربة)",
-        desc_en: "From Whiplash: after a list is cut at a wait, its descriptor tables are made again. For wrong textures after cuts; costs some processor time.",
-        desc_ar: "من Whiplash: بعد ما تنقطع قائمة الرسم عند انتظار، تنبني جداولها من جديد. لتكسترات غلط بعد القطع؛ ياخذ شوي من وقت المعالج.",
+    Patch { key: "cut_tables", en: "Remake tables after cut lists (Whiplash, test)", ar: "إعادة بناء الجداول بعد القطع (Whiplash، تجربة)",
+        desc_en: "The part of a draw list after a cut makes its descriptor tables again. For drawing faults after cuts; costs a little.",
+        desc_ar: "الجزء اللي بعد القطع في قائمة الرسم يبني جداوله من جديد. لأخطاء الرسم بعد القطع، ويكلّف شوي.",
         env: &[("VICTORY_CUT_TABLES", "1")], env_off: &[], default_on: false, risky: false },
     Patch { key: "list_alias_exact", en: "Exact shared-texture reads (Whiplash, test)", ar: "قراءة دقيقة للتكسترات المشتركة (Whiplash، تجربة)",
-        desc_en: "From Whiplash: a texture shown through another texture's memory is read fresh each time, not taken as ready. For stale lighting or sky; costs some processor time.",
-        desc_ar: "من Whiplash: التكستر اللي ينعرض من ذاكرة تكستر ثاني ينقرى جديد كل مرة بدل ما ينحسب جاهز. لإضاءة أو سماء قديمة؛ ياخذ شوي من وقت المعالج.",
+        desc_en: "A view of a shared (aliased) texture is made readable again even when the list thinks it is ready: no stale copies.",
+        desc_ar: "التكستر المشترك ينقرأ من جديد حتى لو القائمة تحسبه جاهز: ما يطلع نسخة قديمة.",
         env: &[("VICTORY_LIST_ALIAS_EXACT", "1")], env_off: &[], default_on: false, risky: false },
-    Patch { key: "spare_scale", en: "Spare card blocks by budget (test)", ar: "الذاكرة الاحتياطية حسب المساحة (تجربة)",
-        desc_en: "Like Whiplash's SPARES_BY_HEADROOM: fewer empty texture blocks are kept when the card's budget is tight.",
-        desc_ar: "زي SPARES_BY_HEADROOM حق Whiplash: يخلي كمية أقل من الذاكرة الفاضية محجوزة لما تضيق مساحة الكرت.",
-        env: &[("VICTORY_SPARE_SCALE", "1")], env_off: &[], default_on: false, risky: false },
 ];
+
 
 /// Built into our VIctory-NVIDIA build (nv-ours.patch): always on, listed for information.
 #[rustfmt::skip]
 pub const BUILT_IN: &[(&str, &str, &str, &str)] = &[
-    ("Shader progress in the window title", "عدّاد الشيدرات في عنوان النافذة",
-     "The game window's title shows how many shaders are still being built.", "عنوان نافذة اللعبة يبيّن كم شيدر باقي ينبني."),
+    ("Engine quality settings (VIctory-Hydra)", "إعدادات جودة المحرك (VIctory-Hydra)",
+     "Detail distance, shadow resolution, light shafts, small far objects, car detail, trees and grass shadows: the game's own settings, changed in its code before it starts. Every place is checked byte for byte against the game's file and left alone if it differs.", "مسافة التفاصيل، دقة الظلال، أشعة الضوء، الأشياء الصغيرة البعيدة، تفاصيل السيارات، الأشجار وظلال العشب: إعدادات اللعبة نفسها تتغيّر في كودها قبل ما تبدأ. كل مكان يتحقق منه بايت ببايت، وإذا ملف اللعبة مختلف ما يتغيّر."),
     ("DLSS black screen fix", "إصلاح الشاشة السوداء مع DLSS",
      "When the driver gives no DLSS mode for the picture size, DLAA is used instead of a black screen.", "إذا التعريف ما أعطى وضع DLSS يناسب دقة الصورة، يستخدم DLAA بدل الشاشة السوداء."),
-    ("Water fix in release builds", "تفعيل إصلاح الماء في النسخة العادية",
-     "Makes the shader skip list work outside diagnostic builds.", "يخلّي قائمة الشيدرات المتخطّاة تشتغل في النسخة العادية مو بس نسخة التشخيص."),
-    ("Green and black textures on 8 GB cards", "إصلاح التكسترات الخضراء والسوداء على كروت 8 جيجا",
-     "Memory for render targets is kept aside properly (the gray stand-in is a switch in the patches).", "ذاكرة الكرت تنحجز صح للرسم (التكستر الرمادي البديل صار مفتاح في الإصلاحات)."),
-    ("White grain on floors", "إصلاح النقاط البيضاء على الأرضيات",
-     "Reflection rays that found nothing no longer take the sky's light (white grain on shiny floors).", "أشعة الانعكاس اللي ما لقت شي ما تاخذ ضوء السماء (كانت تطلع نقاط بيضاء على الأرضيات اللامعة)."),
-    ("DLSS sizes kept", "حفظ مقاسات DLSS",
-     "DLSS's best sizes are worked out once and kept, and a render that fits no mode gets the nearest one.", "مقاسات DLSS المناسبة تنحسب مرة وحدة وتنحفظ، والصورة اللي ما يناسبها أي وضع تاخذ أقرب واحد."),
-    ("Ultrawide and high-DPI screens", "دعم الشاشات العريضة وعالية الدقة",
-     "Fullscreen keeps the picture's shape on ultrawide monitors (bars at the sides) and uses the real pixels on scaled 4K screens.", "ملء الشاشة يحافظ على أبعاد الصورة في الشاشات العريضة (أشرطة على الجوانب)، ويستخدم الدقة الحقيقية في شاشات 4K المكبّرة."),
     ("Launcher script fix", "إصلاح سكربت التشغيل",
-     "The launch script keeps going when VIctory writes its normal messages (they stopped it before).", "سكربت التشغيل يكمل لما VIctory يكتب رسايله العادية (كانت توقّفه قبل)."),
+     "The launch script keeps going when Darner writes its normal messages (they stopped it before).", "سكربت التشغيل يكمل لما Darner يكتب رسايله العادية (كانت توقّفه قبل)."),
 ];
+
 
 /// Every variable a patch can set: removed from the F1 file before the enabled ones are written.
 /// Switches older Sunline versions wrote into the F1 file and no longer write: taken out of it.
@@ -193,12 +138,11 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("Graphics", "الرسوم"),
     ("Display and controls", "العرض والتحكم"),
     ("Lighting", "الإضاءة"),
-    ("Engine switches (advanced)", "مفاتيح المحرك (متقدمة)"),
+    ("Engine quality", "جودة المحرك"),
 ];
 
 const ON_OFF: &[(&str, &str, &str)] = &[("1", "On", "تشغيل"), ("", "Off", "إيقاف")];
 const OFF_ON: &[(&str, &str, &str)] = &[("", "Off", "إيقاف"), ("1", "On", "تشغيل")];
-const STAGES: &[(&str, &str, &str)] = &[("2", "2", "2"), ("1", "1", "1"), ("0", "0 (off)", "0 (إيقاف)")];
 
 #[rustfmt::skip]
 pub const GAME_ITEMS: &[GameItem] = &[
@@ -216,8 +160,8 @@ pub const GAME_ITEMS: &[GameItem] = &[
         desc_en: "NVIDIA's upscaler: draws smaller and rebuilds a sharp picture. Quality looks best; Performance is fastest.", desc_ar: "تقنية NVIDIA لرفع الدقة: ترسم بدقة أقل وتعيد بناء صورة حادة. الجودة أوضح، والأداء أسرع.",
         values: &[("performance", "Performance", "الأداء"), ("quality", "Quality", "الجودة"), ("balanced", "Balanced", "متوازن"), ("dlaa", "DLAA (native, heaviest)", "DLAA (بدقة كاملة، الأثقل)"), ("off", "Off", "إيقاف")] },
     GameItem { var: "VICTORY_DLSS_PRESET", section: 0, en: "DLSS model", ar: "نموذج DLSS",
-        desc_en: "Which DLSS model (preset) is used. L worked best here; Driver's choice lets the driver choose.", desc_ar: "أي نموذج (Preset) يستخدمه DLSS. نموذج L هو اللي اشتغل أفضل عندنا، و«اختيار التعريف» يخلّي التعريف يختار.",
-        values: &[("l", "L", "L"), ("", "Driver's choice", "اختيار التعريف"), ("k", "K", "K"), ("j", "J", "J"), ("m", "M", "M")] },
+        desc_en: "Which DLSS model (preset) is used. Auto: M for Performance, L for Ultra Performance, K for the rest (Darner's tested pick).", desc_ar: "أي نموذج (Preset) يستخدمه DLSS. تلقائي: M للأداء، وL للأداء الفائق، وK للباقي (اختيار Darner المجرّب).",
+        values: &[("auto", "Auto", "تلقائي"), ("", "Driver's choice", "اختيار التعريف"), ("k", "K", "K"), ("l", "L", "L"), ("m", "M", "M"), ("j", "J", "J")] },
     GameItem { var: "VICTORY_MENU_FRAMEGEN", section: 0, en: "Frame generation", ar: "توليد الإطارات",
         desc_en: "Adds generated frames between real ones: smoother picture, slightly more input delay. More than 2x needs an RTX 50.", desc_ar: "يضيف إطارات مولّدة بين الإطارات الحقيقية: حركة أنعم مع تأخير بسيط في الاستجابة. أكثر من 2x يحتاج RTX 50.",
         values: &[("2", "2x", "2x"), ("0", "Off", "إيقاف"), ("3", "3x", "3x"), ("4", "4x", "4x"), ("5", "5x", "5x"), ("6", "6x (most)", "6x (الأعلى)")] },
@@ -230,6 +174,9 @@ pub const GAME_ITEMS: &[GameItem] = &[
     GameItem { var: "VICTORY_MENU_FPS", section: 0, en: "Frame rate cap", ar: "الحد الأعلى للفريمات",
         desc_en: "The most frames a second. 30 is the game's own rate.", desc_ar: "أعلى عدد فريمات في الثانية. 30 هو معدل اللعبة الأصلي.",
         values: &[("120", "120", "120"), ("1000", "None", "بدون حد"), ("60", "60", "60"), ("30", "30 (the game's)", "30 (معدل اللعبة)")] },
+    GameItem { var: "VICTORY_REFLEX", section: 0, en: "NVIDIA Reflex", ar: "NVIDIA Reflex",
+        desc_en: "Lower input delay. Boost also keeps the card's clocks up.", desc_ar: "تأخير أقل في الاستجابة. Boost يخلي سرعة الكرت عالية كمان.",
+        values: &[("on", "On", "تشغيل"), ("", "Off", "إيقاف"), ("boost", "Boost", "Boost")] },
     // Display and controls
     GameItem { var: "VICTORY_FULLSCREEN", section: 1, en: "Fullscreen (no border)", ar: "ملء الشاشة (بدون إطار)",
         desc_en: "The game fills the screen in a borderless window.", desc_ar: "اللعبة تملأ الشاشة في نافذة بدون إطار.",
@@ -255,53 +202,38 @@ pub const GAME_ITEMS: &[GameItem] = &[
         values: ON_OFF },
     GameItem { var: "VICTORY_AMBIENT_AIR", section: 2, en: "Fog cap", ar: "حد الضباب",
         desc_en: "Limits how thick the fog gets without ray tracing.", desc_ar: "يحدّ كثافة الضباب بدون تتبّع الأشعة.",
-        values: &[("1.5", "1.5", "1.5"), ("1", "1", "1"), ("2", "2", "2"), ("", "None", "بدون حد")] },
+        values: &[("1", "1", "1"), ("1.5", "1.5", "1.5"), ("0.75", "0.75", "0.75"), ("2", "2", "2"), ("", "None", "بدون حد")] },
     GameItem { var: "VICTORY_WATER_LIGHT", section: 2, en: "Water light", ar: "إضاءة الماء",
         desc_en: "Lights the water surface correctly.", desc_ar: "يضيء سطح الماء بشكل صحيح.",
-        values: &[("", "On", "تشغيل"), ("0", "Off", "إيقاف")] },
+        values: &[("", "Off", "إيقاف"), ("1", "On", "تشغيل")] },
     GameItem { var: "VICTORY_BVH_BUILDER", section: 2, en: "Ray tracing (slow, broken)", ar: "تتبّع الأشعة (بطيء وفيه أخطاء)",
         desc_en: "The game's own ray tracing. Much slower and still broken; keep off.", desc_ar: "تتبّع الأشعة حق اللعبة. أبطأ بكثير وفيه أخطاء، خلّه مطفّى.",
         values: OFF_ON },
-    // Engine switches (advanced)
-    GameItem { var: "VICTORY_LEAVE_OUT", section: 3, en: "Heat haze and decal defrag", ar: "تموّج الحرارة وترتيب الملصقات",
-        desc_en: "Left out: the heat-haze pass (smeared blocks) and the decal heap's defrag (5.6 ms a frame).", desc_ar: "متخطّى: تأثير تموّج الحرارة (يطلع بقع ملطّخة) وترتيب ذاكرة الملصقات (5.6 ملي ثانية لكل فريم).",
-        values: &[("02384a60fda6f2d0,731a39171b568298", "Left out", "متخطّى"), ("", "Run (slower, smears)", "تشغيل (أبطأ، فيه تلطيخ)")] },
-    GameItem { var: "VICTORY_EARLY_DEPTH", section: 3, en: "Early depth test", ar: "اختبار العمق المبكر",
-        desc_en: "Skips hidden pixels before shading them, as the console does. Faster.", desc_ar: "يتخطّى البكسلات المخفية قبل تلوينها زي ما يسوي الجهاز. أسرع.",
-        values: ON_OFF },
-    GameItem { var: "VICTORY_WC_NO_BACK", section: 3, en: "Skip big copy-backs", ar: "تخطّي النسخ الكبيرة للمعالج",
-        desc_en: "Big shader writes stay on the card instead of being copied back (about 5 ms a frame faster).", desc_ar: "الكتابات الكبيرة من الشيدرات تبقى على الكرت بدل ما تنسخ للمعالج (أسرع بحوالي 5 ملي ثانية لكل فريم).",
-        values: ON_OFF },
-    GameItem { var: "VICTORY_SOFT_VIEWS", section: 3, en: "Soft views (no cut freezes)", ar: "عرض مرن (بدون تجمّد بين اللقطات)",
-        desc_en: "Avoids short freezes at cutscene cuts.", desc_ar: "يمنع التجمّد القصير عند تغيّر اللقطات في المشاهد السينمائية.",
-        values: &[("copies", "On", "تشغيل"), ("", "Off", "إيقاف")] },
-    GameItem { var: "VICTORY_TEXTURE_NO_WAIT", section: 3, en: "Texture no wait", ar: "عدم انتظار التكسترات",
-        desc_en: "Draws on while textures load instead of waiting (less stutter, textures may sharpen a moment later).", desc_ar: "يكمل الرسم وقت تحميل التكسترات بدل الانتظار (تقطيع أقل، وممكن التكستر يتوضّح بعد لحظة).",
-        values: ON_OFF },
-    GameItem { var: "VICTORY_RELAY", section: 3, en: "Relay (speed; may show triangles)", ar: "التمرير (سرعة؛ ممكن تطلع مثلثات)",
-        desc_en: "Passes the game's draw lists on in stages. 2 is fastest; lower it if stray triangles appear.", desc_ar: "يمرّر أوامر الرسم على مراحل. 2 الأسرع، نزّله إذا طلعت مثلثات غريبة.",
-        values: STAGES },
-    GameItem { var: "VICTORY_CARD_STEPS", section: 3, en: "Card steps", ar: "خطوات على الكرت",
-        desc_en: "Moves planning work onto the graphics card. 2 is fastest.", desc_ar: "ينقل بعض شغل التخطيط لكرت الشاشة. 2 الأسرع.",
-        values: STAGES },
-    GameItem { var: "VICTORY_INDIRECT_BATCH", section: 3, en: "Indirect batch", ar: "تجميع الأوامر غير المباشرة",
-        desc_en: "Groups the game's indirect draws together. 2 is fastest.", desc_ar: "يجمّع أوامر الرسم غير المباشرة مع بعض. 2 الأسرع.",
-        values: STAGES },
-    GameItem { var: "VICTORY_CARD_BUFFERS_MIN_KB", section: 3, en: "Card compares from (KB)", ar: "المقارنة على الكرت من (كيلوبايت)",
-        desc_en: "The smallest buffer compared on the graphics card instead of the processor.", desc_ar: "أصغر حجم بيانات يتقارن على كرت الشاشة بدل المعالج.",
-        values: &[("64", "64", "64"), ("1024", "1024", "1024")] },
-    GameItem { var: "VICTORY_PORT_CONSTANTS", section: 3, en: "Constants heap in place", ar: "قراءة الثوابت من مكانها",
-        desc_en: "The card reads the game's constants in place. Slower here (9.8 fps against 13.4); keep off.", desc_ar: "الكرت يقرأ ثوابت اللعبة من مكانها في الذاكرة. أبطأ عندنا (9.8 فريم بدل 13.4)، خلّه مطفّى.",
-        values: OFF_ON },
-    GameItem { var: "VICTORY_THIN", section: 3, en: "Thin lists (heads may be missing)", ar: "قوائم خفيفة (ممكن تختفي الرؤوس)",
-        desc_en: "Records the game's draw lists on our threads: faster on most PCs; on some, heads did not draw.", desc_ar: "يسجّل أوامر رسم اللعبة على أنوية البرنامج: أسرع في أغلب الأجهزة، وفي بعضها ما انرسمت الرؤوس.",
-        values: ON_OFF },
-    GameItem { var: "VICTORY_JOIN_PARTS", section: 3, en: "Join parts", ar: "دمج الأجزاء",
-        desc_en: "Joins small parts of the draw lists (goes with thin lists).", desc_ar: "يدمج الأجزاء الصغيرة من أوامر الرسم (يشتغل مع القوائم الخفيفة).",
-        values: &[("8", "8", "8"), ("", "1 (off)", "1 (إيقاف)")] },
-    GameItem { var: "VICTORY_ASYNC_SUBMIT", section: 3, en: "Async submit", ar: "إرسال غير متزامن",
-        desc_en: "Needed for frame generation only when thin lists are off.", desc_ar: "يحتاجه توليد الإطارات بس إذا القوائم الخفيفة مطفّية.",
-        values: OFF_ON },
+    // Engine quality (the game's own settings, patched before it starts; from VIctory-Hydra)
+    GameItem { var: "VICTORY_LOD_SCALE", section: 3, en: "Detail distance (LOD)", ar: "مسافة التفاصيل (LOD)",
+        desc_en: "How far buildings and objects keep their detail. Series S uses 0.50, Series X 0.75. Lower is faster; higher is sharper far away.", desc_ar: "لأي مسافة تحافظ المباني والأشياء على تفاصيلها. Series S تستخدم 0.50 وSeries X تستخدم 0.75. الأقل أسرع، والأعلى أوضح من بعيد.",
+        values: &[("", "The game's", "حق اللعبة"), ("0.25", "0.25 (fastest)", "0.25 (الأسرع)"), ("0.35", "0.35", "0.35"), ("0.5", "0.50", "0.50"), ("0.75", "0.75", "0.75"), ("1.0", "1.00 (sharpest)", "1.00 (الأوضح)")] },
+    GameItem { var: "VICTORY_LOW_SHADOWS", section: 3, en: "Shadow resolution", ar: "دقة الظلال",
+        desc_en: "The size of the sun's shadow map. Lower is faster and softer.", desc_ar: "حجم خريطة ظلال الشمس. الأقل أسرع وظلاله أنعم.",
+        values: &[("", "The game's", "حق اللعبة"), ("1024", "1024 (fastest)", "1024 (الأسرع)"), ("1280", "1280", "1280"), ("1536", "1536", "1536"), ("2048", "2048 (sharpest)", "2048 (الأوضح)")] },
+    GameItem { var: "VICTORY_LOW_VOLUMETRIC", section: 3, en: "Light shafts and fog", ar: "أشعة الضوء والضباب",
+        desc_en: "Low draws the volumetric light and fog at 128 px instead of 256: faster, a little blockier.", desc_ar: "المنخفض يرسم أشعة الضوء والضباب بدقة 128 بدل 256: أسرع وأخشن شوي.",
+        values: &[("", "The game's", "حق اللعبة"), ("1", "Low (faster)", "منخفض (أسرع)")] },
+    GameItem { var: "VICTORY_SMALL_CULL", section: 3, en: "Hide small far objects", ar: "إخفاء الأشياء الصغيرة البعيدة",
+        desc_en: "Higher hides more small distant objects (1.0 is the game's). Faster, less clutter far away.", desc_ar: "الأعلى يخفي أشياء صغيرة بعيدة أكثر (1.0 حق اللعبة). أسرع، وأقل تفاصيل من بعيد.",
+        values: &[("", "The game's (1.0)", "حق اللعبة (1.0)"), ("1.5", "1.5", "1.5"), ("2.0", "2.0", "2.0"), ("3.0", "3.0 (fastest)", "3.0 (الأسرع)")] },
+    GameItem { var: "VICTORY_VEHICLE_LOD_BIAS", section: 3, en: "Car detail", ar: "تفاصيل السيارات",
+        desc_en: "Higher uses simpler car models sooner.", desc_ar: "الأعلى يستخدم موديلات سيارات أبسط من مسافة أقرب.",
+        values: &[("", "The game's", "حق اللعبة"), ("0.5", "+0.5 (simpler)", "+0.5 (أبسط)"), ("1.0", "+1.0 (simplest)", "+1.0 (الأبسط)")] },
+    GameItem { var: "VICTORY_TREE_QUALITY", section: 3, en: "Tree quality", ar: "جودة الأشجار",
+        desc_en: "The game's tree quality tier.", desc_ar: "مستوى جودة الأشجار في اللعبة.",
+        values: &[("", "The game's", "حق اللعبة"), ("low", "Low", "منخفض"), ("med", "Medium", "متوسط"), ("high", "High", "عالي"), ("ultra", "Ultra", "ألترا")] },
+    GameItem { var: "VICTORY_GRASS_SHADOWS", section: 3, en: "Grass shadows", ar: "ظلال العشب",
+        desc_en: "Off: grass casts low-quality shadows. Faster in fields.", desc_ar: "إيقاف: ظلال العشب بجودة منخفضة. أسرع في الأماكن العشبية.",
+        values: &[("", "The game's", "حق اللعبة"), ("0", "Low (faster)", "منخفض (أسرع)")] },
+    GameItem { var: "VICTORY_SHADOW_EXTRAS", section: 3, en: "Glass and particle shadows", ar: "ظلال الزجاج والمؤثرات",
+        desc_en: "Off: no tinted shadows through glass and no particle shadows. Faster.", desc_ar: "إيقاف: ما فيه ظلال ملوّنة من الزجاج ولا ظلال للمؤثرات. أسرع.",
+        values: &[("", "The game's", "حق اللعبة"), ("0", "Off (faster)", "إيقاف (أسرع)")] },
 ];
 
 /// The Series S picture sizes and the DLSS mode of each (the F1 menu keeps the two matched).
@@ -352,6 +284,7 @@ pub fn adopt(game: &mut BTreeMap<String, String>, pending: &BTreeSet<String>, te
 pub fn render_menu(game: &BTreeMap<String, String>, fixed: &[(&str, &str)], text: &str) -> String {
     let ours = GAME_ITEMS
         .iter()
+        .filter(|item| item.section != ENGINE_QUALITY)
         .map(|item| (item.var, value(game, item.var)))
         .chain(fixed.iter().copied())
         .collect::<Vec<_>>();
@@ -434,6 +367,7 @@ mod tests {
         assert!(output.contains("VICTORY_MENU_FPS=60"));
         for key in GAME_ITEMS
             .iter()
+            .filter(|item| item.section != ENGINE_QUALITY)
             .map(|item| item.var)
             .chain(default_fixed().iter().map(|&(key, _)| key))
         {
@@ -456,19 +390,30 @@ mod tests {
     #[test]
     fn a_patch_switched_off_leaves_the_f1_file() {
         let game = BTreeMap::new();
-        let off = BTreeMap::from([("skip_water".to_string(), true)]);
-        let text = "VICTORY_SLOT_EVICT=0\nVICTORY_BUDGET_PACK=0\nVICTORY_TEST_CUSTOM=yes\n";
+        let off = BTreeMap::from([("skip_intro".to_string(), false)]);
+        let text = "VICTORY_SLOT_EVICT=0\nVICTORY_BUDGET_PACK=0\nVICTORY_TEST_CUSTOM=yes\nVICTORY_SKIP_BINK=1\n";
         let output = render_menu(&game, &fixed(&off), text);
         assert!(!output.contains("VICTORY_SLOT_EVICT"));
         assert!(!output.contains("VICTORY_BUDGET_PACK"));
         assert!(output.contains("VICTORY_TEST_CUSTOM=yes"));
-        assert!(output.contains("VICTORY_SKIP_PIPELINES=5dc3b25986622949,6f225b641c5b0708"));
+        assert!(!output.contains("VICTORY_SKIP_BINK"));
         assert!(!output.contains("VICTORY_LOAD_FIRST"));
-        let sweep_off = BTreeMap::from([("sweep_15s".to_string(), false)]);
-        assert!(render_menu(&game, &fixed(&sweep_off), "").contains("VICTORY_SWEEP_EVERY_MS=1500"));
-        assert!(!render_menu(&game, &default_fixed(), "VICTORY_SWEEP_EVERY_MS=1500\n").contains("VICTORY_SWEEP_EVERY_MS"));
-        let on = BTreeMap::from([("no_wait_resident".to_string(), true)]);
-        assert!(render_menu(&game, &fixed(&on), "").contains("VICTORY_WAIT_RESIDENT=0"));
+        // The gray stand-in off (the default) says so to Darner.
+        assert!(fixed(&BTreeMap::new()).contains(&("VICTORY_NEUTRAL_VIEWS", "0")));
+    }
+
+    #[test]
+    fn engine_quality_goes_to_set_not_the_file_and_keys_turn_into_darner_names() {
+        let mut game = BTreeMap::new();
+        assert!(engine_quality(&game).is_empty());
+        game.insert("VICTORY_LOD_SCALE".to_string(), "0.35".to_string());
+        game.insert("VICTORY_LOW_SHADOWS".to_string(), "1280".to_string());
+        assert_eq!(engine_quality(&game), vec![("VICTORY_LOD_SCALE", "0.35".to_string()), ("VICTORY_LOW_SHADOWS", "1280".to_string())]);
+        let out = render_menu(&game, &[], "");
+        assert!(!out.contains("LOD_SCALE") && !out.contains("LOW_SHADOWS"));
+        let darner = keys_to_darner(&out);
+        assert!(darner.contains("DARNER_MENU_CONSOLE=series-s") && !darner.contains("VICTORY_"));
+        assert_eq!(keys_to_victory("DARNER_MENU_FPS=60\r\n# x"), "VICTORY_MENU_FPS=60\r\n# x");
     }
 
     #[test]
@@ -483,4 +428,45 @@ mod tests {
         fs::remove_file(path)?;
         fs::remove_dir(directory)
     }
+}
+
+/// The section of the engine's quality settings: passed to darner.exe as `--set`, not written to
+/// the F1 menu's file.
+pub const ENGINE_QUALITY: u8 = 3;
+
+/// The engine quality settings chosen (left out: the game's own).
+pub fn engine_quality(game: &BTreeMap<String, String>) -> Vec<(&'static str, String)> {
+    GAME_ITEMS
+        .iter()
+        .filter(|item| item.section == ENGINE_QUALITY)
+        .filter_map(|item| {
+            let v = value(game, item.var);
+            (!v.is_empty()).then(|| (item.var, v.to_string()))
+        })
+        .collect()
+}
+
+/// The F1 file's lines with Darner's names turned into ours (`DARNER_X` to `VICTORY_X`).
+pub fn keys_to_victory(text: &str) -> String {
+    text.lines()
+        .map(|l| match l.strip_prefix("DARNER_") {
+            Some(rest) => format!("VICTORY_{rest}"),
+            None => l.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\r\n")
+}
+
+/// Ours turned into Darner's names for the F1 file.
+pub fn keys_to_darner(text: &str) -> String {
+    let mut out = text
+        .lines()
+        .map(|l| match l.strip_prefix("VICTORY_") {
+            Some(rest) => format!("DARNER_{rest}"),
+            None => l.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\r\n");
+    out.push_str("\r\n");
+    out
 }
