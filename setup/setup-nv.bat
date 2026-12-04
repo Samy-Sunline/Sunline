@@ -1,32 +1,33 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title Sunline - set up VIctory-NVIDIA
-rem Builds VIctory-NVIDIA (DLSS, frame generation) with our fixes beside Sunline: Git and Rust are needed.
+title Sunline - set up Darner
+rem Builds Darner (formerly VIctory-NVIDIA: DLSS, frame generation) with our fixes beside Sunline: Git and Rust are needed.
 set "ROOT=%~dp0.."
-set "REPO=%ROOT%\VIctory-NVIDIA"
+set "REPO=%ROOT%\Darner"
 rem Sunline passes the folder set in its settings
 if not "%~1"=="" set "REPO=%~1"
-set "COMMIT=84bd61e2c73e84933796bf8ede1a3343e64b26b1"
-set "PATCH=%ROOT%\patches\nv-ours.patch"
+set "COMMIT=e3dc83a1d3b8fd16de2302d496d4cb11b25bc38f"
+set "PATCH=%ROOT%\patches\darner-ours.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
 if not exist "%LOGS%" mkdir "%LOGS%"
 where git >nul 2>&1 || (echo Git is missing:   winget install Git.Git& pause& exit /b 1)
 where cargo >nul 2>&1 || (echo Rust is missing:  winget install Rustlang.Rustup   and Visual Studio Build Tools with C++& pause& exit /b 1)
-if not exist "%REPO%\.git" (
-  git clone --no-checkout https://github.com/trustno1-coder/VIctory-NVIDIA.git "%REPO%" || (echo Clone failed. Choose an empty folder.& pause& exit /b 1)
-  git -C "%REPO%" checkout -q --detach %COMMIT% || (echo Checkout failed& pause& exit /b 1)
+taskkill /f /im darner.exe >nul 2>&1
+if exist "%REPO%\.git" git -C "%REPO%" fetch -q origin
+git -C "%REPO%" cat-file -e %COMMIT% >nul 2>&1 || (
+  if exist "%REPO%" rd /s /q "%REPO%"
+  git -c core.autocrlf=false clone https://github.com/tyr0nsur/Darner "%REPO%" || (echo Download failed& pause& exit /b 1)
 )
-pushd "%REPO%" || (echo Could not open the VIctory folder& pause& exit /b 1)
-git rev-parse HEAD | findstr /x /i "%COMMIT%" >nul || (echo This folder has a different VIctory revision. Choose an empty folder to build the pinned version.& popd& pause& exit /b 1)
-git apply --reverse --check "%PATCH%" >nul 2>&1 || (
-  git apply --check "%PATCH%" && git apply "%PATCH%"
-  if errorlevel 1 (echo Patch failed. Check the working tree or choose an empty folder.& popd& pause& exit /b 1)
-)
-echo === Building - about 10-20 minutes the first time ===
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\nv-build.log" || (echo Build failed - see logs\nv-build.log& popd& pause& exit /b 1)
-echo %COMMIT% p14> sunline-build.txt
+pushd "%REPO%"
+git config core.autocrlf false
+git reset -q --hard %COMMIT% || (echo Checkout failed& popd& pause& exit /b 1)
+git clean -fdq -e nvidia-sdk -e mfg-unlocker -e target
+git apply "%PATCH%" || (echo Patch failed& popd& pause& exit /b 1)
+echo === Building - about 15-30 minutes the first time ===
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\darner-build.log" -Package darner || (echo Build failed - see logs\darner-build.log& popd& pause& exit /b 1)
+echo %COMMIT% p15> sunline-build.txt
 popd
 echo === Done. Press PLAY in Sunline ===
 pause

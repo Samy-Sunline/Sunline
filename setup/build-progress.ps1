@@ -1,8 +1,9 @@
-# Runs cargo build for victory and shows a filling progress bar with an estimated time left.
+﻿# Runs cargo build for victory and shows a filling progress bar with an estimated time left.
 # cargo's own output goes to the log file, as before.
 param(
   [Parameter(Mandatory)] [string]$Repo,
-  [Parameter(Mandatory)] [string]$Log
+  [Parameter(Mandatory)] [string]$Log,
+  [string]$Package = 'victory'
 )
 $ErrorActionPreference = 'Continue'
 Set-Location $Repo
@@ -15,7 +16,7 @@ Write-Host 'Getting the source packages...'
 # How many packages will be compiled: the dependency tree of victory, each package once
 $total = 0
 try {
-  $names = & cargo tree --locked -p victory -e normal,build --prefix none 2>$null |
+  $names = & cargo tree --locked -p $Package -e normal,build --prefix none 2>$null |
     ForEach-Object { ($_ -replace '\s*\(.*\)$', '').Trim() } |
     Where-Object { $_ } | Sort-Object -Unique
   $total = @($names).Count
@@ -30,7 +31,7 @@ $lastSeconds = 0
 if (Test-Path $timeFile) { [int]::TryParse((Get-Content $timeFile -Raw).Trim(), [ref]$lastSeconds) | Out-Null }
 
 if (Test-Path $Log) { Remove-Item $Log -Force }
-$p = Start-Process -FilePath 'cargo' -ArgumentList 'build','--locked','--release','-p','victory' `
+$p = Start-Process -FilePath 'cargo' -ArgumentList 'build','--locked','--release','-p',$Package `
   -RedirectStandardError $Log -NoNewWindow -PassThru
 $null = $p.Handle
 $start = Get-Date
@@ -59,14 +60,14 @@ while (-not $p.HasExited) {
   $elapsed = ((Get-Date) - $start).TotalSeconds
 
   # Packages make up 85%; the final program (big, optimized and linked last) the other 15%
-  if ($current -eq 'victory') {
+  if ($current -eq $Package) {
     if (-not $lastStart) { $lastStart = Get-Date }
     $before = ($lastStart - $start).TotalSeconds
     $expect = [Math]::Max(60, $before * 0.35)
     if ($lastSeconds -gt 0) { $expect = [Math]::Max(60, $lastSeconds - $before) }
     $inLast = ((Get-Date) - $lastStart).TotalSeconds
     $frac = 0.85 + 0.14 * [Math]::Min(1.0, $inLast / $expect)
-    $current = 'victory (the main program - the longest step)'
+    $current = "$Package (the main program - the longest step)"
   } else {
     $frac = 0.85 * [Math]::Min(1.0, $done / [Math]::Max(1, $total))
   }
