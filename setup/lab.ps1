@@ -37,9 +37,29 @@ $variants = [ordered]@{
   'line+fast'     = @{ DARNER_ASK_LINE = '1'; DARNER_ASK_FAST = '1' }
   'split+line'    = @{ DARNER_SUBMIT_SPLIT = '1'; DARNER_PRESENT_QUEUE = '1'; DARNER_ASK_LINE = '1' }
   'engine-fast'   = @{ DARNER_LOD_SCALE = '0.35'; DARNER_LOW_SHADOWS = '1280'; DARNER_LOW_VOLUMETRIC = '1'; DARNER_SMALL_CULL = '2.0'; DARNER_VEHICLE_LOD_BIAS = '0.5'; DARNER_GRASS_SHADOWS = '0'; DARNER_SHADOW_EXTRAS = '0' }
+  # From CNF, aimed at the CPU (off in Darner, not measured yet).
+  'record-8'      = @{ DARNER_RECORD_THREADS = '8' }
+  'cores-fast'    = @{ DARNER_CORES = 'fast' }
+  'compute-q'     = @{ DARNER_COMPUTE_QUEUE = '1' }
+  'shared-alloc'  = @{ DARNER_SHARED_ALLOCATORS = '1'; DARNER_LIST_REUSE = '1' }
+  'barriers'      = @{ DARNER_ENHANCED_BARRIERS = '1' }
+  # Darner's own, off: work off the submitting thread (as ReVIctory's PRELUDE_ASIDE / SYNC_ASIDE).
+  'send-beside'   = @{ DARNER_SEND_BESIDE = '1' }
+  'pass-away'     = @{ DARNER_SEND_PASS_AWAY = '1' }
+  # Clean-up without the 1.5 s stop of the card (larp dropped it on 2026-12-06).
+  'sweep-ahead'   = @{ DARNER_SWEEP_AHEAD = '1' }
+  'sweep-thread'  = @{ DARNER_SWEEP_OFF_THREAD = '1' }
+  # Frame memory kept on the card before plain textures (as larp's tiered residency priorities).
+  'vram-priority' = @{ DARNER_RESIDENCY_HIGH = '1' }
+  # RAM drain (Darner's soft trim): idle pages handed back a few MB a frame.
+  'ram-soft'      = @{ DARNER_RAM_TRIM = 'soft'; DARNER_RAM_TRIM_SHADER_IDLE_S = '600' }
+  'ram-need'      = @{ DARNER_RAM_TRIM = 'soft'; DARNER_RAM_TRIM_FREE_MB = '4096'; DARNER_RAM_TRIM_SET_MB = '1048576'; DARNER_RAM_TRIM_SHADER_IDLE_S = '600' }
+  'cnf-all'       = @{ DARNER_RECORD_THREADS = '8'; DARNER_CORES = 'fast'; DARNER_COMPUTE_QUEUE = '1'; DARNER_SHARED_ALLOCATORS = '1'; DARNER_LIST_REUSE = '1'; DARNER_ENHANCED_BARRIERS = '1' }
 }
 if ($Quick) {
-  foreach ($k in @('ask-first', 'submit-pipe', 'split+line', 'engine-fast')) { $variants.Remove($k) }
+  # Quick: the base, the CNF switches one by one and together, and the best earlier guess.
+  $keep = @('base', 'record-8', 'cores-fast', 'shared-alloc', 'cnf-all', 'send-beside', 'sweep-ahead', 'vram-priority', 'ask-line')
+  foreach ($k in @($variants.Keys)) { if ($keep -notcontains $k) { $variants.Remove($k) } }
 }
 # Walk forward, turn the camera (J/L), walk: the same steps every run, through the measured window.
 $route = '5-30:W,30-32:L,32-60:W,60-62:J,62-90:W,90-92:L,92-120:W,120-122:J,122-155:W'

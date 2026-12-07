@@ -1,8 +1,75 @@
+diff --git a/apps/darner/build.rs b/apps/darner/build.rs
+index 5d3837d..b282f1a 100644
+--- a/apps/darner/build.rs
++++ b/apps/darner/build.rs
+@@ -82,7 +82,62 @@ fn icon() {
+         group.extend((i as u16 + 1).to_le_bytes());
+     }
+     entry(&mut res, 14, 1, &group);
++    entry(&mut res, 16, 1, &version_info());
+     let out = std::path::Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("darner-icon.res");
+     std::fs::write(&out, res).expect("the .res is written into OUT_DIR");
+     println!("cargo:rustc-link-arg-bins={}", out.display());
+ }
++
++/// The file's version resource (RT_VERSION). Task Manager names a process by its `FileDescription`, so
++/// the program shows as "Sunline Engine" while the file keeps its name, darner.exe: the display driver
++/// keys its shader cache on the program's path, and a renamed copy starts that cache again.
++#[allow(dead_code)] // MSVC builds only, as the icon.
++fn version_info() -> Vec<u8> {
++    fn utf16z(s: &str) -> Vec<u8> {
++        s.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect()
++    }
++    fn pad(b: &mut Vec<u8>) {
++        while b.len() % 4 != 0 {
++            b.push(0);
++        }
++    }
++    // A node: wLength, wValueLength, wType, the key, padding, the value, padding, the children.
++    fn node(key: &str, value: &[u8], value_len: u16, text: bool, children: &[Vec<u8>]) -> Vec<u8> {
++        let mut b = vec![0, 0];
++        b.extend(value_len.to_le_bytes());
++        b.extend(u16::from(text).to_le_bytes());
++        b.extend(utf16z(key));
++        pad(&mut b);
++        b.extend(value);
++        for c in children {
++            pad(&mut b);
++            b.extend(c);
++        }
++        let len = b.len() as u16;
++        b[..2].copy_from_slice(&len.to_le_bytes());
++        b
++    }
++    let string = |k: &str, v: &str| {
++        let value = utf16z(v);
++        node(k, &value, (value.len() / 2) as u16, true, &[])
++    };
++    let strings = [
++        string("CompanyName", "Sunline"),
++        string("FileDescription", "Sunline Engine"),
++        string("FileVersion", env!("CARGO_PKG_VERSION")),
++        string("InternalName", "darner"),
++        string("OriginalFilename", "darner.exe"),
++        string("ProductName", "Sunline Engine (Darner)"),
++        string("ProductVersion", env!("CARGO_PKG_VERSION")),
++    ];
++    let table = node("040904b0", &[], 0, true, &strings);
++    let string_info = node("StringFileInfo", &[], 0, true, &[table]);
++    let translation: Vec<u8> = [0x0409u16, 0x04b0].iter().flat_map(|w| w.to_le_bytes()).collect();
++    let var = node("Translation", &translation, 4, false, &[]);
++    let var_info = node("VarFileInfo", &[], 0, true, &[var]);
++    let mut fixed = Vec::new();
++    for v in [0xFEEF_04BDu32, 0x0001_0000, 0, 0, 0, 0, 0x3F, 0, 0x0004_0004, 1, 0, 0, 0] {
++        fixed.extend(v.to_le_bytes());
++    }
++    node("VS_VERSION_INFO", &fixed, 52, false, &[string_info, var_info])
++}
 diff --git a/apps/darner/src/run.rs b/apps/darner/src/run.rs
-index 072454b..4f2d7dd 100644
+index 9a3341a..7a1b34b 100644
 --- a/apps/darner/src/run.rs
 +++ b/apps/darner/src/run.rs
-@@ -903,6 +903,12 @@ pub fn run(
+@@ -1092,6 +1092,12 @@ pub fn run(
                  eprintln!("frame rate: invalid DARNER_TITLE_FPS with {from}={ms} ms");
              }
          }
@@ -16,10 +83,10 @@ index 072454b..4f2d7dd 100644
      if !execute {
          println!("not executing (pass --execute to start the title)");
 diff --git a/crates/darner-gpu/src/descriptor/host.rs b/crates/darner-gpu/src/descriptor/host.rs
-index ca33ae4..b8300ce 100644
+index 02a095f..d15aaa4 100644
 --- a/crates/darner-gpu/src/descriptor/host.rs
 +++ b/crates/darner-gpu/src/descriptor/host.rs
-@@ -645,7 +645,19 @@ fn make_neutral(kind: Neutral) -> Option<ID3D12Resource> {
+@@ -664,7 +664,19 @@ fn make_neutral(kind: Neutral) -> Option<ID3D12Resource> {
  /// of `view` at `at`, if the view is a 2D texture's or an array's (with
  /// [`neutral_all_kinds`] also a 1D, 3D or cube texture's, of a stand-in of
  /// that kind); else a null one of its kind.
@@ -40,10 +107,10 @@ index ca33ae4..b8300ce 100644
      const TEXTURE1D_ARRAY: u32 = 3;
      const TEXTURE2D: u32 = 4;
 diff --git a/crates/darner-gpu/src/draw.rs b/crates/darner-gpu/src/draw.rs
-index 131db31..3c975b9 100644
+index 2faafd6..5e2c672 100644
 --- a/crates/darner-gpu/src/draw.rs
 +++ b/crates/darner-gpu/src/draw.rs
-@@ -2568,6 +2568,12 @@ impl State {
+@@ -2628,6 +2628,12 @@ impl State {
      /// Restore guest bindings after a list cut or an internal depth pass.
      /// The next draw or dispatch sets its pipeline, heaps and root arguments.
      pub(crate) fn replay(&mut self, list: &HostList) {
@@ -56,7 +123,7 @@ index 131db31..3c975b9 100644
          self.targets_synced = false;
          self.last_depth_state = 0;
          self.host_pipeline = 0;
-@@ -6751,7 +6757,12 @@ impl State {
+@@ -7023,7 +7029,12 @@ impl State {
                      let was = (listed.ready, listed.tabled);
                      if let Some(kind) = kind {
                          let tested = TESTED_DEPTH.get();
@@ -70,7 +137,7 @@ index 131db31..3c975b9 100644
                              if listed.ready.2 {
                                  TESTED_DEPTH.set((tested.0, true));
                              }
-@@ -10510,3 +10521,36 @@ void cs(uint3 tid : SV_DispatchThreadID) {
+@@ -10841,3 +10852,36 @@ void cs(uint3 tid : SV_DispatchThreadID) {
          }
      }
  }
@@ -108,10 +175,10 @@ index 131db31..3c975b9 100644
 +    false
 +}
 diff --git a/crates/darner-gpu/src/host.rs b/crates/darner-gpu/src/host.rs
-index 418cbfc..28683d8 100644
+index bb1c77e..9313340 100644
 --- a/crates/darner-gpu/src/host.rs
 +++ b/crates/darner-gpu/src/host.rs
-@@ -2145,6 +2145,37 @@ pub(crate) static VIDEO_MEMORY_AT: AtomicU64 = AtomicU64::new(0);
+@@ -2016,6 +2016,37 @@ pub(crate) static VIDEO_MEMORY_AT: AtomicU64 = AtomicU64::new(0);
  /// are all sized from the budget, so a smaller one leaves the rest of the card to other
  /// programs, and keeps a card with little memory from being filled to the point where the
  /// system moves its memory into the PC's.
@@ -149,7 +216,49 @@ index 418cbfc..28683d8 100644
  fn vram_budget_cap() -> Option<u64> {
      static CAP: OnceLock<Option<u64>> = OnceLock::new();
      *CAP.get_or_init(|| {
-@@ -21349,7 +21380,8 @@ impl Host {
+@@ -8964,6 +8995,7 @@ pub use menu::{settings_pad_capture, settings_pad_key};
+ pub(crate) use menu::{followed as followed_link, merged_settings, presets as menu_presets, rows as menu_rows, write_whole};
+ mod pace;
+ mod low_commit;
++mod drain_notice;
+ mod panel;
+ mod overlay;
+ mod specs;
+@@ -19240,6 +19272,8 @@ struct Presenter {
+     notice: panel::Notice,
+     /// Windows is almost out of commit ([`low_commit`]): said once a run, after the start's notice.
+     low_commit: low_commit::Watch,
++    /// RAM is short and the pause can drain it ([`drain_notice`]).
++    drain_notice: drain_notice::Watch,
+     advisor: panel::Advisor,
+     /// The F1 settings menu.
+     menu: menu::Menu,
+@@ -20826,10 +20860,12 @@ impl Host {
+             let flicker_slot = p.flicker.as_mut().and_then(|d| d.record(self, list, &back, format, (width, height), frame));
+             p.panel.draw(self, copy, &back, (width, height), format);
+             p.notice.draw(self, copy, &back, (width, height), format);
+-            if !p.notice.showing()
+-                && let Some(n) = p.low_commit.due()
+-            {
+-                n.draw(self, copy, &back, (width, height), format);
++            if !p.notice.showing() {
++                if let Some(n) = p.low_commit.due() {
++                    n.draw(self, copy, &back, (width, height), format);
++                } else if let Some(n) = p.drain_notice.due() {
++                    n.draw(self, copy, &back, (width, height), format);
++                }
+             }
+             p.advisor.draw(self, copy, &back, (width, height), format, p.notice.showing());
+             p.menu.draw(self, copy, &back, (width, height), format);
+@@ -21144,6 +21180,7 @@ impl Host {
+                 panel: panel::Panel::new(),
+                 notice: panel::Notice::new(),
+                 low_commit: low_commit::Watch::default(),
++                drain_notice: drain_notice::Watch::default(),
+                 advisor: panel::Advisor::new(),
+                 menu: menu::Menu::new(),
+                 tearing,
+@@ -21712,7 +21749,8 @@ impl Host {
          }
          // (`DARNER_VRAM_BUDGET_MB`: no more than that is taken as the budget; without it, a
          // small card is planned under its budget, [`small_card_headroom`])
@@ -159,11 +268,442 @@ index 418cbfc..28683d8 100644
          static SAID: std::sync::Once = std::sync::Once::new();
          if budget < own.Budget && vram_budget_cap().is_none() {
              SAID.call_once(|| {
+diff --git a/crates/darner-gpu/src/host/drain_notice.rs b/crates/darner-gpu/src/host/drain_notice.rs
+new file mode 100644
+index 0000000..7cad86e
+--- /dev/null
++++ b/crates/darner-gpu/src/host/drain_notice.rs
+@@ -0,0 +1,36 @@
++//! A notice when RAM is short and the pause can drain it (`DARNER_RAM_TRIM_WARN_MIN`,
++//! `crate::ramtrim`): it is due at most once every 5 to 120 minutes, and goes when the
++//! pause drain begins.
++
++use super::panel::Notice;
++
++const LINES: [&str; 3] = ["low memory (RAM)", "press start or open the map", "to drain it while the game waits"];
++
++#[derive(Default)]
++pub(super) struct Watch {
++    notice: Option<Notice>,
++}
++
++impl Watch {
++    /// The notice while it is shown.
++    pub(super) fn due(&mut self) -> Option<&mut Notice> {
++        if crate::ramtrim::take_warning() {
++            // (An old notice's buffers may still be read by the card: kept.)
++            if let Some(old) = self.notice.replace(Notice::of(&LINES)) {
++                std::mem::forget(old);
++            }
++        }
++        if self.notice.is_some() && crate::ramtrim::pausing_now() {
++            std::mem::forget(self.notice.take());
++        }
++        self.notice.as_mut().filter(|n| n.showing())
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    #[test]
++    fn the_lines_fit() {
++        assert!(super::LINES.iter().all(|l| l.len() <= 52));
++    }
++}
+diff --git a/crates/darner-gpu/src/lib.rs b/crates/darner-gpu/src/lib.rs
+index 106734a..e67654b 100644
+--- a/crates/darner-gpu/src/lib.rs
++++ b/crates/darner-gpu/src/lib.rs
+@@ -285,6 +285,12 @@ pub mod replay;
+ mod residency;
+ #[cfg(windows)]
+ mod ramtrim;
++
++/// The pads' buttons together (GameInput's) and whether a trigger is pulled, at each input
++/// reading: Start or the map begins a drain of RAM at the pause (`DARNER_RAM_TRIM_PAUSE=1`).
++pub fn ram_trim_pad(buttons: u32, trigger: bool) {
++    ramtrim::pad(buttons, trigger);
++}
+ mod fetchmem;
+ pub mod log_zip;
+ mod memguard;
+diff --git a/crates/darner-gpu/src/ramtrim.rs b/crates/darner-gpu/src/ramtrim.rs
+index 9cf3765..cf5644b 100644
+--- a/crates/darner-gpu/src/ramtrim.rs
++++ b/crates/darner-gpu/src/ramtrim.rs
+@@ -146,6 +146,8 @@ pub(crate) enum Why {
+     Short,
+     /// The working set over the large line.
+     Large,
++    /// The player paused or opened the map ([`pad`]): everything is taken, a hitch there is not seen.
++    Pause,
+ }
+ 
+ /// How long after a whole-process hand-back that gave back `gave` bytes the
+@@ -233,12 +235,148 @@ pub(crate) enum Class {
+ const CLASSES: usize = 4;
+ const CLASS_NAMES: [&str; CLASSES] = ["driver-cache", "mapped-file", "own", "title"];
+ 
+-/// Whether a class may be taken now: the driver's cache files only after a
+-/// minute with no pipeline whatever the reason, the rest by [`gate_open`].
++/// Whether a class may be taken now: the driver's cache files only after
++/// [`shader_idle_ms`] with no pipeline whatever the reason; the rest at once when free
++/// RAM is short (their pages are not the driver's: Neo's stall was its cache files), else by [`gate_open`].
+ pub(crate) fn class_open(class: Class, why: Why, quiet_ms: u64, busy: bool) -> bool {
++    if why == Why::Pause {
++        return true;
++    }
+     match class {
+-        Class::DriverCache => !busy && quiet_ms >= 60_000,
+-        _ => gate_open(why, quiet_ms, busy),
++        Class::DriverCache => !busy && quiet_ms >= shader_idle_ms(),
++        _ => why == Why::Short || gate_open(why, quiet_ms, busy),
++    }
++}
++
++/// How long no pipeline may be made or loaded before the driver's shader cache
++/// files are taken (`DARNER_RAM_TRIM_SHADER_IDLE_S`, seconds, 10 to 3600; default 60).
++/// Sunline asks 600: a shader not asked for in ten minutes. Each change of the
++/// class's state is logged (`shader cache idle`), so a test can tell when it began.
++pub(crate) fn shader_idle_ms() -> u64 {
++    static MS: OnceLock<u64> = OnceLock::new();
++    *MS.get_or_init(|| shader_idle_from(std::env::var("DARNER_RAM_TRIM_SHADER_IDLE_S").ok().as_deref()))
++}
++
++fn shader_idle_from(v: Option<&str>) -> u64 {
++    v.and_then(|v| v.trim().parse::<u64>().ok()).map_or(60, |s| s.clamp(10, 3600)) * 1000
++}
++
++/// The game's pad buttons (GameInput's): Menu (Start), View (the map), B.
++const PAD_MENU: u32 = 0x1;
++const PAD_VIEW: u32 = 0x2;
++const PAD_B: u32 = 0x8;
++/// How long a drain at the pause lasts at most.
++const PAUSE_FOR_MS: u64 = 20_000;
++
++/// `DARNER_RAM_TRIM_PAUSE=1`: Start or View (Esc or the map key) begins a drain of everything
++/// for up to [`PAUSE_FOR_MS`]; Start, View or B again, or a trigger, ends it (back in play).
++pub(crate) fn pause_on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| mode() == Mode::Soft && std::env::var("DARNER_RAM_TRIM_PAUSE").is_ok_and(|v| v.trim() == "1"))
++}
++
++/// `DARNER_RAM_TRIM_GRADUAL=0`: no drain during play at the lines, only at the pause.
++fn gradual() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| std::env::var("DARNER_RAM_TRIM_GRADUAL").map_or(true, |v| v.trim() != "0"))
++}
++
++/// `DARNER_RAM_TRIM_WARN_MIN`: minutes (5 to 120) between two notices that RAM is short and the
++/// pause drains it; unset or 0: none. Only with [`pause_on`].
++fn warn_every_ms() -> u64 {
++    static MS: OnceLock<u64> = OnceLock::new();
++    *MS.get_or_init(|| if pause_on() { warn_from(std::env::var("DARNER_RAM_TRIM_WARN_MIN").ok().as_deref()) } else { 0 })
++}
++
++fn warn_from(v: Option<&str>) -> u64 {
++    match v.and_then(|v| v.trim().parse::<u64>().ok()) {
++        None | Some(0) => 0,
++        Some(m) => m.clamp(5, 120) * 60_000,
++    }
++}
++
++/// What a pad reading does to the pause drain: `Some(true)` begins it, `Some(false)` ends it.
++pub(crate) fn pause_step(active: bool, last: u32, now: u32, trigger: bool) -> Option<bool> {
++    let pressed = now & !last;
++    if !active {
++        (pressed & (PAD_MENU | PAD_VIEW) != 0).then_some(true)
++    } else {
++        (pressed & (PAD_MENU | PAD_VIEW | PAD_B) != 0 || trigger).then_some(false)
++    }
++}
++
++/// Until when the pause drain runs (coarse ms; 0: not running).
++static PAUSE_UNTIL: AtomicU64 = AtomicU64::new(0);
++static PAUSE_TAKEN: AtomicU64 = AtomicU64::new(0);
++/// A new list for the pause's drain.
++static FRESH: AtomicBool = AtomicBool::new(false);
++static WARN_DUE: AtomicBool = AtomicBool::new(false);
++
++fn pausing(now: u64) -> bool {
++    PAUSE_UNTIL.load(Relaxed) > now
++}
++
++/// Whether the pause drain runs now.
++pub(crate) fn pausing_now() -> bool {
++    pausing(crate::host::coarse_ms())
++}
++
++/// Whether a notice that RAM is short is due ([`warn_every_ms`]); said once.
++pub(crate) fn take_warning() -> bool {
++    WARN_DUE.swap(false, Relaxed)
++}
++
++fn pause_end(why: &str) {
++    if PAUSE_UNTIL.swap(0, Relaxed) != 0 {
++        tracing::info!(
++            target: "darner_gpu::memory",
++            "RAM trim: pause drain ended ({why}): {} MB taken out, {} MB free",
++            PAUSE_TAKEN.swap(0, Relaxed) / MIB,
++            crate::residency::physical_free() / MIB
++        );
++    }
++}
++
++/// From the input thread at every reading: the pads' buttons together and whether a trigger is
++/// pulled ([`pause_on`]).
++pub(crate) fn pad(buttons: u32, trigger: bool) {
++    static LAST: AtomicU32 = AtomicU32::new(0);
++    if !pause_on() {
++        return;
++    }
++    let last = LAST.swap(buttons, Relaxed);
++    let now = crate::host::coarse_ms().max(1);
++    match pause_step(pausing(now), last, buttons, trigger) {
++        Some(true) => {
++            PAUSE_TAKEN.store(0, Relaxed);
++            FRESH.store(true, Relaxed);
++            PAUSE_UNTIL.store(now + PAUSE_FOR_MS, Relaxed);
++            WANT.store(3, Relaxed);
++            tracing::info!(
++                target: "darner_gpu::memory",
++                "RAM trim: pause or map - draining for up to {} s, {} MB free",
++                PAUSE_FOR_MS / 1000,
++                crate::residency::physical_free() / MIB
++            );
++            soft::start();
++        }
++        Some(false) => pause_end("back in play"),
++        None => {}
++    }
++}
++
++/// Whether the driver's cache files were open to be taken at the last look, for the log.
++static SHADER_OPEN: AtomicBool = AtomicBool::new(false);
++
++fn note_shader_gate(open: bool, quiet_ms: u64) {
++    if SHADER_OPEN.swap(open, Relaxed) != open {
++        tracing::info!(
++            target: "darner_gpu::memory",
++            "RAM trim: shader cache idle {} (no pipeline made or loaded for {} s; drained after {} s, DARNER_RAM_TRIM_SHADER_IDLE_S)",
++            if open { "- its files are drained from now" } else { "ended - a pipeline was made or loaded, its files are left alone" },
++            quiet_ms / 1000,
++            shader_idle_ms() / 1000
++        );
+     }
+ }
+ 
+@@ -294,6 +432,8 @@ pub(crate) fn runs(flags: &[usize]) -> Vec<(usize, usize)> {
+ /// whole-process hand-backs and their bytes, frames the pipeline gate held.
+ static TAKEN: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
+ static BACK: AtomicU64 = AtomicU64::new(0);
++/// What came back, by class (the shader cache files apart from the rest in the line).
++static BACK_BY: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
+ static SPENT_US: AtomicU64 = AtomicU64::new(0);
+ static WHOLE: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+ static GATED: AtomicU64 = AtomicU64::new(0);
+@@ -387,9 +527,31 @@ pub(crate) fn second(free: u64, total: u64) {
+     match mode {
+         Mode::Whole => whole::look(lines, free, quiet_ms, busy, now),
+         Mode::Soft => {
+-            let armed = WANT.load(Relaxed) != 0;
++            let pause = pausing(now);
++            if !pause && PAUSE_UNTIL.load(Relaxed) != 0 {
++                pause_end("time up");
++            }
++            let every = warn_every_ms();
++            static WARNED: AtomicU64 = AtomicU64::new(0);
++            let warned = WARNED.load(Relaxed);
++            if every > 0 && !pause && free < lines.short && (warned == 0 || now.saturating_sub(warned) >= every) {
++                WARNED.store(now, Relaxed);
++                WARN_DUE.store(true, Relaxed);
++                tracing::warn!(
++                    target: "darner_gpu::memory",
++                    "RAM trim: {} MB free, under {} MB - the player is told to pause to drain (every {} min)",
++                    free / MIB,
++                    lines.short / MIB,
++                    every / 60_000
++                );
++            }
++            let armed = matches!(WANT.load(Relaxed), 1 | 2);
+             // (The working set is asked only when the PC is not short.)
+-            let want = if free < lines.short + if armed { GIB } else { 0 } {
++            let want = if pause {
++                Some(Why::Pause)
++            } else if !gradual() {
++                None
++            } else if free < lines.short + if armed { GIB } else { 0 } {
+                 Some(Why::Short)
+             } else {
+                 soft_wanted(lines, free, working_set(), armed)
+@@ -399,6 +561,7 @@ pub(crate) fn second(free: u64, total: u64) {
+                     None => 0,
+                     Some(Why::Short) => 1,
+                     Some(Why::Large) => 2,
++                    Some(Why::Pause) => 3,
+                 },
+                 Relaxed,
+             );
+@@ -438,7 +601,7 @@ pub(crate) fn frame(frame: u64) {
+     tracing::info!(
+         target: "darner_gpu::memory",
+         "RAM trim (DARNER_RAM_TRIM={}), frame {frame}: working set {} -> {} MB over 600 frames, {} MB free; taken out MB: {classes}, \
+-         whole-process {} ({} hand-backs); came back {} MB; {} ms spent; held for pipelines {} times",
++         whole-process {} ({} hand-backs); came back {} MB ({}); {} ms spent; held for pipelines {} times",
+         if mode == Mode::Whole { "whole" } else { "soft" },
+         before / MIB,
+         set / MIB,
+@@ -446,6 +609,7 @@ pub(crate) fn frame(frame: u64) {
+         WHOLE[1].swap(0, Relaxed) / MIB,
+         WHOLE[0].swap(0, Relaxed),
+         BACK.swap(0, Relaxed) / MIB,
++        CLASS_NAMES.iter().zip(BACK_BY.iter()).map(|(n, b)| format!("{n} {}", b.swap(0, Relaxed) / MIB)).collect::<Vec<_>>().join(", "),
+         SPENT_US.swap(0, Relaxed) / 1000,
+         GATED.swap(0, Relaxed),
+     );
+@@ -492,6 +656,7 @@ mod whole {
+                 match why {
+                     Why::Short => format!("{} MB free, under {} MB", free / MIB, lines.short / MIB),
+                     Why::Large => format!("{} MB held, over {} MB", set / MIB, lines.large / MIB),
++                    Why::Pause => "paused".to_owned(),
+                 },
+                 took.as_millis(),
+                 before / MIB,
+@@ -649,11 +814,13 @@ mod soft {
+             let why = match WANT.load(Relaxed) {
+                 1 => Why::Short,
+                 2 => Why::Large,
++                3 => Why::Pause,
+                 _ => continue,
+             };
+             let (quiet_ms, busy) = (QUIET_MS.load(Relaxed), BUSY.load(Relaxed));
+-            // (The driver's cache files need more: [`class_open`].)
+-            if !gate_open(why, quiet_ms, busy) {
++            // (The driver's cache files need more: [`class_open`].) Short of RAM, the other
++            // classes do not wait for the driver: only its cache files' pages hold its lock.
++            if why == Why::Large && !gate_open(why, quiet_ms, busy) {
+                 GATED.fetch_add(1, Relaxed);
+                 continue;
+             }
+@@ -668,7 +835,8 @@ mod soft {
+         let now = crate::host::coarse_ms();
+         let gone_through = state.at >= state.list.len();
+         let age = state.made_at.map(|made| now.saturating_sub(made));
+-        if list_due(gone_through, state.took > 0, age, LIST_MS, LIST_LEAST_MS) {
++        let fresh = why == Why::Pause && FRESH.swap(false, Relaxed);
++        if fresh || list_due(gone_through, state.took > 0, age, LIST_MS, LIST_LEAST_MS) {
+             close_round(state);
+             make_list(state);
+             state.made_at = Some(now);
+@@ -680,17 +848,28 @@ mod soft {
+             return;
+         }
+         let made = MADE_SEEN.load(Relaxed);
+-        let budget = slice_bytes();
++        // At the pause, more a frame: a hitch there is not seen.
++        let (budget, time) =
++            if why == Why::Pause { (256 * MIB, std::time::Duration::from_millis(8)) } else { (slice_bytes(), SLICE_TIME) };
+         let mut taken = 0u64;
+-        while state.at < state.list.len() && taken < budget && began.elapsed() < SLICE_TIME {
+-            // A pipeline made or waiting since the sweep looked: stop at once.
+-            if crate::pipeline::made_so_far() != made || crate::pipeline::making() > 0 {
++        while state.at < state.list.len() && taken < budget && began.elapsed() < time {
++            // A pipeline made or waiting since the sweep looked: the driver's cache files are
++            // left alone at once; when the working set alone asked, everything stops.
++            let moving = crate::pipeline::made_so_far() != made || crate::pipeline::making() > 0;
++            if moving && why == Why::Large {
+                 GATED.fetch_add(1, Relaxed);
+                 return;
+             }
++            if why != Why::Pause {
++                note_shader_gate(!moving && class_open(Class::DriverCache, why, quiet_ms, busy), quiet_ms);
++            }
+             let range = &mut state.list[state.at];
+             let key = (range.at, range.class as u8);
+-            if !class_open(range.class, why, quiet_ms, busy) || state.past.get(&key).is_some_and(|p| p.skip > 0) {
++            let driver_busy = moving && range.class == Class::DriverCache && why != Why::Pause;
++            if driver_busy || !class_open(range.class, why, quiet_ms, busy) || state.past.get(&key).is_some_and(|p| p.skip > 0) {
++                if driver_busy {
++                    GATED.fetch_add(1, Relaxed);
++                }
+                 state.at += 1;
+                 continue;
+             }
+@@ -713,6 +892,9 @@ mod soft {
+                 state.took += got;
+                 taken += got;
+                 TAKEN[range.class as usize].fetch_add(got, Relaxed);
++                if why == Why::Pause {
++                    PAUSE_TAKEN.fetch_add(got, Relaxed);
++                }
+             }
+             if range.done >= range.len {
+                 state.at += 1;
+@@ -754,6 +936,7 @@ mod soft {
+             // round (the first round: nothing known yet).
+             if past.taken > 0 {
+                 BACK.fetch_add(range.found.min(past.taken), Relaxed);
++                BACK_BY[range.class as usize].fetch_add(range.found.min(past.taken), Relaxed);
+                 let skip = backoff(range.found, past.taken, past.skipped);
+                 past.skip = skip;
+                 if skip > 0 {
+@@ -878,8 +1061,15 @@ mod tests {
+         assert!(class_open(Class::DriverCache, Why::Short, 60_000, false));
+         assert!(!class_open(Class::DriverCache, Why::Large, 600_000, true));
+         assert!(class_open(Class::MappedFile, Why::Short, 10_000, false));
++        assert_eq!(shader_idle_from(None), 60_000);
++        assert_eq!(shader_idle_from(Some("600")), 600_000);
++        assert_eq!(shader_idle_from(Some("5")), 10_000);
++        assert_eq!(shader_idle_from(Some("x")), 60_000);
+         assert!(!class_open(Class::Own, Why::Large, 10_000, false));
+-        assert!(!class_open(Class::Title, Why::Short, 600_000, true));
++        assert!(class_open(Class::Title, Why::Short, 600_000, true));
++        assert!(class_open(Class::MappedFile, Why::Short, 0, true));
++        assert!(!class_open(Class::MappedFile, Why::Large, 0, true));
++        assert!(!class_open(Class::DriverCache, Why::Short, 0, true));
+     }
+ 
+     #[test]
+@@ -992,4 +1182,34 @@ mod tests {
+             VirtualFree(at.cast(), 0, MEM_RELEASE);
+         }
+     }
++
++    #[test]
++    fn the_pause_begins_at_start_or_the_map_and_ends_on_the_way_back() {
++        use super::{PAD_B, PAD_MENU, PAD_VIEW, pause_step};
++        assert_eq!(pause_step(false, 0, PAD_MENU, false), Some(true));
++        assert_eq!(pause_step(false, 0, PAD_VIEW, false), Some(true));
++        assert_eq!(pause_step(false, PAD_MENU, PAD_MENU, false), None, "held, not pressed again");
++        assert_eq!(pause_step(false, 0, PAD_B, false), None);
++        assert_eq!(pause_step(true, 0, PAD_MENU, false), Some(false));
++        assert_eq!(pause_step(true, 0, PAD_B, false), Some(false));
++        assert_eq!(pause_step(true, 0, 0, true), Some(false), "a trigger: back in play");
++        assert_eq!(pause_step(true, 0, 0x4, false), None, "A in the menu");
++    }
++
++    #[test]
++    fn the_notice_comes_every_5_to_120_minutes() {
++        use super::warn_from;
++        assert_eq!(warn_from(None), 0);
++        assert_eq!(warn_from(Some("0")), 0);
++        assert_eq!(warn_from(Some("1")), 5 * 60_000);
++        assert_eq!(warn_from(Some("30")), 30 * 60_000);
++        assert_eq!(warn_from(Some("500")), 120 * 60_000);
++    }
++
++    #[test]
++    fn the_pause_opens_every_class() {
++        for class in [Class::DriverCache, Class::MappedFile, Class::Own, Class::Title] {
++            assert!(class_open(class, Why::Pause, 0, true));
++        }
++    }
+ }
 diff --git a/crates/darner-gpu/src/streamline.rs b/crates/darner-gpu/src/streamline.rs
-index a626fe8..02ae806 100644
+index ba5d78b..bb5ca80 100644
 --- a/crates/darner-gpu/src/streamline.rs
 +++ b/crates/darner-gpu/src/streamline.rs
-@@ -2745,7 +2745,20 @@ fn record_mode(list: *mut c_void, textures: &Textures, camera: &plan::Camera, pr
+@@ -2748,7 +2748,20 @@ fn record_mode(list: *mut c_void, textures: &Textures, camera: &plan::Camera, pr
      let modes = selected.as_ref().map_or(plan::MODES.as_slice(), std::slice::from_ref);
      let sizes: Vec<(u32, Option<[u32; 2]>)> = modes.iter().map(|&m| (m, optimal(&mut calls, m))).collect();
      let optimal_of_mode = |m: u32| sizes.iter().find(|s| s.0 == m).and_then(|s| s.1);
@@ -185,6 +725,25 @@ index a626fe8..02ae806 100644
          // Said once, with what would work: the line below repeats every frame and names
          // neither the cause nor the way out.
          if let Some(fixed) = plan::one_size_for_all(&sizes) {
+diff --git a/crates/darner-hle/src/modules/gameinput.rs b/crates/darner-hle/src/modules/gameinput.rs
+index 129bf7e..a0a13f8 100644
+--- a/crates/darner-hle/src/modules/gameinput.rs
++++ b/crates/darner-hle/src/modules/gameinput.rs
+@@ -1088,6 +1088,14 @@ impl Hub {
+                 pad.buttons &= !held;
+             }
+             let keys = source.keys();
++            // The pause drain of RAM (`DARNER_RAM_TRIM_PAUSE=1`): Start or the map, from a pad or the keys.
++            if !darner_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) {
++                let host = pads.iter().flatten();
++                darner_gpu::ram_trim_pad(
++                    host.clone().fold(fallback_for_seat(&keys, VehicleSeat::None).buttons, |all, p| all | p.buttons),
++                    host.into_iter().any(|p| p.left_trigger > 0.5 || p.right_trigger > 0.5),
++                );
++            }
+             let mouse = source.mouse();
+             let overlay = source.overlay(&pads, &keys);
+             (pads, keys, mouse, overlay, scripted)
 diff --git a/crates/darner-loader/src/engine.rs b/crates/darner-loader/src/engine.rs
 new file mode 100644
 index 0000000..673e006
@@ -1727,10 +2286,10 @@ index 0000000..673e006
 +    }
 +}
 diff --git a/crates/darner-loader/src/lib.rs b/crates/darner-loader/src/lib.rs
-index c91ce99..180035a 100644
+index 5b70be2..0c444bd 100644
 --- a/crates/darner-loader/src/lib.rs
 +++ b/crates/darner-loader/src/lib.rs
-@@ -34,6 +34,10 @@ pub mod descriptor_sites;
+@@ -36,6 +36,10 @@ pub mod descriptor_sites;
  #[cfg(windows)]
  pub mod heap_sites;
  pub mod frame_rate;
@@ -1902,17 +2461,111 @@ index 0000000..f147e03
 +        }
 +    }
 +}
-diff --git a/scripts/play-nvidia.ps1 b/scripts/play-nvidia.ps1
-index 2a88d0b..eb7a5bc 100644
---- a/scripts/play-nvidia.ps1
-+++ b/scripts/play-nvidia.ps1
-@@ -83,6 +83,9 @@ param(
-     [string]$Language
- )
- $repo = Split-Path $PSScriptRoot -Parent
-+# Sunline: darner.exe logs on stderr; a caller with $ErrorActionPreference = 'Stop' made Windows PowerShell end
-+# at its first line (NativeCommandError) before the game started.
-+$ErrorActionPreference = 'Continue'
- . (Join-Path $PSScriptRoot 'preload-window.ps1')
- $preloadWindow = $null
- # The F1 menu's "PRELOAD SHADERS" restarts this with -Preload (and DARNER_PRELOAD=1, read here before the
+diff --git a/crates/darner-loader/src/prepare.rs b/crates/darner-loader/src/prepare.rs
+index 0b61876..cc0c4af 100644
+--- a/crates/darner-loader/src/prepare.rs
++++ b/crates/darner-loader/src/prepare.rs
+@@ -20,8 +20,11 @@ pub struct PreparedImage {
+     pub info: ImageInfo,
+     /// The patched bytes to hand to the Windows loader.
+     pub bytes: Vec<u8>,
+-    /// BLAKE3 of the original bytes: identifies the exact build.
++    /// BLAKE3 of the original bytes: identifies the exact build. The Arabic
++    /// translation's executable ([`same_build`]) stands as the retail build here.
+     pub original_hash: blake3::Hash,
++    /// BLAKE3 of the original bytes as they are: names the copy on disk.
++    pub file_hash: blake3::Hash,
+     /// BLAKE3 of the title-code patches applied ([`PreparedImage::patch`]),
+     /// if any: part of the copy's file name, so a patched copy and the
+     /// plain one never stand in for each other.
+@@ -33,10 +36,10 @@ impl PreparedImage {
+     /// set of title-code patches).
+     pub fn file_name(&self) -> String {
+         match &self.patched {
+-            None => format!("darner-image-{}.dll", &self.original_hash.to_hex()[..16]),
++            None => format!("darner-image-{}.dll", &self.file_hash.to_hex()[..16]),
+             Some(p) => format!(
+                 "darner-image-{}-p{}.dll",
+-                &self.original_hash.to_hex()[..16],
++                &self.file_hash.to_hex()[..16],
+                 &p.to_hex()[..8]
+             ),
+         }
+@@ -162,7 +165,8 @@ pub fn prepare(original: &[u8]) -> Result<PreparedImage, PrepareError> {
+     Ok(PreparedImage {
+         info,
+         bytes,
+-        original_hash: blake3::hash(original),
++        original_hash: same_build(blake3::hash(original)),
++        file_hash: blake3::hash(original),
+         patched: None,
+     })
+ }
+@@ -461,3 +465,27 @@ mod tests {
+         assert!(patched.starts_with(plain.trim_end_matches(".dll")));
+     }
+ }
++
++/// The retail Xbox Series build 1.0.2.1 (`darner_game::KNOWN_BUILDS`).
++const RETAIL: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
++/// That build with the Arabic translation (Enma World, GTA6-Arabic 1.0.3-beta): its
++/// installer adds the text and fonts and changes no place Darner reads or patches, and
++/// makes larp take it as the retail build by this same swap of hashes. Every code
++/// patch still checks its bytes before it writes.
++const ARABIC: &str = "809f1192863fbcc1045da1b013b753cf2306bdb01a39c55b06c505d44a9b7169";
++
++/// The build a hash stands for: the Arabic executable is the retail build.
++pub fn same_build(hash: blake3::Hash) -> blake3::Hash {
++    if hash.to_hex().as_str() == ARABIC { blake3::Hash::from_hex(RETAIL).unwrap_or(hash) } else { hash }
++}
++
++#[cfg(test)]
++mod same_build_tests {
++    #[test]
++    fn the_arabic_build_is_the_retail_one() {
++        let arabic = blake3::Hash::from_hex(super::ARABIC).unwrap();
++        assert_eq!(super::same_build(arabic).to_hex().as_str(), super::RETAIL);
++        let other = blake3::hash(b"other");
++        assert_eq!(super::same_build(other), other);
++    }
++}
+diff --git a/locales/en.json b/locales/en.json
+index 4b01e5b..969717b 100644
+--- a/locales/en.json
++++ b/locales/en.json
+@@ -149,7 +149,7 @@
+     "launcher.preload.translate_shaders": "Translating the game's shaders",
+     "launcher.preload.under_minute": "less than a minute left",
+     "launcher.preload.window_failed": "No progress window ({0}); the preload's progress is below.",
+-    "launcher.preload.window_title": "Darner: preloading shaders",
++    "launcher.preload.window_title": "Sunline: preloading shaders",
+     "launcher.sdk.ada_host_file_missing": "The optional Ada MFG host is missing {0} in {1}",
+     "launcher.sdk.d3d12_fetch_failed": "Microsoft's Direct3D 12 runtime did not arrive: every shader would be refused. `{0} get-d3d12` tries again.",
+     "launcher.sdk.fsr3_fetch": "85 MB, once, with the FSR 4 upscaler). Frame generation needs them only on cards without DLSS frame generation, or with FSR 3 chosen in F1.",
+@@ -492,7 +492,7 @@
+     "menu.setting.indirect_batch.help.2": "HIGHER STAGES BATCH MORE: FASTER. LOWER IT IF PARTS OF",
+     "menu.setting.indirect_batch.help.3": "THE PICTURE GO MISSING.",
+     "menu.setting.interface_language": "INTERFACE LANGUAGE",
+-    "menu.setting.interface_language.help.1": "THE LANGUAGE OF DARNER'S MENUS AND STARTUP MESSAGES.",
++    "menu.setting.interface_language.help.1": "THE LANGUAGE OF SUNLINE'S MENUS AND STARTUP MESSAGES.",
+     "menu.setting.interface_language.help.2": "SAVE AND RESTART TO APPLY.",
+     "menu.setting.join_parts": "JOIN PARTS",
+     "menu.setting.join_parts.help.1": "HOW MANY PARTS OF THE GAME WORK ARE SENT TO THE CARD AS",
+@@ -666,7 +666,7 @@
+     "menu.tab.picture": "PICTURE",
+     "menu.tab.stats": "STATS",
+     "menu.tab.tools": "TOOLS",
+-    "menu.title": "DARNER SETTINGS",
++    "menu.title": "SUNLINE SETTINGS",
+     "menu.value.auto": "AUTO",
+     "menu.value.hidden": "HIDDEN",
+     "menu.value.none": "NONE",
+@@ -817,7 +817,7 @@
+     "play.settings.reset_intro": "This version of Darner changes how textures and video memory are handled, and its built-in engine settings are the ones tested to work best with it.\n\nYour settings file has engine switches from an earlier version, or set by hand, that would override them:\n\n",
+     "play.settings.reset_overflow": "    ... and {0} more\n",
+     "play.settings.reset_prompt": "\nRecommended: remove these lines so the tested defaults apply. Your picture, texture quality, video memory limit, frame generation, controls and stats panel choices are kept, and your file as it was is saved as darner-settings.txt.before-v2.\n\nYes: use the recommended settings.\nNo: keep my lines as they are.\n\nYou are asked this once.",
+-    "play.settings.reset_title": "Darner: recommended settings",
++    "play.settings.reset_title": "Sunline: recommended settings",
+     "play.startup_error": "Error: {0}",
+     "preload.activity.building": "Making pipelines. A slow one can take seconds.",
+     "preload.activity.lock_held": "Another Darner was saving the library, so this save was skipped.",

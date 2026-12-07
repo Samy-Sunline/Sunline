@@ -1,8 +1,17 @@
-# Sunline v2.1.1 (engine Darner e3dc83a, patch p15)
+# Sunline v2.1.1 (engine aed329f, patch p16e)
 
 **Download `Sunline-v2.1.1.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick a preset, press PLAY.** Microsoft's D3D12 runtime, NVIDIA's DLSS / frame generation files and MFG Unlocker are in the zip (see `THIRD-PARTY-NOTICES.txt`).
 
-### New in this update (patch p15)
+### Ne### New in this update (patch p16e)
+- **Arabic translation (new section):** Kindiboy's full Arabic translation (enmaworld.com) installed from inside Sunline. Sunline takes the installer from the project's own releases, checks it against its published checksum, and runs it; the translated videos (1.2 GB) are optional. Interface all in Arabic, or menus in English with dialogue and phone in Arabic. A progress bar shows the time left. The engine runs the translated game executable as the original one.
+- **RAM drain (new section, replaces menu music):** memory the game has not touched for a while goes back to Windows, so long sessions do not fill the RAM. During play, at the pause or the map (Start / View, Esc or the map key), or both. An on-screen note when RAM runs short, every 5 minutes to 2 hours (your choice). The log says how much each drain gave back.
+- **Graphics settings:** every option of the in-game F1 menu is now in Sunline too, on the same pages (picture, screen effects, lighting, memory, frame generation, display, stats panel, controls, advanced), plus our engine quality page.
+- **Page file check:** before play, Sunline warns when RAM plus the page file is under 64 GB (long sessions crashed there) and can fix the page file for you (one Windows prompt).
+- **New switches to test:** record threads, best cores, compute queue, shared allocators, enhanced barriers, DirectStorage cache, sending beside the submit thread, sweep ahead and off-thread, frame memory kept on the card first.
+- The engine shows as **Sunline Engine** in Task Manager, its F1 menu says SUNLINE, and the NVIDIA shader cache is kept (the engine keeps its file name).
+- Settings survive an update: a setting that changed type no longer resets the rest.
+
+w in this update (patch p15)
 - **Engine moved to Darner** (VIctory-NVIDIA's new name, 2026-12-04): 629 changes since our last engine, among them faster shader translation (+13 % in its author's runs), texture uploads with a time limit a frame (+19 % walking, RTX 4090), the title's job threads at normal priority (heavy scenes 44.7 → 40.8 ms a frame), 1.5-2.4 GB less card memory for small textures, smoother DLSS frame generation, Reflex, the pipeline library no longer rebuilt for 80 minutes after an update, and smeared reflections fixed.
 - **Sunline starts `darner.exe play` directly**, with all of Darner's tested settings (the old launch script was missing more than 40 of them).
 - **Every shader built before the first start** of each build (10-30 minutes, once, with a progress bar). Measured here: stops longer than a quarter second went from 24 to 5 in a session, the longest from 3.8 s to 0.35 s, waits for a new shader from 16 to 1.
@@ -20,6 +29,15 @@ Experimental. No game files are included: you need your own copy of the game.
 ---
 
 **حمّل `Sunline-v2.1.1.zip`، فكّه في أي مكان (الأفضل على SSD)، افتح `Sunline.exe`، اختر مجلد اللعبة وإعداد جاهز، واضغط تشغيل.**
+
+### الجديد في هالتحديث (إصلاحات p16e)
+- **التعريب (قسم جديد):** تعريب Kindiboy الكامل (enmaworld.com) يتثبّت من داخل Sunline. Sunline ينزّل المثبّت من إصدارات المشروع نفسه ويتحقق منه ويشغّله، والفيديوهات المترجمة (1.2 جيجا) اختيارية. الواجهة كلها عربي، أو القوائم إنجليزي والحوار والهاتف عربي. وفيه شريط يعرض الوقت المتبقي.
+- **تصريف الرام (قسم جديد بدل موسيقى المنيو):** الذاكرة اللي ما لمستها اللعبة من فترة ترجع للويندوز، عشان الجلسات الطويلة ما تملي الرام. أثناء اللعب، أو عند الإيقاف والخريطة، أو الاثنين. وتنبيه على الشاشة لما تنقص الرام، كل 5 دقايق إلى ساعتين حسب اختيارك.
+- **إعدادات الجرافكس:** كل خيارات قائمة F1 داخل اللعبة صارت في Sunline بنفس الصفحات، مع صفحة جودة المحرك.
+- **فحص ملف التبديل:** قبل اللعب يحذّرك Sunline لو الرام مع ملف التبديل أقل من 64 جيجا، ويقدر يصلحه لك.
+- **مفاتيح تجربة جديدة** للأداء.
+- المحرك يطلع باسم **Sunline Engine** في مدير المهام، وقائمة F1 فيها SUNLINE.
+- الإعدادات ما تنمسح بعد التحديث.
 
 ### الجديد في هالتحديث (إصلاحات p15)
 - **المحرك صار Darner** (الاسم الجديد لـ VIctory-NVIDIA، 4 ديسمبر): 629 تعديل، منها ترجمة شيدرات أسرع (+13%)، ورفع تكسترات بحد وقت لكل فريم (+19% وقت المشي)، وأولوية خيوط اللعبة (المشاهد الثقيلة من 44.7 إلى 40.8 ملي ثانية)، وذاكرة كرت أقل بـ1.5 إلى 2.4 جيجا، وتوليد إطارات أنعم، وReflex، وإصلاح الانعكاسات المسيّحة.

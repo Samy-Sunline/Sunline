@@ -6,11 +6,10 @@
 use eframe::egui::{self, Color32, RichText, Stroke};
 use serde::{Deserialize, Serialize};
 mod game_settings;
-mod menu_music;
 mod navigation;
+mod arabic;
 
 use game_settings::{BUILT_IN, GAME_ITEMS, PATCHES, S_MODES, SECTIONS};
-use menu_music::{MenuMusic, DEFAULT_VOLUME, MAX_VOLUME};
 use navigation::Page;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
@@ -42,6 +41,9 @@ enum Gpu {
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(default)]
 struct Settings {
+    /// "Play anyway" after [`memory_guard`]'s warning, for this session only.
+    #[serde(skip)]
+    memory_ack: bool,
     game_exe: String,
     game_dir: String,
     gpu: Gpu,
@@ -51,9 +53,18 @@ struct Settings {
     new_exe: String,
     logs_dir: String,
     background: String,
-    menu_music_file: String,
-    menu_music_volume: u8,
-    menu_music_enabled: bool,
+    /// The RAM drain (Darner's `soft` trim and our pause drain).
+    drain_on: bool,
+    drain_mode: game_settings::DrainMode,
+    drain_warn: bool,
+    /// Minutes between low-RAM notices (5 to 120).
+    drain_warn_min: u32,
+    /// Minutes a shader cache file stays unasked before it is drained.
+    drain_shader_min: u32,
+    /// The Arabic translation's videos (1.2 GB) with it.
+    arabic_videos: bool,
+    /// Menus, objectives and help in English, dialogue and phone in Arabic.
+    arabic_english_ui: bool,
     build: Build,
     series_s: bool,
     output: String,
@@ -107,6 +118,7 @@ struct TestProfile {
 impl Default for Settings {
     fn default() -> Self {
         let mut s = Settings {
+            memory_ack: false,
             game_exe: String::new(),
             game_dir: String::new(),
             gpu: Gpu::Nvidia,
@@ -116,9 +128,13 @@ impl Default for Settings {
             new_exe: here(r"victory\victory.exe"),
             logs_dir: here("logs"),
             background: String::new(),
-            menu_music_file: String::new(),
-            menu_music_volume: DEFAULT_VOLUME,
-            menu_music_enabled: false,
+            drain_on: true,
+            drain_mode: game_settings::DrainMode::Both,
+            drain_warn: true,
+            drain_warn_min: 30,
+            drain_shader_min: 10,
+            arabic_videos: false,
+            arabic_english_ui: false,
             build: Build::New,
             series_s: true,
             output: "1920x1080".into(),
@@ -411,11 +427,9 @@ impl Settings {
     }
 
     fn load() -> Settings {
-        let mut s: Settings = std::fs::read_to_string(Self::file())
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        s.menu_music_volume = s.menu_music_volume.min(MAX_VOLUME);
+        let mut s: Settings = std::fs::read_to_string(Self::file()).map(|t| settings_from(&t)).unwrap_or_default();
+        s.drain_warn_min = s.drain_warn_min.clamp(5, 120);
+        s.drain_shader_min = s.drain_shader_min.clamp(1, 60);
         // Old defaults (empty, or VIctory's own folders) move to the Sunline folder.
         let old_new = Self::old_cache(Build::New).to_string_lossy().into_owned();
         if s.main_cache.trim().is_empty() {
@@ -431,6 +445,16 @@ impl Settings {
         if s.nv_repo.trim().ends_with(concat!("VIctory", "-NVIDIA")) {
             if let Some(parent) = Path::new(s.nv_repo.trim()).parent() {
                 s.nv_repo = parent.join("Darner").to_string_lossy().into_owned();
+            }
+        }
+        // No Darner checkout where the settings say (they were lost): a `Darner` beside
+        // Sunline or in a folder above it that has one.
+        if !Path::new(s.nv_repo.trim()).join(".git").is_dir() {
+            let found = std::env::current_exe()
+                .ok()
+                .and_then(|e| e.ancestors().skip(1).map(|d| d.join("Darner")).find(|d| d.join(".git").is_dir()));
+            if let Some(found) = found {
+                s.nv_repo = found.to_string_lossy().into_owned();
             }
         }
         if s.nv_cache.contains("cache-nv") || s.nv_cache.trim().is_empty() {
@@ -583,6 +607,8 @@ struct Progress {
     failed: bool,
     stopped: bool,
     game_started: bool,
+    /// [`memory_guard`]'s warning: the start waits for the player's choice in [`App::memory_dialog`].
+    memory_warning: Option<String>,
 }
 
 struct App {
@@ -591,8 +617,6 @@ struct App {
     child: Arc<Mutex<Option<Child>>>,
     bg: Option<egui::TextureHandle>,
     bg_loaded_for: String,
-    menu_music: MenuMusic,
-    music_error: Option<u32>,
     save_error: Option<String>,
     confirm_reset: bool,
     tab: usize,
@@ -601,6 +625,11 @@ struct App {
     saved: String,
     /// Sunline minimized itself for the running game (and comes back when it ends).
     hidden_for_game: bool,
+    /// The Arabic installer's work, and whether its status was asked this session.
+    arabic: Arc<Mutex<arabic::Job>>,
+    arabic_asked: bool,
+    /// The open page of the graphics settings (`game_settings::SECTIONS`).
+    game_tab: usize,
 }
 
 impl App {
@@ -615,8 +644,6 @@ impl App {
             child: Arc::new(Mutex::new(None)),
             bg: None,
             bg_loaded_for: String::new(),
-            menu_music: MenuMusic::default(),
-            music_error: None,
             save_error: None,
             confirm_reset: false,
             tab: 3,
@@ -624,6 +651,9 @@ impl App {
             detected: String::new(),
             saved: String::new(),
             hidden_for_game: false,
+            arabic: Arc::new(Mutex::new(arabic::Job::default())),
+            arabic_asked: false,
+            game_tab: 0,
         }
     }
 
@@ -647,7 +677,6 @@ impl App {
     /// Runs the steps one after another on a thread: warm --used, the game,
     /// warm --used again. Only VIctory's own files and the logs are written.
     fn start(&mut self, mode: &'static str, test: Option<usize>, ctx: egui::Context) {
-        self.menu_music.stop();
         if self.s.build == Build::Nvidia && mode == "play" {
             self.s.adopt_menu();
             if let Err(err) = self.s.write_menu() {
@@ -953,7 +982,7 @@ impl App {
         card(ui, &tr(&l, "4 · VIctory", "4 · VIctory"), |ui| {
             step(ui, build_ok, &tr(&l, "Build VIctory (one time)", "بناء VIctory (مرة واحدة)"), &tr(&l, "Builds the compatibility layer with our fixes, in a window of its own: about 10-15 minutes the first time.", "يبني طبقة التوافق مع إصلاحاتنا في نافذة مستقلة: حوالي 10 إلى 15 دقيقة أول مرة."));
             if built && !build_ok {
-                ui.label(RichText::new(tr(&l, "A newer Darner with our fixes is ready to build: press Update.", "فيه نسخة أحدث من Darner مع إصلاحاتنا جاهزة للبناء: اضغط تحديث.")).color(Color32::from_rgb(230, 170, 60)));
+                ui.label(RichText::new(tr(&l, "A newer engine with our fixes is ready to build: press Update.", "فيه نسخة أحدث من المحرك مع إصلاحاتنا جاهزة للبناء: اضغط تحديث.")).color(Color32::from_rgb(230, 170, 60)));
             }
             if !build_ok && ui.button(if built { tr(&l, "Update the build", "حدّث البناء") } else { tr(&l, "Build it now", "ابنه الآن") }).clicked() {
                 run_setup(match self.s.build { Build::Nvidia => "setup-nv.bat", Build::Main if Path::new(&here("setup")).join("setup-main.bat").is_file() => "setup-main.bat", _ => "setup-new.bat" }, if self.s.build == Build::Nvidia { self.s.nv_repo.trim() } else { "" });
@@ -1005,7 +1034,7 @@ impl App {
 
     /// The game's F1 menu, here: chosen before the game starts, written to the menu's file at PLAY
     /// (and read back from it at start, so a change made in F1 shows here too).
-    fn game_card(&mut self, ui: &mut egui::Ui) {
+    fn game_card(&mut self, ui: &mut egui::Ui, running: bool) {
         let l = self.s.lang.clone();
         let align = if l == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
         let sections: Vec<(&str, &str, Vec<&game_settings::GameItem>)> = SECTIONS
@@ -1014,11 +1043,33 @@ impl App {
             .map(|(i, (en, ar))| (*en, *ar, GAME_ITEMS.iter().filter(|item| item.section as usize == i).collect()))
             .collect();
         ui.with_layout(egui::Layout::top_down(align), |ui| {
-            ui.heading(tr(&l, "Game settings", "إعدادات اللعبة"));
-            ui.label(tr(&l, "These choices apply next time you play. Press F1 during gameplay to open the same options.", "تطبّق الخيارات في التشغيل التالي. اضغط F1 أثناء اللعب لفتح نفس الخيارات."));
+            ui.heading(tr(&l, "Graphics settings", "إعدادات الجرافكس"));
+            if running {
+                ui.label(RichText::new(tr(&l, "The game is running: change these from F1 inside the game. Here they unlock when the game closes.", "اللعبة شغالة: غيّر الإعدادات من قائمة F1 داخل اللعبة. هنا تنفتح لما تسكّر اللعبة.")).color(Color32::from_rgb(230, 170, 60)));
+            } else {
+                ui.label(tr(&l, "Saved as you change them, and used when you press Play. While playing, the same options are in F1 inside the game.", "تنحفظ أول ما تغيّرها، وتنطبق لما تضغط تشغيل. وأثناء اللعب نفس الخيارات موجودة في قائمة F1 داخل اللعبة."));
+            }
+        });
+        ui.add_space(6.0);
+        // One page at a time, as in F1: the page buttons, then its card.
+        ui.with_layout(egui::Layout::top_down(align), |ui| {
+            let row = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+            // Two rows of five, each as tall as a button (a wrapping row took the whole page).
+            for (r, chunk) in SECTIONS.chunks(5).enumerate() {
+                ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 28.0), row, |ui| {
+                    for (k, (en, ar)) in chunk.iter().enumerate() {
+                        let i = r * 5 + k;
+                        if ui.selectable_label(self.game_tab == i, tr(&l, en, ar)).clicked() {
+                            self.game_tab = i;
+                        }
+                    }
+                });
+            }
         });
         ui.add_space(8.0);
-        for (en, ar, items) in sections {
+        let open = self.game_tab.min(sections.len().saturating_sub(1));
+        for (en, ar, items) in sections.into_iter().skip(open).take(1) {
+            ui.add_enabled_ui(!running, |ui| {
             ui.with_layout(egui::Layout::top_down(align), |ui| card(ui, &tr(&l, en, ar), |ui| {
                 if en.starts_with("Engine") {
                     desc_label(ui, &l, tr_wrap(&l, "The game's own graphics settings, changed in its code before it starts (from VIctory-Hydra, checked against this game's file). Not in the F1 menu. The game's: as the console has it.", "إعدادات الرسوم حق اللعبة نفسها، تتغيّر في كودها قبل ما تبدأ (من VIctory-Hydra، ومتحقق منها على ملف لعبتك). مو موجودة في قائمة F1. «حق اللعبة»: زي ما هي في الإكس بوكس.", 90));
@@ -1065,6 +1116,7 @@ impl App {
                     });
                 }
             }));
+            });
         }
         ui.with_layout(egui::Layout::top_down(align), |ui| {
             if self.s.series_s && !matches!(self.s.dlss.as_str(), "quality" | "off") {
@@ -1077,88 +1129,183 @@ impl App {
         });
     }
 
-    fn music_card(&mut self, ui: &mut egui::Ui) {
+    fn arabic_card(&mut self, ui: &mut egui::Ui, running: bool, ctx: &egui::Context) {
+        use arabic::{Action, State};
         let l = self.s.lang.clone();
+        let game = self.s.game_dir.trim().to_owned();
+        if !game.is_empty() && !self.arabic_asked {
+            self.arabic_asked = true;
+            arabic::run(game.clone(), Action::Status, self.arabic.clone(), ctx.clone());
+        }
+        let (busy, status, mut note, failed, bar, done) = {
+            let j = self.arabic.lock().unwrap();
+            (j.running, j.status.clone(), j.note.clone(), j.failed, j.bar.clone(), j.done.clone())
+        };
+        if note.is_empty() && !busy {
+            let (en, ar) = match (&done, failed) {
+                (Some(Action::Status) | None, false) => ("", ""),
+                (Some(Action::Install { .. }), false) => ("Installed ✔", "تم التثبيت ✔"),
+                (Some(Action::Ui { .. }), false) => ("Interface language changed ✔", "تم تغيير لغة الواجهة ✔"),
+                (Some(Action::AddVideos), false) => ("Videos added ✔", "تمت إضافة الفيديوهات ✔"),
+                (Some(Action::Uninstall), false) => ("Removed: the original files are back ✔", "تمت الإزالة ورجعت الملفات الأصلية ✔"),
+                (_, true) => ("It did not finish: make sure the game is closed and there is free space, then try again", "ما كمل: تأكد إن اللعبة مسكّرة وفيه مساحة فاضية، وجرّب مرة ثانية"),
+            };
+            note = tr(&l, en, ar);
+        }
         let align = if l == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
         ui.with_layout(egui::Layout::top_down(align), |ui| {
-            card(ui, &tr(&l, "Menu music", "موسيقى المنيو"), |ui| {
-                ui.label(tr(
-                    &l,
-                    "Choose a local MP3 or WAV to play in the Sunline menu.",
-                    "اختر ملف MP3 أو WAV من جهازك لتشغيله في منيو Sunline.",
-                ));
-                if let Some(name) = Path::new(&self.s.menu_music_file).file_name() {
-                    ui.label(RichText::new(name.to_string_lossy()).strong())
-                        .on_hover_text(self.s.menu_music_file.as_str());
-                }
-                let row = if l == "ar" {
-                    egui::Layout::right_to_left(egui::Align::Center)
-                } else {
-                    egui::Layout::left_to_right(egui::Align::Center)
+            card(ui, &tr(&l, "Arabic translation", "التعريب"), |ui| {
+ui.add_space(6.0);
+                let (en, ar) = match status.state {
+                    _ if busy => ("Working… (this can take several minutes)", "جارٍ العمل… (ممكن ياخذ كم دقيقة)"),
+                    State::Installed => ("Installed", "مثبّت"),
+                    State::NotInstalled => ("Not installed", "غير مثبّت"),
+                    State::Broken => ("A past install stopped halfway: remove it first", "تثبيت سابق ما كمل: أزل التعريب أول"),
+                    State::Unsupported => ("These game files are not the original 1.0.2.1", "ملفات اللعبة مو النسخة الأصلية 1.0.2.1"),
+                    State::Unknown => ("Unknown: press Check again", "غير معروفة: اضغط تحديث الحالة"),
                 };
-                ui.with_layout(row, |ui| {
-                    let mut file = self.s.menu_music_file.clone();
-                    if ui.button(tr(&l, "Choose file…", "اختر ملفًا…")).clicked() {
-                        pick_file(&mut file, "Audio (MP3, WAV)", &["mp3", "wav"]);
-                        if file != self.s.menu_music_file {
-                            self.menu_music.stop();
-                            self.music_error = None;
-                            self.s.menu_music_file = file;
+                let mut line = tr(&l, en, ar);
+                if status.state == State::Installed && !busy {
+                    line += &if status.videos { tr(&l, " · with videos", " · مع الفيديوهات") } else { tr(&l, " · no videos", " · بدون الفيديوهات") };
+                    line += &if status.english_ui { tr(&l, " · English interface", " · واجهة إنجليزية") } else { tr(&l, " · Arabic interface", " · واجهة عربية") };
+                }
+                ui.label(RichText::new(format!("{}: {line}", tr(&l, "State", "الحالة"))).strong());
+                if let Some(b) = bar.filter(|_| busy) {
+                    let (en, ar) = match b.phase {
+                        arabic::Phase::Installer => ("Downloading the installer", "تنزيل المثبّت"),
+                        arabic::Phase::Videos => ("Downloading the videos", "تنزيل الفيديوهات"),
+                        arabic::Phase::Install => ("Installing", "جاري التثبيت"),
+                    };
+                    let mut text = tr(&l, en, ar);
+                    if let Some(f) = b.fraction() {
+                        text += &format!(" · {:.0}% · {} / {} MB", f * 100.0, b.done >> 20, b.total >> 20);
+                        match b.rate_and_left() {
+                            Some((rate, left)) => {
+                                text += &format!(" · {:.1} MB/s · {} {}", rate / 1048576.0, tr(&l, "left", "متبقي"), arabic::clock(left))
+                            }
+                            None => text += &tr(&l, " · working out the time left…", " · جارٍ حساب الوقت المتبقي…"),
                         }
+                    } else {
+                        text += &format!(" · {} {}", arabic::clock(b.since.elapsed().as_secs()), tr(&l, "so far", "مضت"));
                     }
+                    // The words above the bar, on the language's side (the bar's own text sits left).
+                    ui.label(text);
+                    let p = egui::ProgressBar::new(b.fraction().unwrap_or(0.0)).animate(b.fraction().is_none());
+                    ui.add(p);
+                    ctx.request_repaint_after(std::time::Duration::from_millis(500));
+                }
+                if !note.is_empty() {
+                    let colour = if failed { Color32::from_rgb(255, 180, 110) } else { Color32::from_rgb(145, 220, 175) };
+                    ui.label(RichText::new(&note).color(colour));
+                }
+                ui.add_space(6.0);
+                ui.label(RichText::new(tr(&l, "Interface", "لغة الواجهة")).strong());
+                ui.radio_value(&mut self.s.arabic_english_ui, false, tr(&l, "All in Arabic", "كلها بالعربي"));
+                ui.radio_value(&mut self.s.arabic_english_ui, true, tr(&l, "Menus, objectives and help in English; dialogue and phone in Arabic", "القوائم والمهام والمساعدة بالإنجليزي، والحوار والهاتف بالعربي"));
+                ui.add_space(4.0);
+                ui.checkbox(&mut self.s.arabic_videos, tr(&l, "With the translated videos (1.2 GB download)", "مع الفيديوهات المترجمة (تنزيل 1.2 جيجا)"));
+                ui.add_space(8.0);
+                let mut todo: Option<Action> = None;
+                ui.add_enabled_ui(!game.is_empty() && !busy && !running, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        match status.state {
+                            State::Installed => {
+                                if status.english_ui != self.s.arabic_english_ui && ui.button(tr(&l, "Apply interface language", "تطبيق لغة الواجهة")).clicked() {
+                                    todo = Some(Action::Ui { english_ui: self.s.arabic_english_ui });
+                                }
+                                if self.s.arabic_videos && !status.videos && ui.button(tr(&l, "Add the videos", "إضافة الفيديوهات")).clicked() {
+                                    todo = Some(Action::AddVideos);
+                                }
+                                if ui.button(tr(&l, "Remove the translation", "إزالة التعريب")).clicked() {
+                                    todo = Some(Action::Uninstall);
+                                }
+                            }
+                            State::Broken | State::Unknown if Path::new(&game).join("arabic-mod-backup").is_dir() => {
+                                if ui.button(tr(&l, "Remove the translation", "إزالة التعريب")).clicked() {
+                                    todo = Some(Action::Uninstall);
+                                }
+                            }
+                            State::NotInstalled => {
+                                if ui.button(tr(&l, "Install the translation", "تثبيت التعريب")).clicked() {
+                                    todo = Some(Action::Install { english_ui: self.s.arabic_english_ui, videos: self.s.arabic_videos });
+                                }
+                            }
+                            _ => {}
+                        }
+                        if ui.button(tr(&l, "Check again", "تحديث الحالة")).clicked() {
+                            todo = Some(Action::Status);
+                        }
+                    });
                 });
+                if let Some(action) = todo {
+                    arabic::run(game.clone(), action, self.arabic.clone(), ctx.clone());
+                }
+                if running {
+                    ui.label(RichText::new(tr(&l, "Close the game to change the translation.", "سكّر اللعبة عشان تغيّر التعريب.")).weak());
+                }
             });
         });
     }
 
-    fn music_controls(&mut self, ui: &mut egui::Ui, l: &str) {
-        let label = if self.s.menu_music_enabled {
-            tr(l, "Stop music", "إيقاف الموسيقى")
-        } else {
-            tr(l, "Play music", "تشغيل الموسيقى")
-        };
-        if ui.button(label).clicked() {
-            self.music_error = None;
-            if self.s.menu_music_enabled {
-                self.s.menu_music_enabled = false;
-                self.menu_music.stop();
-            } else if self.s.menu_music_file.is_empty() {
-                self.page = Page::Music;
-            } else {
-                self.s.menu_music_enabled = true;
-            }
-        }
-        let mut volume = self.s.menu_music_volume;
-        ui.scope(|ui| {
-            ui.spacing_mut().slider_width = 74.0;
-            let slider = egui::Slider::new(&mut volume, 0..=MAX_VOLUME).suffix("%");
-            if ui.add(slider).on_hover_text(tr(l, "Menu volume", "مستوى صوت المنيو")).changed() {
-                self.s.menu_music_volume = volume;
-            }
+    fn drain_card(&mut self, ui: &mut egui::Ui) {
+        use game_settings::DrainMode;
+        let l = self.s.lang.clone();
+        let align = if l == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
+        ui.with_layout(egui::Layout::top_down(align), |ui| {
+            card(ui, &tr(&l, "RAM drain", "تصريف الرام"), |ui| {
+                ui.label(tr(
+                    &l,
+                    "Memory the game has not touched for a while is handed back to Windows, so a long session does not fill the RAM. It frees RAM, not the page file's share: a crash from a page file that is too small needs the page file fix.",
+                    "الذاكرة اللي ما لمستها اللعبة من فترة ترجع للويندوز، عشان الجلسة الطويلة ما تملي الرام. يفضّي الرام، مو نصيب ملف التبديل: الكراش اللي سببه ملف تبديل صغير يحتاج إصلاح ملف التبديل.",
+                ));
+                ui.add_space(6.0);
+                ui.checkbox(&mut self.s.drain_on, tr(&l, "Drain on", "تفعيل التصريف"));
+                ui.add_enabled_ui(self.s.drain_on, |ui| {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(tr(&l, "When to drain", "متى يصرّف")).strong());
+                    for (mode, en, ar, den, dar) in [
+                        (DrainMode::Both, "During play and at the pause (recommended)", "أثناء اللعب وعند الإيقاف (موصى به)",
+                         "A little at a time while you play when free RAM falls under 4 GB, and everything it can when you press Start or open the map.",
+                         "شوي شوي أثناء اللعب لما تنزل الرام الفاضية تحت 4 جيجا، وكل اللي يقدر عليه لما تضغط Start أو تفتح الخريطة."),
+                        (DrainMode::Pause, "Only at the pause or the map", "عند الإيقاف أو الخريطة فقط",
+                         "Nothing during play, so no hitch from the drain there; Start or the map (Esc or the map key on the keyboard) drains for up to 20 s, until you go back.",
+                         "ما يصرّف أثناء اللعب، فما فيه أي تقطيع منه؛ Start أو الخريطة (Esc أو زر الخريطة بالكيبورد) يصرّف لين 20 ثانية أو لين ترجع للعب."),
+                        (DrainMode::Play, "Only during play", "أثناء اللعب فقط",
+                         "As before: a little at a time when free RAM falls under 4 GB.",
+                         "مثل قبل: شوي شوي لما تنزل الرام الفاضية تحت 4 جيجا."),
+                    ] {
+                        ui.radio_value(&mut self.s.drain_mode, mode, tr(&l, en, ar)).on_hover_text(tr(&l, den, dar));
+                    }
+                    ui.add_space(6.0);
+                    let pause = self.s.drain_mode != DrainMode::Play;
+                    ui.add_enabled_ui(pause, |ui| {
+                        ui.checkbox(&mut self.s.drain_warn, tr(&l, "Tell me on screen when RAM runs short", "نبّهني على الشاشة لما تنقص الرام"))
+                            .on_hover_text(tr(
+                                &l,
+                                "\"LOW MEMORY - PRESS START OR OPEN THE MAP\" at the top of the screen; it goes when the drain begins.",
+                                "رسالة بالإنجليزي فوق الشاشة: اضغط Start أو افتح الخريطة للتصريف، وتختفي أول ما يبدأ التصريف.",
+                            ));
+                        ui.add_enabled_ui(self.s.drain_warn, |ui| {
+                            ui.add(
+                                egui::Slider::new(&mut self.s.drain_warn_min, 5..=120)
+                                    .text(tr(&l, "minutes between notices", "دقيقة بين كل تنبيه"))
+                                    .step_by(5.0),
+                            );
+                        });
+                    });
+                    ui.add_space(6.0);
+                    ui.add(
+                        egui::Slider::new(&mut self.s.drain_shader_min, 1..=60)
+                            .text(tr(&l, "minutes before an unused shader file is drained", "دقيقة قبل ما يتصرّف ملف شيدر ما انطلب")),
+                    );
+                    ui.label(RichText::new(tr(
+                        &l,
+                        "The log says when each drain begins and ends and how much came back.",
+                        "اللوق يسجّل متى بدأ كل تصريف ومتى خلص وكم رجع.",
+                    )).weak());
+                });
+            });
         });
-    }
-
-    fn update_music(&mut self, ctx: &egui::Context, running: bool) {
-        if running || !self.s.menu_music_enabled || self.s.menu_music_file.is_empty() {
-            self.menu_music.stop();
-            return;
-        }
-        if self.music_error.is_some() {
-            return;
-        }
-        let volume = self.s.menu_music_volume;
-        let result = if self.menu_music.is_playing() {
-            self.menu_music.set_volume(volume).and_then(|()| self.menu_music.keep_looping())
-        } else {
-            self.menu_music.play(Path::new(&self.s.menu_music_file), volume)
-        };
-        if let Err(code) = result {
-            self.menu_music.stop();
-            self.music_error = Some(code);
-            ctx.request_repaint();
-        } else {
-            ctx.request_repaint_after(std::time::Duration::from_millis(200));
-        }
     }
 
     fn reset_dialog(&mut self, ctx: &egui::Context, running: bool) {
@@ -1173,16 +1320,14 @@ impl App {
             .show(ctx, |ui| {
                 ui.label(tr(
                     &l,
-                    "This clears the saved paths, language, music and game preferences.",
-                    "بيرجع اختيار اللغة والمسارات والموسيقى وإعدادات اللعبة للوضع الافتراضي.",
+                    "This clears the saved paths, language, drain and game preferences.",
+                    "بيرجع اختيار اللغة والمسارات والتصريف وإعدادات اللعبة للوضع الافتراضي.",
                 ));
                 ui.horizontal(|ui| {
                     if ui.button(tr(&l, "Cancel", "إلغاء")).clicked() {
                         self.confirm_reset = false;
                     }
                     if ui.add_enabled(!running, egui::Button::new(tr(&l, "Reset all", "إعادة ضبط الكل"))).clicked() {
-                        self.menu_music.stop();
-                        self.music_error = None;
                         self.s = Settings::default();
                         self.s.pending_game.extend(GAME_ITEMS.iter().map(|item| item.var.to_owned()));
                         self.page = Page::Setup;
@@ -1191,6 +1336,47 @@ impl App {
                     }
                 });
             });
+    }
+
+    /// The page-file warning before a game: fix it as administrator (one elevated PowerShell,
+    /// setup\fix-pagefile.ps1, then a restart), play anyway, or cancel. Sunline itself stays a normal program.
+    fn memory_dialog(&mut self, ctx: &egui::Context, running: bool) {
+        let Some(text) = self.progress.lock().unwrap().memory_warning.clone() else { return };
+        if running {
+            return;
+        }
+        let l = self.s.lang.clone();
+        let mut close = false;
+        egui::Window::new(tr(&l, "Memory may run out in long sessions", "الذاكرة ممكن تخلص في الجلسات الطويلة"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.label(&text);
+                ui.add_space(6.0);
+                ui.label(RichText::new(tr(&l,
+                    "Fix: Sunline sets the page file (asks for administrator once), then restart the PC.",
+                    "الإصلاح: Sunline يضبط ملف التبديل (يطلب صلاحية المسؤول مرة وحدة)، وبعدها أعد تشغيل الجهاز.")).small());
+                ui.horizontal(|ui| {
+                    if ui.button(tr(&l, "Fix the page file", "أصلح ملف التبديل")).clicked() {
+                        let msg = fix_pagefile(&l);
+                        self.progress.lock().unwrap().log.push(msg);
+                        close = true;
+                    }
+                    if ui.button(tr(&l, "Play anyway", "العب على أي حال")).clicked() {
+                        self.s.memory_ack = true;
+                        close = true;
+                        self.progress.lock().unwrap().memory_warning = None;
+                        self.start("play", None, ctx.clone());
+                    }
+                    if ui.button(tr(&l, "Cancel", "إلغاء")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+        if close {
+            self.progress.lock().unwrap().memory_warning = None;
+        }
     }
 
     fn navigation(&mut self, ctx: &egui::Context, running: bool) {
@@ -1210,8 +1396,9 @@ impl App {
                 ui.with_layout(egui::Layout::top_down(align), |ui| {
                     for (page, en, ar) in [
                         (Page::Home, "Home", "الرئيسية"),
-                        (Page::Game, "Game settings (F1)", "إعدادات اللعبة (F1)"),
-                        (Page::Music, "Menu music", "موسيقى المنيو"),
+                        (Page::Game, "Graphics settings", "إعدادات الجرافكس"),
+                        (Page::Drain, "RAM drain", "تصريف الرام"),
+                        (Page::Arabic, "Arabic translation", "التعريب"),
                         (Page::Advanced, "Advanced", "إعدادات متقدمة"),
                     ] {
                         if page == Page::Game && self.s.build != Build::Nvidia {
@@ -1686,7 +1873,18 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
     let repo = PathBuf::from(s.nv_repo.trim());
     let exe = PathBuf::from(s.victory_exe());
     if !exe.is_file() {
-        progress.lock().unwrap().log.push(tr(&l, "Darner is not built yet: Files > Set up.", "Darner غير مبني بعد: الملفات > إعداد."));
+        progress.lock().unwrap().log.push(tr(&l, "The engine is not built yet: Files > Set up.", "المحرك غير مبني بعد: الملفات > إعداد."));
+        return false;
+    }
+    // darner.exe itself: Task Manager shows "Sunline Engine" from its version resource (our patch), and the
+    // display driver keeps its shader cache, which it keys on the program's path. An earlier copy goes.
+    let _ = std::fs::remove_file(exe.with_file_name("Sunline Engine.exe"));
+    if let Some(warning) = (mode == "play" && !s.memory_ack).then(|| memory_guard(&l)).flatten() {
+        let mut p = progress.lock().unwrap();
+        p.log.push(warning.clone());
+        p.memory_warning = Some(warning);
+        p.stopped = true;
+        ctx.request_repaint();
         return false;
     }
     let logs = PathBuf::from(&s.logs_dir);
@@ -1736,7 +1934,7 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
     let preloaded = Path::new(s.nv_cache.trim()).join("sunline-preloaded.txt");
     // `--all`: every pipeline the game is known to make, not only those earlier runs drew with
     // (with only those, the second session still stopped 16 times for 1.1-1.3 s in new places).
-    let mark = format!("{NV_COMMIT} all");
+    let mark = format!("{NV_SHADERS} all");
     if !s.nv_cache.trim().is_empty() && std::fs::read_to_string(&preloaded).map(|t| t.trim() != mark).unwrap_or(true) {
         if !run_step(&tr(&l, "Building every shader before the game (once per update, 10-30 minutes)", "بناء كل الشيدرات قبل اللعبة (مرة وحدة بعد كل تحديث، 10 إلى 30 دقيقة)"), &exe, &["preload".into(), "--all".into()], &repo, &env, Some(&log), progress, slot, ctx) {
             return false;
@@ -1779,6 +1977,10 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
     for (k, v) in game_settings::fixed(&s.patches) {
         set(k, v);
     }
+    let warn = s.drain_warn.then_some(s.drain_warn_min);
+    for (k, v) in game_settings::drain_env(s.drain_on, s.drain_mode, warn, s.drain_shader_min) {
+        set(k, &v);
+    }
     for (k, v) in game_settings::engine_quality(&s.game) {
         set(k, &v);
     }
@@ -1809,6 +2011,70 @@ fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &
     )
 }
 
+/// Starts setup\fix-pagefile.ps1 elevated (Windows asks the player for administrator rights).
+fn fix_pagefile(l: &str) -> String {
+    let Some(script) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("setup").join("fix-pagefile.ps1"))) else {
+        return tr(l, "fix-pagefile.ps1 not found", "ما لقيت fix-pagefile.ps1");
+    };
+    if !script.is_file() {
+        return tr(l, "setup\\fix-pagefile.ps1 not found", "ما لقيت setup\\fix-pagefile.ps1");
+    }
+    let arg = format!(
+        "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{}\"'",
+        script.display()
+    );
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-Command", &arg]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    match cmd.spawn() {
+        Ok(_) => tr(l, "Page file fix started: accept the administrator prompt, then restart the PC.", "بدأ إصلاح ملف التبديل: وافق على طلب المسؤول، وبعدها أعد تشغيل الجهاز."),
+        Err(e) => format!("{}: {e}", tr(l, "Could not start the page file fix", "ما قدرت أبدأ إصلاح ملف التبديل")),
+    }
+}
+
+/// Long sessions reach about 52 GB of commit (game plus the rest of the PC). When Windows cannot
+/// grow commit that far (page file fixed and small, or its drive full) the game ends without a
+/// message. Returns a warning when the most commit this PC can reach is under 64 GB, or a page
+/// file's drive has under 20 GB free. Asks Windows through PowerShell; any failure: no warning.
+fn memory_guard(l: &str) -> Option<String> {
+    let q = "$c=Get-CimInstance Win32_ComputerSystem; $ram=[math]::Round($c.TotalPhysicalMemory/1GB);\
+             $max=0; $low=@(); foreach($p in Get-CimInstance Win32_PageFileUsage){ $d=$p.Name.Substring(0,2);\
+             $s=Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $p.Name };\
+             $free=[math]::Round((Get-PSDrive $d.Substring(0,1)).Free/1GB);\
+             if($c.AutomaticManagedPagefile -or -not $s -or $s.MaximumSize -eq 0){ $max+=[math]::Min(3*$ram,$p.AllocatedBaseSize/1024+$free) } else { $max+=[math]::Min($s.MaximumSize/1024,$p.AllocatedBaseSize/1024+$free) };\
+             if($free -lt 20){ $low+=$d } };\
+             \"$ram|$([math]::Round($max))|$($low -join ',')\"";
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-Command", q]).stdin(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = String::from_utf8_lossy(&cmd.output().ok()?.stdout).trim().to_string();
+    let (ram, pagefile, low) = memory_guard_parse(&out)?;
+    let limit = ram + pagefile;
+    let mut said = Vec::new();
+    if limit < 64 {
+        said.push(tr(l,
+            &format!("Warning: this PC can reach about {limit} GB of memory ({ram} GB RAM + {pagefile} GB page file); long sessions use up to ~52 GB plus other programs and the game can close. Set the page file to system managed or 32-64 GB on an SSD with room."),
+            &format!("تنبيه: الجهاز يقدر يوصل تقريباً {limit} جيجا ذاكرة ({ram} رام + {pagefile} ملف تبديل)، والجلسات الطويلة توصل ~52 جيجا مع البرامج الثانية وممكن تطيح اللعبة. خلّ ملف التبديل حسب النظام أو 32-64 جيجا على SSD فيه مساحة.")));
+    }
+    if !low.is_empty() {
+        said.push(tr(l,
+            &format!("Warning: the page file's drive {low} has under 20 GB free; Windows cannot grow it and the game can close. Free some space there."),
+            &format!("تنبيه: قرص ملف التبديل {low} فيه أقل من 20 جيجا فاضية، والويندوز ما يقدر يكبّره وممكن تطيح اللعبة. فضّ مساحة فيه.")));
+    }
+    (!said.is_empty()).then(|| said.join("\n"))
+}
+
+/// "ram|pagefile_max|drives" from [`memory_guard`]'s PowerShell line, in GB.
+fn memory_guard_parse(out: &str) -> Option<(u64, u64, String)> {
+    let mut it = out.lines().last()?.split('|');
+    let ram = it.next()?.trim().parse().ok()?;
+    let pagefile = it.next()?.trim().parse().ok()?;
+    let low = it.next().unwrap_or("").trim().to_string();
+    (ram > 0).then_some((ram, pagefile, low))
+}
+
 /// A switch's name as darner.exe reads it (`VICTORY_X` is `DARNER_X`).
 fn darner_key(k: &str) -> String {
     match k.strip_prefix("VICTORY_") {
@@ -1818,7 +2084,10 @@ fn darner_key(k: &str) -> String {
 }
 
 /// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
-const NV_COMMIT: &str = "e3dc83a1d3b8fd16de2302d496d4cb11b25bc38f p15";
+const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16e";
+/// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
+/// shaders built for p16 stay (no new preload).
+const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
 
 /// The performance lab (setup\\lab.bat) in a window of its own.
 fn run_lab(repo: &str, game_exe: &str, cache: &str, quick: bool) {
@@ -1958,6 +2227,30 @@ fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(4.0);
 }
 
+/// The saved settings, key by key: a key whose type changed between versions (or that is
+/// broken) keeps its default instead of resetting every other setting.
+fn settings_from(text: &str) -> Settings {
+    if let Ok(s) = serde_json::from_str(text) {
+        return s;
+    }
+    let Ok(serde_json::Value::Object(saved)) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Settings::default();
+    };
+    let Ok(serde_json::Value::Object(mut merged)) = serde_json::to_value(Settings::default()) else {
+        return Settings::default();
+    };
+    for (key, value) in saved {
+        let before = merged.insert(key.clone(), value);
+        if serde_json::from_value::<Settings>(serde_json::Value::Object(merged.clone())).is_err() {
+            match before {
+                Some(v) => merged.insert(key, v),
+                None => merged.remove(&key),
+            };
+        }
+    }
+    serde_json::from_value(serde_json::Value::Object(merged)).unwrap_or_default()
+}
+
 fn pick_file(target: &mut String, what: &str, ext: &[&str]) {
     let mut d = rfd::FileDialog::new().add_filter(what, ext);
     if let Some(dir) = Path::new(target.as_str()).parent() {
@@ -2004,7 +2297,7 @@ impl eframe::App for App {
             ui.painter().text(
                 egui::pos2(rect.right() - 18.0, rect.center().y),
                 egui::Align2::RIGHT_CENTER,
-                if self.s.build == Build::Nvidia { "Darner" } else { "VIctory" },
+                if self.s.build == Build::Nvidia { "" } else { "VIctory" },
                 egui::FontId::proportional(15.0),
                 Color32::from_gray(210),
             );
@@ -2020,7 +2313,7 @@ impl eframe::App for App {
                     }
                     if self.page != Page::Setup && !(self.s.build == Build::Nvidia && self.s.gpu == Gpu::Amd) {
                         ui.add_enabled_ui(!running, |ui| {
-                            ui.menu_button(tr(&l, "Presets ▾", "إعدادات جاهزة ▾"), |ui| {
+                            ui.menu_button(tr(&l, "Presets", "إعدادات جاهزة"), |ui| {
                                 for preset in Preset::ALL {
                                     let (en, ar, den, dar) = preset.text();
                                     if ui.button(tr(&l, en, ar)).on_hover_text(tr_wrap(&l, den, dar, 46)).clicked() {
@@ -2041,10 +2334,6 @@ impl eframe::App for App {
             }
             if l.is_empty() {
                 return;
-            }
-            if let Some(code) = self.music_error {
-                ui.label(tr(&l, "Could not play menu music", "تعذّر تشغيل موسيقى المنيو"))
-                    .on_hover_text(format!("Windows audio error {code}"));
             }
             let failed = {
                 let p = self.progress.lock().unwrap();
@@ -2091,7 +2380,6 @@ impl eframe::App for App {
                             self.start("play", None, ctx.clone());
                         }
                     }
-                    self.music_controls(ui, &l);
                     if !ready && self.page != Page::Setup && ui.button(tr(&l, "Open setup", "فتح الإعداد")).clicked() {
                         self.page = Page::Setup;
                     }
@@ -2129,9 +2417,11 @@ impl eframe::App for App {
             } else if self.page == Page::Home {
                 self.guide(ui, running);
             } else if self.page == Page::Game {
-                ui.add_enabled_ui(!running, |ui| self.game_card(ui));
-            } else if self.page == Page::Music {
-                self.music_card(ui);
+                self.game_card(ui, running);
+            } else if self.page == Page::Arabic {
+                self.arabic_card(ui, running, ctx);
+            } else if self.page == Page::Drain {
+                ui.add_enabled_ui(!running, |ui| self.drain_card(ui));
             } else {
             {
                 let lang = self.s.lang.clone();
@@ -2140,7 +2430,7 @@ impl eframe::App for App {
                         card(ui, &tr(&lang, "Build", "نسخة المحرك"), |ui| {
                             ui.radio_value(&mut self.s.build, Build::Main, tr(&lang, "Old (VIctory-7900XTX first build + our fixes) - faster, some flicker", "VIctory-7900XTX القديم — أداء أسرع مع احتمال وميض"));
                             ui.radio_value(&mut self.s.build, Build::New, tr(&lang, "New (latest 7900XTX + all Belobug ports)", "VIctory-7900XTX الأحدث — يشمل إصلاحات Belobug"));
-                            ui.radio_value(&mut self.s.build, Build::Nvidia, tr(&lang, "Darner + our fixes - DLSS, 1440p, frame generation (recommended)", "Darner — يدعم DLSS ودقة 1440p وتوليد الإطارات"));
+                            ui.radio_value(&mut self.s.build, Build::Nvidia, tr(&lang, "Sunline engine - DLSS, 1440p, frame generation (recommended)", "محرك Sunline — يدعم DLSS ودقة 1440p وتوليد الإطارات"));
                         });
                         if self.s.build != Build::Nvidia {
                             card(ui, &tr(&lang, "Console profile", "نسخة الجهاز"), |ui| {
@@ -2159,16 +2449,23 @@ impl eframe::App for App {
                     1 => {
                         if self.s.build == Build::Nvidia {
                             let side = if lang == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
-                            card(ui, &tr(&lang, "Our patches (Darner)", "ترقيعاتنا (Darner)"), |ui| { ui.with_layout(egui::Layout::top_down(side), |ui| {
-                                desc_label(ui, &lang, tr_wrap(&lang, "Each one can be switched on or off. They apply the next time you play. Off: Darner's own behaviour.", "كل ترقيعة تقدر تشغّلها أو توقفها، وتطبّق في التشغيل الجاي. إذا أوقفتها يرجع سلوك Darner الأصلي.", 70));
+                            card(ui, &tr(&lang, "Our patches", "ترقيعاتنا"), |ui| { ui.with_layout(egui::Layout::top_down(side), |ui| {
+                                desc_label(ui, &lang, tr_wrap(&lang, "Each one can be switched on or off. They apply the next time you play. Off: the engine's own behaviour.", "كل ترقيعة تقدر تشغّلها أو توقفها، وتطبّق في التشغيل الجاي. إذا أوقفتها يرجع سلوك المحرك الأصلي.", 70));
                                 ui.add_space(4.0);
                                 for patch in PATCHES {
                                     let mut on = game_settings::patch_on(&self.s.patches, patch.key);
                                     let name = tr(&lang, patch.en, patch.ar);
                                     let text = if patch.risky { RichText::new(format!("⚠ {name}")).color(Color32::from_rgb(255, 190, 90)) } else { RichText::new(name).strong() };
-                                    if ui.checkbox(&mut on, text).changed() {
-                                        self.s.patches.insert(patch.key.into(), on);
-                                    }
+                                    let row = if lang == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+                                    // horizontal() keeps the row one line high; the inner layout puts the mark after the name in either language.
+                                    ui.horizontal(|ui| ui.with_layout(row, |ui| {
+                                        if ui.checkbox(&mut on, text).changed() {
+                                            self.s.patches.insert(patch.key.into(), on);
+                                        }
+                                        if game_settings::NEW_PATCHES.contains(&patch.key) {
+                                            ui.label(RichText::new(tr(&lang, " NEW ", " جديد ")).small().strong().color(Color32::BLACK).background_color(Color32::from_rgb(110, 220, 130)));
+                                        }
+                                    }));
                                     desc_label(ui, &lang, tr_wrap(&lang, patch.desc_en, patch.desc_ar, 70));
                                     ui.add_space(6.0);
                                 }
@@ -2396,7 +2693,7 @@ impl eframe::App for App {
         });
         let running = self.progress.lock().unwrap().running;
         self.reset_dialog(ctx, running);
-        self.update_music(ctx, running);
+        self.memory_dialog(ctx, running);
         // While the game runs Sunline is minimized and draws once every 2 s: a launcher
         // that drew 4 times a second with its own Direct3D 12 device beside the game made
         // Windows move the game's card memory budget up and down (2,096 times in a session).
@@ -2473,3 +2770,26 @@ fn darner_home() -> PathBuf {
     PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join("darner")
 }
 
+
+#[cfg(test)]
+mod settings_tests {
+    #[test]
+    fn a_changed_type_keeps_the_other_settings() {
+        let s = super::settings_from(r#"{"nv_repo":"O:\\Darner","arabic_videos":"","setup_done":true}"#);
+        assert_eq!(s.nv_repo, "O:\\Darner");
+        assert!(s.setup_done);
+        assert!(!s.arabic_videos);
+    }
+}
+
+#[cfg(test)]
+mod memory_guard_tests {
+    use super::memory_guard_parse;
+    #[test]
+    fn parses_the_powershell_line() {
+        assert_eq!(memory_guard_parse("32|48|"), Some((32, 48, String::new())));
+        assert_eq!(memory_guard_parse("noise\n16|8|C:"), Some((16, 8, "C:".into())));
+        assert_eq!(memory_guard_parse(""), None);
+        assert_eq!(memory_guard_parse("0|0|"), None);
+    }
+}

@@ -7,7 +7,7 @@ set "ROOT=%~dp0.."
 set "REPO=%ROOT%\Darner"
 rem Sunline passes the folder set in its settings
 if not "%~1"=="" set "REPO=%~1"
-set "COMMIT=e3dc83a1d3b8fd16de2302d496d4cb11b25bc38f"
+set "COMMIT=aed329fad64cbb6f27219affd465728a5af74adf"
 set "PATCH=%ROOT%\patches\darner-ours.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
@@ -27,7 +27,7 @@ git clean -fdq -e nvidia-sdk -e mfg-unlocker -e target
 git apply "%PATCH%" || (echo Patch failed& popd& pause& exit /b 1)
 echo === Building - about 15-30 minutes the first time ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\darner-build.log" -Package darner || (echo Build failed - see logs\darner-build.log& popd& pause& exit /b 1)
-echo %COMMIT% p15> sunline-build.txt
+echo %COMMIT% p16e> sunline-build.txt
 popd
 echo === Done. Press PLAY in Sunline ===
 pause

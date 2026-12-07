@@ -2,7 +2,8 @@
 pub enum Page {
     Home,
     Game,
-    Music,
+    Drain,
+    Arabic,
     Advanced,
     Setup,
 }

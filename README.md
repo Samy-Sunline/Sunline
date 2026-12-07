@@ -4,7 +4,7 @@ A simple Windows launcher for **Darner** (formerly VIctory-NVIDIA), an Xbox Seri
 **DLSS**, a 2560x1440 picture, DLSS frame generation, and the game's own graphics settings tuned per preset.
 **Download → choose your game folder → PLAY.**
 
-> ⚠️ Experimental. Now on **Darner** (`e3dc83a`, 2026-12-04) with our patch **p15**. Measured on one PC (Windows 10,
+> ⚠️ Experimental. Now on **Darner** (`aed329f`, 2026-12-07) with our patch **p16e**. Measured on one PC (Windows 10,
 > Ryzen 7 7700X, RTX 4070 Ti, 32 GB): menus 120 fps, about **19-27 fps** rendered in the world (the limit is the CPU
 > preparing each frame, not the card); frame generation 2x doubles what is shown. With every shader built ahead,
 > stops longer than a quarter second went from 24 to 5 in a session (the longest from 3.8 s to 0.35 s).
@@ -85,7 +85,7 @@ start of each build with a progress bar, and notices an outdated build and offer
 | Path | What it is |
 |---|---|
 | `Sunline.exe` | the launcher |
-| `Darner\target\release\darner.exe` | Darner `e3dc83a` + `patches/darner-ours.patch` (p15) |
+| `Darner\target\release\darner.exe` | Darner `aed329f` + `patches/darner-ours.patch` (p16e) |
 | `Darner\target\release\D3D12\` | Microsoft's D3D12 runtime 1.614 (signed by Microsoft) and its licence |
 | `Darner\nvidia-sdk\` | NVIDIA Streamline, DLSS, DLSS Frame Generation and Reflex, with their licences |
 | `Darner\scripts\` | its scripts (D3D12 and DLSS downloads, the benchmark) |
