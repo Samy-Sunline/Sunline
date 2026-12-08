@@ -97,7 +97,7 @@ Sunline never writes into the game folder. Darner keeps its shader cache, settin
 ## Building from source
 - Launcher: install Rust, then `source\build.bat`.
 - Darner: `setup\setup-nv.bat` (Git, Rust and the Visual Studio C++ build tools): it clones Darner at
-  `e3dc83a1d3b8fd16de2302d496d4cb11b25bc38f`, applies the patch and builds (about 5-30 minutes).
+  `aed329fad64cbb6f27219affd465728a5af74adf`, applies the patch and builds (about 5-30 minutes).
 - The performance lab (`setup\lab.bat`) builds Darner's measuring build once and runs `scripts\bench.ps1` for each
   variant; results in `logs\lab-results.md`.
 
