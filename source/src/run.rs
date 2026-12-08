@@ -364,7 +364,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         "--execute".into(),
     ];
     // Shaders before the game: CNF holds the game at its menu until the pipelines of earlier
-    // sessions are made. With SUNLINE_QUIET_HOLD (patch c6) its window stays hidden meanwhile,
+    // sessions are made. With SUNLINE_QUIET_HOLD (patch c7) its window stays hidden meanwhile,
     // the progress comes here, and the window shows when they are made.
     env.insert("SUNLINE_QUIET_HOLD".into(), "1".into());
     progress.lock().unwrap().preload = true;
@@ -471,7 +471,7 @@ pub(crate) fn darner_key(k: &str) -> String {
 /// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16e";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
-pub(crate) const CNF_COMMIT: &str = "9b3d8db98e5dfaf9c646808f9e05158765c2f9dc c6";
+pub(crate) const CNF_COMMIT: &str = "9b3d8db98e5dfaf9c646808f9e05158765c2f9dc c7";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
