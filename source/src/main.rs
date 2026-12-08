@@ -366,6 +366,9 @@ impl Settings {
             && Path::new(self.game_dir.trim()).is_dir()
             && exe_state(&self.game_exe, &self.game_dir) == ExeState::Ok
             && Path::new(&self.victory_exe()).is_file()
+            // CNF built from an older patch would run without what Sunline asks of it
+            // (the hidden shader preload among it): build it first.
+            && (self.build != Build::Cnf || self.build_current())
     }
 
     fn victory_exe(&self) -> String {
