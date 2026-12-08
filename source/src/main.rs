@@ -476,6 +476,8 @@ struct Progress {
     failed: bool,
     stopped: bool,
     game_started: bool,
+    /// A CNF preload run: it maps the game too, but the game has not started.
+    preload: bool,
     /// [`memory_guard`]'s warning: the start waits for the player's choice in [`App::memory_dialog`].
     memory_warning: Option<String>,
 }
@@ -2145,7 +2147,9 @@ impl eframe::App for App {
         // While the game runs Sunline is minimized and draws once every 2 s: a launcher
         // that drew 4 times a second with its own Direct3D 12 device beside the game made
         // Windows move the game's card memory budget up and down (2,096 times in a session).
-        if running && !self.hidden_for_game {
+        // Sunline stays up while shaders are built and minimizes once the game itself starts.
+        let started = self.progress.lock().unwrap().game_started;
+        if running && started && !self.hidden_for_game {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
             self.hidden_for_game = true;
         } else if !running && self.hidden_for_game {

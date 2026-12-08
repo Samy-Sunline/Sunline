@@ -377,6 +377,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             // Only LARP_PRELOAD is added: CNF names its saved pipelines after the other
             // LARP_ settings, so any other change would make the game build them again.
             pre.insert("LARP_PRELOAD".into(), "1".into());
+            progress.lock().unwrap().preload = true;
             let ok = run_step(
                 &tr(&l, "CNF: building the shaders before the game", "CNF: بناء الشيدرز قبل اللعبة"),
                 &exe,
@@ -388,6 +389,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
                 slot,
                 ctx,
             );
+            progress.lock().unwrap().preload = false;
             if !ok {
                 return false;
             }
@@ -556,7 +558,7 @@ pub(crate) fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
     let mut p = progress.lock().unwrap();
     let t = line.trim();
     // darner.exe says where the title was mapped once the game itself starts.
-    if t == "Shaders ready. Starting the game." || t.starts_with("mapped at ") {
+    if !p.preload && (t == "Shaders ready. Starting the game." || t.starts_with("mapped at ")) {
         p.game_started = true;
         p.line.clear();
     }
