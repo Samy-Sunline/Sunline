@@ -113,7 +113,7 @@ index 36df1bc..86489e9 100644
              CW_USEDEFAULT,
              rect.right - rect.left,
 diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
-index 3ddd490..cfbdfea 100644
+index 3ddd490..ab7bad2 100644
 --- a/crates/larp-gpu/src/lib.rs
 +++ b/crates/larp-gpu/src/lib.rs
 @@ -16,6 +16,17 @@
@@ -134,8 +134,20 @@ index 3ddd490..cfbdfea 100644
  pub mod framewaits;
  #[cfg(feature = "aftermath")]
  mod aftermath;
+@@ -96,6 +107,11 @@ pub mod object;
+ pub mod overlay;
+ mod output_mode;
+ pub mod pipeline;
++
++/// Sunline: where the menu hold is (0 not begun, 1 pipelines being made, 2 over).
++pub fn sunline_hold_state() -> u8 {
++    pipeline::sunline_hold_state()
++}
+ mod primitive;
+ pub mod query;
+ pub mod queue;
 diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
-index b29fb4e..de7b78b 100644
+index b29fb4e..ce0bdc5 100644
 --- a/crates/larp-gpu/src/pipeline.rs
 +++ b/crates/larp-gpu/src/pipeline.rs
 @@ -594,6 +594,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
@@ -156,25 +168,73 @@ index b29fb4e..de7b78b 100644
  pub(crate) fn making() -> u64 {
      make::waiting()
  }
+@@ -951,6 +962,7 @@ pub(crate) use blobs::{WindowsIdentity, set_windows_identity};
+ mod created;
+ pub(crate) mod host;
+ mod make;
++pub(crate) use make::sunline_hold_state;
+ mod manifest;
+ pub(crate) mod samplers;
+ 
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index e6a1dca..1ec9f89 100644
+index e6a1dca..267d973 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
-@@ -1712,7 +1712,13 @@ fn progress() {
+@@ -1449,6 +1449,7 @@ fn in_world_load(hooked: bool, hold: bool, phases_done: bool, hold_ended_ms: u64
+ /// pipeline that can take the mask.
+ fn listed() {
+     HOLD.store(true, Ordering::Relaxed);
++    SUNLINE_HOLD.store(1, Ordering::Relaxed);
+     let spawned = std::thread::Builder::new().name("larp-pipelines-listed".into()).spawn(|| {
+         let began = Instant::now();
+         // Before any listed pipeline is queued: those it names are then
+@@ -1547,6 +1548,14 @@ static LISTED_QUEUED: AtomicBool = AtomicBool::new(false);
+ /// Whether the title is kept at its menu ([`holding_input`]).
+ static HOLD: AtomicBool = AtomicBool::new(false);
+ 
++/// Sunline: 0 before the menu hold, 1 during it, 2 after it (the title's window is kept
++/// hidden until 2 while the launcher shows the progress).
++static SUNLINE_HOLD: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
++
++pub(crate) fn sunline_hold_state() -> u8 {
++    SUNLINE_HOLD.load(Ordering::Relaxed)
++}
++
+ /// Whether the title gets no input yet: from its first creation of a
+ /// pipeline until the workers' queue has been empty for [`HOLD_EMPTY`]
+ /// with the listed pipelines queued. The title's menu shows and its world
+@@ -1665,6 +1674,7 @@ fn progress() {
+                 if hold && LISTED_QUEUED.load(Ordering::Relaxed) && since.elapsed() >= HOLD_EMPTY {
+                     note_hold_ended();
+                     HOLD.store(false, Ordering::Relaxed);
++                    SUNLINE_HOLD.store(2, Ordering::Relaxed);
+                     let (shader_cache_hits, shader_cache_misses) = crate::shader_cache::counts();
+                     // The `_s` times are thread-seconds summed over every
+                     // thread since the start, as in the "host pipelines: all
+@@ -1712,7 +1722,14 @@ fn progress() {
              }
              if (hold || of >= SHOWN_FROM) && shown != Some((made, of, loading_cache)) {
                  shown = Some((made, of, loading_cache));
 -                crate::overlay::show_at_top(progress_panel(made, of, loading_cache));
 +                // Sunline: a preload run tells its launcher how far it is (its window is
 +                // hidden), and after one the hold at the menu shows no bar.
-+                if preload_asked(std::env::var("LARP_PRELOAD").ok().as_deref()) {
++                let quiet = hold && std::env::var_os("SUNLINE_QUIET_HOLD").is_some();
++                if quiet || preload_asked(std::env::var("LARP_PRELOAD").ok().as_deref()) {
 +                    println!("{made} of {of}, pipelines");
-+                } else if !(hold && std::env::var_os("SUNLINE_QUIET_HOLD").is_some()) {
++                } else {
 +                    crate::overlay::show_at_top(progress_panel(made, of, loading_cache));
 +                }
              }
          }
      });
+@@ -1720,6 +1737,7 @@ fn progress() {
+         tracing::warn!(error = %e, "pipelines: no thread for their progress, the title is not held at its menu");
+         note_hold_ended();
+         HOLD.store(false, Ordering::Relaxed);
++        SUNLINE_HOLD.store(2, Ordering::Relaxed);
+     }
+ }
+ 
 diff --git a/crates/larp-gpu/src/ramtrim.rs b/crates/larp-gpu/src/ramtrim.rs
 new file mode 100644
 index 0000000..5a5a5ad
@@ -1481,7 +1541,7 @@ index 1d222b2..015a6dc 100644
          stats::polled();
          self.deliver(events);
 diff --git a/crates/larp-hle/src/modules/lifecycle.rs b/crates/larp-hle/src/modules/lifecycle.rs
-index 169a730..a7677dc 100644
+index 169a730..397f47d 100644
 --- a/crates/larp-hle/src/modules/lifecycle.rs
 +++ b/crates/larp-hle/src/modules/lifecycle.rs
 @@ -166,6 +166,9 @@ pub extern "system" fn CreateWindowExW(
@@ -1489,12 +1549,12 @@ index 169a730..a7677dc 100644
  ) -> HWND {
      let (x, y, width, height) = fit(parent, x, y, width, height);
 +    // Sunline: a preload run (shaders before the game) keeps the title's window hidden.
-+    let preload = std::env::var("LARP_PRELOAD").is_ok_and(|v| v.trim() == "1");
++    let preload = hidden_start();
 +    let style = if preload { style & !wm::WS_VISIBLE } else { style };
      // SAFETY: the title's own arguments, forwarded (the size fitted).
      let hwnd = unsafe {
          wm::CreateWindowExW(
-@@ -173,9 +176,26 @@ pub extern "system" fn CreateWindowExW(
+@@ -173,9 +176,45 @@ pub extern "system" fn CreateWindowExW(
          )
      };
      hook(hwnd);
@@ -1504,33 +1564,52 @@ index 169a730..a7677dc 100644
      hwnd
  }
  
-+/// Sunline: the title shows its window itself later (`ShowWindow` goes straight to
-+/// Windows), so a preload run hides it again every 50 ms until it leaves.
++/// Sunline: a preload run, or a start whose launcher shows the shader progress
++/// (`SUNLINE_QUIET_HOLD`), opens the title's window hidden.
++fn hidden_start() -> bool {
++    std::env::var("LARP_PRELOAD").is_ok_and(|v| v.trim() == "1") || std::env::var_os("SUNLINE_QUIET_HOLD").is_some()
++}
++
++/// Sunline: the title shows its window itself (`ShowWindow` goes straight to Windows), so it
++/// is hidden again every 50 ms: for good in a preload run, else until the pipelines of the
++/// menu hold are made (or no hold began in 15 s), then shown in front.
 +fn keep_hidden(hwnd: usize) {
-+    let _ = std::thread::Builder::new().name("sunline-preload-hidden".into()).spawn(move || loop {
-+        // SAFETY: a window of this process; a destroyed one makes the call fail harmlessly.
-+        unsafe {
-+            if wm::IsWindowVisible(hwnd as HWND) != 0 {
-+                wm::ShowWindow(hwnd as HWND, wm::SW_HIDE);
++    let preload = std::env::var("LARP_PRELOAD").is_ok_and(|v| v.trim() == "1");
++    let _ = std::thread::Builder::new().name("sunline-hidden-window".into()).spawn(move || {
++        let began = std::time::Instant::now();
++        loop {
++            let state = larp_gpu::sunline_hold_state();
++            let show = !preload && (state == 2 || (state == 0 && began.elapsed() > Duration::from_secs(15)));
++            // SAFETY: a window of this process; a destroyed one makes the calls fail harmlessly.
++            unsafe {
++                if show {
++                    wm::ShowWindow(hwnd as HWND, wm::SW_SHOW);
++                    wm::SetForegroundWindow(hwnd as HWND);
++                    println!("Shaders ready. Starting the game.");
++                    return;
++                }
++                if wm::IsWindowVisible(hwnd as HWND) != 0 {
++                    wm::ShowWindow(hwnd as HWND, wm::SW_HIDE);
++                }
 +            }
++            std::thread::sleep(Duration::from_millis(50));
 +        }
-+        std::thread::sleep(Duration::from_millis(50));
 +    });
 +}
 +
  /// See [`CreateWindowExW`].
  pub extern "system" fn CreateWindowExA(
      ex_style: u32,
-@@ -192,6 +212,8 @@ pub extern "system" fn CreateWindowExA(
+@@ -192,6 +231,8 @@ pub extern "system" fn CreateWindowExA(
      param: *const c_void,
  ) -> HWND {
      let (x, y, width, height) = fit(parent, x, y, width, height);
-+    let preload = std::env::var("LARP_PRELOAD").is_ok_and(|v| v.trim() == "1");
++    let preload = hidden_start();
 +    let style = if preload { style & !wm::WS_VISIBLE } else { style };
      // SAFETY: the title's own arguments, forwarded (the size fitted).
      let hwnd = unsafe {
          wm::CreateWindowExA(
-@@ -199,6 +221,9 @@ pub extern "system" fn CreateWindowExA(
+@@ -199,6 +240,9 @@ pub extern "system" fn CreateWindowExA(
          )
      };
      hook(hwnd);

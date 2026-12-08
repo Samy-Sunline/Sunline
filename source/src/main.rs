@@ -479,7 +479,7 @@ struct Progress {
     failed: bool,
     stopped: bool,
     game_started: bool,
-    /// A CNF preload run: it maps the game too, but the game has not started.
+    /// A CNF start: the game counts as started when its window shows after the shaders.
     preload: bool,
     /// [`memory_guard`]'s warning: the start waits for the player's choice in [`App::memory_dialog`].
     memory_warning: Option<String>,
