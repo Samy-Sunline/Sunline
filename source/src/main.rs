@@ -14,6 +14,7 @@ use run::*;
 mod single;
 mod summary;
 mod backup;
+mod hardware;
 
 use game_settings::{BUILT_IN, GAME_ITEMS, PATCHES, S_MODES, SECTIONS};
 use navigation::Page;
@@ -103,6 +104,8 @@ struct Settings {
     cnf_game: BTreeMap<String, String>,
     /// Graphics profiles the player saved by name.
     profiles: BTreeMap<String, Profile>,
+    /// The preset for this PC ([`Preset::for_this_pc`]) was put in once.
+    hw_preset_applied: bool,
     nv_cache: String,
     /// DLSS mode: quality, balanced, performance, dlaa, off.
     dlss: String,
@@ -159,6 +162,7 @@ impl Default for Settings {
             cnf_repo: here("CNF"),
             cnf_game: BTreeMap::new(),
             profiles: BTreeMap::new(),
+            hw_preset_applied: false,
             nv_cache: std::env::var("LOCALAPPDATA").map(|l| format!(r"{l}\darner\cache-sunline")).unwrap_or_default(),
             dlss: "performance".into(),
             frame_gen: true,
@@ -182,6 +186,36 @@ enum Preset {
 }
 
 impl Preset {
+    /// The preset for this PC: by the card's memory, one lower under 32 GB of RAM.
+    fn for_this_pc() -> Preset {
+        let hw = hardware::get();
+        let vram = hw.vram_gb.unwrap_or(8);
+        let ram = hw.ram_gb.unwrap_or(16);
+        let by_card = match vram {
+            0..=7 => Preset::Weak,
+            8..=9 => Preset::Performance,
+            10..=11 => Preset::Balanced,
+            12..=15 => Preset::Quality,
+            _ => Preset::Ultra,
+        };
+        if ram < 16 {
+            Preset::Weak
+        } else if ram < 32 {
+            by_card.lower()
+        } else {
+            by_card
+        }
+    }
+
+    fn lower(self) -> Preset {
+        match self {
+            Preset::Ultra => Preset::Quality,
+            Preset::Quality => Preset::Balanced,
+            Preset::Balanced => Preset::Performance,
+            _ => Preset::Weak,
+        }
+    }
+
     const ALL: [Preset; 5] = [Preset::Weak, Preset::Performance, Preset::Balanced, Preset::Quality, Preset::Ultra];
 
     /// Name and description (English, Arabic).
@@ -306,6 +340,29 @@ impl Settings {
         for (key, value) in set {
             self.game.insert(key.into(), value.into());
             self.pending_game.insert(key.into());
+        }
+        // The same choice for CNF, in its own settings: the screen's size, DLSS (frame generation
+        // by DLSS on RTX 40/50, CNF's own on older cards), Reflex, and lighter shadows and fog
+        // in the two lightest sets. The rest stays the game's own.
+        let light = matches!(preset, Preset::Weak | Preset::Performance);
+        let mode = match preset {
+            Preset::Weak | Preset::Performance => "performance",
+            Preset::Balanced => "balanced",
+            Preset::Quality | Preset::Ultra => "quality",
+        };
+        let shadow = |low: &'static str| if light { low } else { "default" };
+        for (key, value) in [
+            ("resolution", hardware::cnf_resolution(hardware::get().screen)),
+            ("upscaler", if amd { "off" } else { "dlss" }),
+            ("upscaler_mode", if amd { "default" } else { mode }),
+            ("frame_generation", if amd { "off" } else { "2x" }),
+            ("frame_generator", if fg_dlss { "dlss" } else { "mvfg" }),
+            ("reflex", if amd { "default" } else { "on" }),
+            ("directional_shadow_quality", shadow("medium")),
+            ("local_shadow_quality", shadow("low")),
+            ("volumetrics_quality", shadow("low")),
+        ] {
+            self.cnf_game.insert(key.into(), value.into());
         }
         let weak = preset == Preset::Weak;
         for (key, on) in [
@@ -1735,6 +1792,23 @@ fn detect_gpu_once() -> Option<(Gpu, String)> {
     None
 }
 
+/// The card, its memory, the RAM and the screen, as one line.
+fn hardware_line(l: &str) -> String {
+    let hw = hardware::get();
+    let card = detect_gpu().map(|(_, n)| n).unwrap_or_else(|| tr(l, "Card not known", "البطاقة غير معروفة"));
+    let mut parts = vec![card];
+    if let Some(v) = hw.vram_gb {
+        parts.push(tr(l, &format!("{v} GB card memory"), &format!("ذاكرة البطاقة {v} غيغابايت")));
+    }
+    if let Some(r) = hw.ram_gb {
+        parts.push(tr(l, &format!("{r} GB RAM"), &format!("الذاكرة {r} غيغابايت")));
+    }
+    if let Some((w, h)) = hw.screen {
+        parts.push(tr(l, &format!("screen {w}x{h}"), &format!("الشاشة {w}x{h}")));
+    }
+    parts.join(" · ")
+}
+
 /// A path inside the Sunline folder (next to Sunline.exe), so the folder can live anywhere.
 fn here(rel: &str) -> String {
     std::env::current_exe()
@@ -1861,6 +1935,11 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.load_bg(ctx);
         let running = self.progress.lock().unwrap().running;
+        // Once: the preset for this PC's card, RAM and screen, for both engines.
+        if !running && !self.s.hw_preset_applied && self.s.gpu_confirmed {
+            self.s.apply_preset(Preset::for_this_pc());
+            self.s.hw_preset_applied = true;
+        }
         egui::TopBottomPanel::top("top").frame(egui::Frame::none().fill(Color32::from_rgb(14, 12, 24)).inner_margin(egui::Margin { left: 12.0, right: 12.0, top: 12.0, bottom: 6.0 })).show(ctx, |ui| {
             // Header: the user's own picture if chosen, else a gradient band.
             let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 68.0), egui::Sense::hover());
@@ -1910,6 +1989,18 @@ impl eframe::App for App {
                     if self.page != Page::Setup && !(self.s.build == Build::Nvidia && self.s.gpu == Gpu::Amd) {
                         ui.add_enabled_ui(!running, |ui| {
                             ui.menu_button(tr(&l, "Presets", "إعدادات جاهزة"), |ui| {
+                                let best = Preset::for_this_pc();
+                                ui.label(RichText::new(hardware_line(&l)).small().color(Color32::GRAY));
+                                let (en, ar, den, dar) = best.text();
+                                if ui
+                                    .button(RichText::new(tr(&l, &format!("★ Recommended for this PC: {en}"), &format!("★ الموصى به لجهازك: {ar}"))).strong())
+                                    .on_hover_text(tr_wrap(&l, den, dar, 46))
+                                    .clicked()
+                                {
+                                    self.s.apply_preset(best);
+                                    ui.close_menu();
+                                }
+                                ui.separator();
                                 for preset in Preset::ALL {
                                     let (en, ar, den, dar) = preset.text();
                                     if ui.button(tr(&l, en, ar)).on_hover_text(tr_wrap(&l, den, dar, 46)).clicked() {
