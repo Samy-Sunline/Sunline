@@ -37,7 +37,7 @@ rem Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files, from t
 set "BIN=%REPO%\target\release"
 if exist "%DARNER%\target\release\D3D12" robocopy "%DARNER%\target\release\D3D12" "%BIN%\D3D12" /e /njh /njs /nfl /ndl >nul
 if exist "%DARNER%\nvidia-sdk\Streamline\bin\x64" robocopy "%DARNER%\nvidia-sdk\Streamline\bin\x64" "%BIN%\dlss" /e /njh /njs /nfl /ndl >nul
-echo %COMMIT% c2> sunline-build.txt
+echo %COMMIT% c3> sunline-build.txt
 echo built>> "%OUT%"
 popd
 echo === Done. Press PLAY in Sunline ===

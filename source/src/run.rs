@@ -363,6 +363,40 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         game_settings::cnf_console(&s.game).into(),
         "--execute".into(),
     ];
+    // Shaders before the game: once CNF has a list of the pipelines earlier sessions
+    // made, a hidden preload run makes them all with its progress here, then the game
+    // opens at its menu with no bar. Run again when the build, the settings or the list change.
+    if let Some(size) = cnf_pipeline_list() {
+        let mut key = format!("{CNF_COMMIT}|{size}|{chosen:?}|");
+        for (k, v) in &env {
+            key.push_str(&format!("{k}={v};"));
+        }
+        let mark = Path::new(&repo).join("sunline-preloaded.txt");
+        if std::fs::read_to_string(&mark).ok().as_deref() != Some(key.as_str()) {
+            let mut pre = env.clone();
+            // Only LARP_PRELOAD is added: CNF names its saved pipelines after the other
+            // LARP_ settings, so any other change would make the game build them again.
+            pre.insert("LARP_PRELOAD".into(), "1".into());
+            let ok = run_step(
+                &tr(&l, "CNF: building the shaders before the game", "CNF: بناء الشيدرز قبل اللعبة"),
+                &exe,
+                &args,
+                &repo,
+                &pre,
+                Some(&PathBuf::from(&s.logs_dir).join("cnf-preload.log")),
+                progress,
+                slot,
+                ctx,
+            );
+            if !ok {
+                return false;
+            }
+            // The run may have grown the list: the key takes its size after it.
+            let key = key.replacen(&format!("|{size}|"), &format!("|{}|", cnf_pipeline_list().unwrap_or(size)), 1);
+            let _ = std::fs::write(&mark, key);
+        }
+        env.insert("SUNLINE_QUIET_HOLD".into(), "1".into());
+    }
     run_step(
         &tr(&l, "CNF: the game (the first start builds its shaders)", "CNF: اللعبة (أول تشغيل يبني الشيدرز)"),
         &exe,
@@ -374,6 +408,27 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         slot,
         ctx,
     )
+}
+
+/// The size of CNF's list of the pipelines earlier sessions made
+/// (`%LOCALAPPDATA%\\larp\\cache\\pipelines\\...\\created-pipelines.bin`), if there is one.
+fn cnf_pipeline_list() -> Option<u64> {
+    fn find(dir: &Path, depth: u8) -> Option<u64> {
+        for e in std::fs::read_dir(dir).ok()?.flatten() {
+            let p = e.path();
+            if p.file_name().is_some_and(|n| n == "created-pipelines.bin") {
+                return std::fs::metadata(&p).ok().map(|m| m.len()).filter(|&n| n > 64);
+            }
+            if depth > 0 && p.is_dir() {
+                if let Some(n) = find(&p, depth - 1) {
+                    return Some(n);
+                }
+            }
+        }
+        None
+    }
+    let local = std::env::var("LOCALAPPDATA").ok()?;
+    find(&Path::new(&local).join("larp").join("cache").join("pipelines"), 3)
 }
 
 /// Copies a folder and everything in it.
@@ -466,7 +521,7 @@ pub(crate) fn darner_key(k: &str) -> String {
 /// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16e";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
-pub(crate) const CNF_COMMIT: &str = "9b3d8db98e5dfaf9c646808f9e05158765c2f9dc c2";
+pub(crate) const CNF_COMMIT: &str = "9b3d8db98e5dfaf9c646808f9e05158765c2f9dc c3";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
