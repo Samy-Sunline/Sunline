@@ -2186,6 +2186,15 @@ impl eframe::App for App {
 
     fn on_exit(&mut self) {
         let _ = self.s.save();
+        // A game still loading its shaders has no window yet: closing Sunline ends it too,
+        // instead of leaving it to show up later on its own.
+        let (running, started) = {
+            let p = self.progress.lock().unwrap();
+            (p.running, p.game_started)
+        };
+        if running && !started {
+            self.stop();
+        }
     }
 }
 
