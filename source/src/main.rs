@@ -181,6 +181,7 @@ enum Preset {
     Weak,
     Performance,
     Balanced,
+    SeriesS,
     Quality,
     Ultra,
 }
@@ -216,7 +217,7 @@ impl Preset {
         }
     }
 
-    const ALL: [Preset; 5] = [Preset::Weak, Preset::Performance, Preset::Balanced, Preset::Quality, Preset::Ultra];
+    const ALL: [Preset; 6] = [Preset::Weak, Preset::Performance, Preset::Balanced, Preset::SeriesS, Preset::Quality, Preset::Ultra];
 
     /// Name and description (English, Arabic).
     fn text(self) -> (&'static str, &'static str, &'static str, &'static str) {
@@ -230,6 +231,9 @@ impl Preset {
             Preset::Balanced => ("Balanced", "متوازن",
                 "Series S at 1280x720 with DLSS Quality, the game's detail with shadows at 1536, light estimate with reflections, frame generation.",
                 "Series S بدقة 1280x720 مع DLSS الجودة، وتفاصيل اللعبة الأصلية مع ظلال 1536، وإضاءة تقديرية مع انعكاسات، وتوليد الإطارات."),
+            Preset::SeriesS => ("Series S", "Series S",
+                "As the Xbox Series S: the game in its Series S mode with all its own settings (none of ours lighter), a 1920x1080 picture from 1280x720 with DLSS Quality, frame generation.",
+                "مثل جهاز Xbox Series S: اللعبة في وضع Series S بكل إعداداتها الأصلية (دون أي تخفيف من عندنا)، وصورة 1920x1080 تُرسم من 1280x720 مع DLSS الجودة، وتوليد الإطارات."),
             Preset::Quality => ("Quality", "الجودة",
                 "Series X at 2560x1440 with DLSS Balanced, the game's own engine settings, brighter light estimate, frame generation.",
                 "Series X بدقة 2560x1440 مع DLSS المتوازن، وإعدادات المحرك الأصلية للعبة، وإضاءة تقديرية أفتح، وتوليد الإطارات."),
@@ -316,6 +320,13 @@ impl Settings {
                 ("VICTORY_LOD_SCALE", ""), ("VICTORY_LOW_SHADOWS", "1536"), ("VICTORY_LOW_VOLUMETRIC", ""), ("VICTORY_SMALL_CULL", "1.5"),
                 ("VICTORY_VEHICLE_LOD_BIAS", ""), ("VICTORY_TREE_QUALITY", ""), ("VICTORY_GRASS_SHADOWS", ""), ("VICTORY_SHADOW_EXTRAS", ""),
             ],
+            Preset::SeriesS => vec![
+                ("VICTORY_MENU_CONSOLE", "series-s"), ("VICTORY_MENU_S_RES", "720"), ("VICTORY_MENU_DLSS", dlss("quality")),
+                ("VICTORY_AMBIENT", "1"), ("VICTORY_AMBIENT_SPECULAR", "1"), ("VICTORY_AMBIENT_AIR", "1"), ("VICTORY_WATER_LIGHT", ""),
+                ("VICTORY_MENU_FPS", "120"),
+                ("VICTORY_LOD_SCALE", ""), ("VICTORY_LOW_SHADOWS", ""), ("VICTORY_LOW_VOLUMETRIC", ""), ("VICTORY_SMALL_CULL", ""),
+                ("VICTORY_VEHICLE_LOD_BIAS", ""), ("VICTORY_TREE_QUALITY", ""), ("VICTORY_GRASS_SHADOWS", ""), ("VICTORY_SHADOW_EXTRAS", ""),
+            ],
             Preset::Quality => vec![
                 ("VICTORY_MENU_CONSOLE", console(true)), ("VICTORY_MENU_RES", "1440"), ("VICTORY_MENU_S_RES", "720"),
                 ("VICTORY_MENU_DLSS", dlss("balanced")),
@@ -348,11 +359,12 @@ impl Settings {
         let mode = match preset {
             Preset::Weak | Preset::Performance => "performance",
             Preset::Balanced => "balanced",
-            Preset::Quality | Preset::Ultra => "quality",
+            Preset::SeriesS | Preset::Quality | Preset::Ultra => "quality",
         };
         let shadow = |low: &'static str| if light { low } else { "default" };
         for (key, value) in [
-            ("resolution", hardware::cnf_resolution(hardware::get().screen)),
+            // Series S shows 1920x1080, whatever the screen.
+            ("resolution", if preset == Preset::SeriesS { "1920x1080" } else { hardware::cnf_resolution(hardware::get().screen) }),
             ("upscaler", if amd { "off" } else { "dlss" }),
             ("upscaler_mode", if amd { "default" } else { mode }),
             ("frame_generation", if amd { "off" } else { "2x" }),
