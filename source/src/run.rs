@@ -1,0 +1,640 @@
+//! Running the engines: a step with its log and progress, Darner's and CNF's runs, the page
+//! file check, and the setup and lab scripts.
+
+use super::*;
+
+/// One step of a start: `prog args` in `cwd`, its lines read for the progress
+/// bar and written to `tee` (if given). Whether to go on (false: it could not
+/// start, or the user stopped it).
+pub(crate) fn run_step(
+    name: &str,
+    prog: &Path,
+    args: &[String],
+    cwd: &Path,
+    env: &BTreeMap<String, String>,
+    tee: Option<&Path>,
+    progress: &Arc<Mutex<Progress>>,
+    slot: &Arc<Mutex<Option<Child>>>,
+    ctx: &egui::Context,
+) -> bool {
+    {
+        let mut p = progress.lock().unwrap();
+        p.phase = name.to_string();
+        p.done = 0;
+        p.total = 0;
+        p.line.clear();
+        p.log.push(format!("== {name}"));
+    }
+    ctx.request_repaint();
+    let mut cmd = Command::new(prog);
+    cmd.args(args).current_dir(cwd).envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let mut starting = progress.lock().unwrap();
+    if starting.stopped {
+        return false;
+    }
+    let mut file = tee.and_then(|path| std::fs::OpenOptions::new().create(true).append(true).open(path).ok());
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            starting.line = format!("{}: {e}", prog.display());
+            if let Some(file) = file.as_mut() {
+                let _ = writeln!(file, "{}", starting.line);
+            }
+            return false;
+        }
+    };
+    let out = child.stdout.take();
+    let err = child.stderr.take();
+    *slot.lock().unwrap() = Some(child);
+    drop(starting);
+    let file = Arc::new(Mutex::new(file));
+    let pump = |stream: Option<Box<dyn Read + Send>>| {
+        let (progress, ctx, file) = (progress.clone(), ctx.clone(), file.clone());
+        std::thread::spawn(move || {
+            let Some(mut stream) = stream else { return };
+            let mut buf = [0u8; 4096];
+            let mut cur = String::new();
+            while let Ok(n) = stream.read(&mut buf) {
+                if n == 0 {
+                    break;
+                }
+                for ch in String::from_utf8_lossy(&buf[..n]).chars() {
+                    if ch == '\r' || ch == '\n' {
+                        if !cur.trim().is_empty() {
+                            take_line(&progress, &cur);
+                            if let Some(f) = file.lock().unwrap().as_mut() {
+                                let _ = writeln!(f, "{cur}");
+                            }
+                            ctx.request_repaint();
+                        }
+                        cur.clear();
+                    } else {
+                        cur.push(ch);
+                    }
+                }
+            }
+        })
+    };
+    let a = pump(out.map(|o| Box::new(o) as Box<dyn Read + Send>));
+    let b = pump(err.map(|e| Box::new(e) as Box<dyn Read + Send>));
+    let status = loop {
+        let mut g = slot.lock().unwrap();
+        match g.as_mut() {
+            Some(c) => match c.try_wait() {
+                Ok(Some(st)) => break Some(st),
+                Ok(None) => {}
+                Err(_) => break None,
+            },
+            None => break None,
+        }
+        drop(g);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    };
+    *slot.lock().unwrap() = None;
+    let _ = (a.join(), b.join());
+    if let Some(exit) = status {
+        let ended = format!("{name} ({exit})");
+        if !exit.success() {
+            progress.lock().unwrap().line = ended.clone();
+        }
+        if let Some(file) = file.lock().unwrap().as_mut() {
+            let _ = writeln!(file, "{ended}");
+        }
+    }
+    ctx.request_repaint();
+    status.is_some_and(|exit| exit.success())
+}
+
+/// The Darner start: Microsoft's D3D12 runtime (its script), NVIDIA's DLSS files (its script,
+/// once), then `darner.exe play` itself, which carries Darner's tested settings, makes every
+/// shader on the first start of a new build, and reads the F1 menu's file Sunline writes. Our
+/// patches and the engine's quality settings go in as `--set` (they win over the menu's file).
+pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &Arc<Mutex<Option<Child>>>, ctx: &egui::Context) -> bool {
+    let l = s.lang.clone();
+    let repo = PathBuf::from(s.nv_repo.trim());
+    let exe = PathBuf::from(s.victory_exe());
+    if !exe.is_file() {
+        progress.lock().unwrap().log.push(tr(&l, "The engine is not built yet: Files > Set up.", "المحرك غير مبني بعد: الملفات > إعداد."));
+        return false;
+    }
+    // darner.exe itself: Task Manager shows "Sunline Engine" from its version resource (our patch), and the
+    // display driver keeps its shader cache, which it keys on the program's path. An earlier copy goes.
+    let _ = std::fs::remove_file(exe.with_file_name("Sunline Engine.exe"));
+    if let Some(warning) = (mode == "play" && !s.memory_ack).then(|| memory_guard(&l)).flatten() {
+        let mut p = progress.lock().unwrap();
+        p.log.push(warning.clone());
+        p.memory_warning = Some(warning);
+        p.stopped = true;
+        ctx.request_repaint();
+        return false;
+    }
+    let logs = PathBuf::from(&s.logs_dir);
+    let _ = std::fs::create_dir_all(&logs);
+    let log = logs.join("nvidia-run.log");
+    let _ = std::fs::remove_file(&log);
+    let mut env: BTreeMap<String, String> = BTreeMap::new();
+    let game_dir = if !s.game_dir.trim().is_empty() {
+        s.game_dir.trim().to_string()
+    } else {
+        Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
+    };
+    env.insert("DARNER_GAME_DIR".into(), game_dir);
+    if !s.nv_cache.trim().is_empty() {
+        env.insert("DARNER_CACHE_DIR".into(), s.nv_cache.trim().into());
+    }
+    let streamline = repo.join("nvidia-sdk").join("Streamline").join("bin").join("x64");
+    env.insert("DARNER_STREAMLINE_DIR".into(), streamline.to_string_lossy().into_owned());
+    let ps = PathBuf::from("powershell");
+    let script = |name: &str| -> Vec<String> {
+        vec![
+            "-NoProfile".into(),
+            "-ExecutionPolicy".into(),
+            "Bypass".into(),
+            "-File".into(),
+            repo.join("scripts").join(name).to_string_lossy().into_owned(),
+        ]
+    };
+    if !run_step(&tr(&l, "Checking Microsoft's D3D12 runtime", "التحقق من مكتبة D3D12"), &ps, &script("get-d3d12.ps1"), &repo, &env, Some(&log), progress, slot, ctx) {
+        return false;
+    }
+    if !streamline.is_dir()
+        && !run_step(&tr(&l, "Downloading NVIDIA's DLSS files (once, ~70 MB)", "تنزيل ملفات DLSS من NVIDIA (مرة واحدة)"), &ps, &script("get-nvidia-sdks.ps1"), &repo, &env, Some(&log), progress, slot, ctx)
+    {
+        return false;
+    }
+    // MFG Unlocker (RTX 20/30): shipped beside Sunline (nothing is downloaded).
+    let mfg = PathBuf::from(here("mfg-unlocker"));
+    let mfg_dll = mfg.join("MFGUnlocker.dll");
+    if mode == "all" {
+        return run_step(&tr(&l, "Building all shaders", "بناء كل الشيدرز"), &exe, &["preload".into()], &repo, &env, Some(&log), progress, slot, ctx);
+    }
+    // Every shader made before the first start of each build (about 10 minutes, once): with
+    // Sunline's own cache folder darner.exe does not do it by itself, and the first session of
+    // p15 stopped 68 times for over half a second (up to 5 s) while the world's pipelines were
+    // made as it played.
+    let preloaded = Path::new(s.nv_cache.trim()).join("sunline-preloaded.txt");
+    // `--all`: every pipeline the game is known to make, not only those earlier runs drew with
+    // (with only those, the second session still stopped 16 times for 1.1-1.3 s in new places).
+    let mark = format!("{NV_SHADERS} all");
+    if !s.nv_cache.trim().is_empty() && std::fs::read_to_string(&preloaded).map(|t| t.trim() != mark).unwrap_or(true) {
+        if !run_step(&tr(&l, "Building every shader before the game (once per update, 10-30 minutes)", "بناء كل الشيدرز قبل اللعبة (مرة واحدة بعد كل تحديث، من 10 إلى 30 دقيقة)"), &exe, &["preload".into(), "--all".into()], &repo, &env, Some(&log), progress, slot, ctx) {
+            return false;
+        }
+        let _ = std::fs::create_dir_all(s.nv_cache.trim());
+        let _ = std::fs::write(&preloaded, &mark);
+    }
+    // The F1 menu's file: Sunline's picture choices, read by darner.exe at the start.
+    if let Err(e) = s.write_menu() {
+        progress.lock().unwrap().log.push(format!("darner-settings.txt: {e}"));
+    }
+    let g = |k: &str| game_settings::value(&s.game, k).to_string();
+    let series_s = g("VICTORY_MENU_CONSOLE") == "series-s";
+    let dlss = match g("VICTORY_MENU_DLSS").as_str() {
+        d @ ("dlaa" | "quality" | "balanced" | "performance" | "ultraperformance" | "off") => d.to_string(),
+        _ => "quality".into(),
+    };
+    let mut args: Vec<String> = vec!["play".into(), s.game_exe.clone()];
+    if series_s {
+        args.push("--series-s".into());
+    }
+    let res = g("VICTORY_MENU_RES");
+    if matches!(res.as_str(), "1440" | "1080to1440" | "4k") {
+        args.extend(["--res".into(), res]);
+    }
+    args.extend(["--dlss".into(), dlss.clone()]);
+    let fg = g("VICTORY_MENU_FRAMEGEN");
+    if dlss != "off" && matches!(fg.as_str(), "2" | "3" | "4" | "5" | "6") {
+        args.extend(["--framegen".into(), fg]);
+        let fg_type = g("VICTORY_MENU_FG_TYPE");
+        if matches!(fg_type.as_str(), "auto" | "dlss" | "fsr" | "fsr4") {
+            args.extend(["--fg-type".into(), fg_type]);
+        }
+    }
+    let fps = g("VICTORY_MENU_FPS");
+    if fps.parse::<u32>().is_ok_and(|f| (1..=1000).contains(&f)) {
+        args.extend(["--fps".into(), fps]);
+    }
+    let mut set = |k: &str, v: &str| args.extend(["--set".into(), format!("{}={v}", darner_key(k))]);
+    for (k, v) in game_settings::fixed(&s.patches) {
+        set(k, v);
+    }
+    let warn = s.drain_warn.then_some(s.drain_warn_min);
+    for (k, v) in game_settings::drain_env(s.drain_on, s.drain_mode, warn, s.drain_shader_min) {
+        set(k, &v);
+    }
+    for (k, v) in game_settings::engine_quality(&s.game) {
+        set(k, &v);
+    }
+    if g("VICTORY_MFG_UNLOCKER") != "0" && mfg_dll.is_file() {
+        let card = detect_gpu().map(|(_, n)| n).unwrap_or_default();
+        if g("VICTORY_MFG_UNLOCKER") == "1" || card.contains("RTX 20") || card.contains("RTX 30") {
+            set("DARNER_MFG_UNLOCKER", "1");
+            set("DARNER_MFG_UNLOCKER_DLL", &mfg_dll.to_string_lossy());
+        }
+    }
+    for pair in s.extra.split_whitespace() {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k.starts_with("VICTORY_") || k.starts_with("DARNER_") {
+                set(k, v);
+            }
+        }
+    }
+    run_step(
+        &tr(&l, "Preparing shaders and starting the game", "تجهيز الشيدرز وتشغيل اللعبة"),
+        &exe,
+        &args,
+        &repo,
+        &env,
+        Some(&log),
+        progress,
+        slot,
+        ctx,
+    )
+}
+
+/// Plays with CNF (larp): `larp.exe run <game> --console … --execute`, the picture settings as
+/// `LARP_*` switches ([`game_settings::cnf_env`]). Its log goes to logs\cnf-run.log.
+pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &Arc<Mutex<Option<Child>>>, ctx: &egui::Context) -> bool {
+    let l = s.lang.clone();
+    let repo = PathBuf::from(s.cnf_repo.trim());
+    let exe = PathBuf::from(s.victory_exe());
+    if !exe.is_file() {
+        progress.lock().unwrap().log.push(tr(&l, "CNF is not built yet: press Build.", "CNF غير مبني بعد: اضغط «ابنِه الآن»."));
+        return false;
+    }
+    if mode != "play" {
+        // CNF builds its shaders at the first start itself, while the game waits.
+        return true;
+    }
+    if let Some(warning) = (!s.memory_ack).then(|| memory_guard(&l)).flatten() {
+        let mut p = progress.lock().unwrap();
+        p.log.push(warning.clone());
+        p.memory_warning = Some(warning);
+        p.stopped = true;
+        ctx.request_repaint();
+        return false;
+    }
+    // NVIDIA: CNF wants the driver's shader heap for larp.exe raised (else the card can be
+    // removed, 0x887A0005). Set once, through Windows' administrator prompt.
+    if s.gpu == Gpu::Nvidia {
+        let mut q = Command::new(&exe);
+        q.arg("nv-profile").stdin(Stdio::null()).stderr(Stdio::null());
+        #[cfg(windows)]
+        q.creation_flags(CREATE_NO_WINDOW);
+        let said = q.output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+        if said.contains("not set") {
+            let card = detect_gpu().map(|(_, n)| n).unwrap_or_default();
+            let mb = if ["4070", "4080", "4090", "5070", "5080", "5090", "3060", "3080 Ti", "3090", "7900", "9070"].iter().any(|c| card.contains(c)) { 2048 } else { 1024 };
+            progress.lock().unwrap().log.push(tr(&l, &format!("CNF: setting NVIDIA's shader heap to {mb} MB (accept the administrator prompt)"), &format!("CNF: ضبط ذاكرة الشيدرز في تعريف NVIDIA على {mb} ميغابايت (وافق على طلب صلاحيات المسؤول)")));
+            let arg = format!(
+                "Start-Process -Wait -Verb RunAs -FilePath '{}' -ArgumentList 'nv-profile','--mb','{mb}'",
+                exe.display()
+            );
+            let mut e = Command::new("powershell");
+            e.args(["-NoProfile", "-Command", &arg]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            #[cfg(windows)]
+            e.creation_flags(CREATE_NO_WINDOW);
+            let _ = e.status();
+        }
+    }
+    // The saves: Darner's go over once, so both engines start from the same place.
+    let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
+    let theirs = local.join("larp").join("data").join("7952987A");
+    let ours = darner_home().join("data").join("7952987A");
+    if !theirs.exists() && ours.is_dir() {
+        let _ = copy_tree(&ours, &theirs);
+        progress.lock().unwrap().log.push(tr(&l, "CNF: the saves were copied from the other engine", "CNF: نُسخت ملفات الحفظ من المحرك الآخر"));
+    }
+    let logs = PathBuf::from(&s.logs_dir);
+    let _ = std::fs::create_dir_all(&logs);
+    let log = logs.join("cnf-run.log");
+    let _ = std::fs::remove_file(&log);
+    let game_dir = if !s.game_dir.trim().is_empty() {
+        s.game_dir.trim().to_string()
+    } else {
+        Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
+    };
+    let mut env: BTreeMap<String, String> = BTreeMap::new();
+    env.insert("LARP_GAME_DIR".into(), game_dir);
+    for (k, v) in game_settings::cnf_env(&s.game) {
+        env.insert(k.into(), v);
+    }
+    for (k, v) in game_settings::cnf_patches(&s.patches) {
+        env.insert(k.into(), v.into());
+    }
+    // Our RAM drain, ported to CNF (patch c2).
+    let warn = s.drain_warn.then_some(s.drain_warn_min);
+    for (k, v) in game_settings::cnf_drain_env(s.drain_on, s.drain_mode, warn, s.drain_shader_min) {
+        env.insert(k, v);
+    }
+    // CNF's F10 options: into its settings.ini (a switch would fix them against F10).
+    let ini = cnf_settings::file();
+    let mut chosen = s.cnf_game.clone();
+    if chosen.is_empty() {
+        chosen.extend(game_settings::cnf_seed(&s.game).into_iter().map(|(k, v)| (k.to_owned(), v)));
+    }
+    let old = std::fs::read_to_string(&ini).unwrap_or_default();
+    if let Some(dir) = ini.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Err(e) = std::fs::write(&ini, cnf_settings::write(&old, &chosen)) {
+        progress.lock().unwrap().log.push(format!("settings.ini: {e}"));
+    }
+    let mfg = PathBuf::from(here("mfg-unlocker")).join("MFGUnlocker.dll");
+    if game_settings::value(&s.game, "VICTORY_MFG_UNLOCKER") == "1" {
+        env.insert("LARP_MFG_UNLOCKER".into(), "1".into());
+        if mfg.is_file() {
+            env.insert("LARP_MFG_UNLOCKER_DLL".into(), mfg.to_string_lossy().into_owned());
+        }
+    }
+    for pair in s.extra.split_whitespace() {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k.starts_with("LARP_") {
+                env.insert(k.into(), v.into());
+            }
+        }
+    }
+    let args: Vec<String> = vec![
+        "run".into(),
+        s.game_exe.clone(),
+        "--console".into(),
+        game_settings::cnf_console(&s.game).into(),
+        "--execute".into(),
+    ];
+    run_step(
+        &tr(&l, "CNF: the game (the first start builds its shaders)", "CNF: اللعبة (أول تشغيل يبني الشيدرز)"),
+        &exe,
+        &args,
+        &repo,
+        &env,
+        Some(&log),
+        progress,
+        slot,
+        ctx,
+    )
+}
+
+/// Copies a folder and everything in it.
+pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let target = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            copy_tree(&e.path(), &target)?;
+        } else {
+            std::fs::copy(e.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+/// Starts setup\fix-pagefile.ps1 elevated (Windows asks the player for administrator rights).
+pub(crate) fn fix_pagefile(l: &str) -> String {
+    let Some(script) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("setup").join("fix-pagefile.ps1"))) else {
+        return tr(l, "fix-pagefile.ps1 not found", "لم يُعثر على fix-pagefile.ps1");
+    };
+    if !script.is_file() {
+        return tr(l, "setup\\fix-pagefile.ps1 not found", "لم يُعثر على setup\\fix-pagefile.ps1");
+    }
+    let arg = format!(
+        "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{}\"'",
+        script.display()
+    );
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-Command", &arg]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    match cmd.spawn() {
+        Ok(_) => tr(l, "Page file fix started: accept the administrator prompt, then restart the PC.", "بدأ إصلاح ملف التبديل: وافق على طلب المسؤول، وبعدها أعد تشغيل الجهاز."),
+        Err(e) => format!("{}: {e}", tr(l, "Could not start the page file fix", "تعذّر بدء إصلاح ملف الترحيل")),
+    }
+}
+
+/// Long sessions reach about 52 GB of commit (game plus the rest of the PC). When Windows cannot
+/// grow commit that far (page file fixed and small, or its drive full) the game ends without a
+/// message. Returns a warning when the most commit this PC can reach is under 64 GB, or a page
+/// file's drive has under 20 GB free. Asks Windows through PowerShell; any failure: no warning.
+pub(crate) fn memory_guard(l: &str) -> Option<String> {
+    let q = "$c=Get-CimInstance Win32_ComputerSystem; $ram=[math]::Round($c.TotalPhysicalMemory/1GB);\
+             $max=0; $low=@(); foreach($p in Get-CimInstance Win32_PageFileUsage){ $d=$p.Name.Substring(0,2);\
+             $s=Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $p.Name };\
+             $free=[math]::Round((Get-PSDrive $d.Substring(0,1)).Free/1GB);\
+             if($c.AutomaticManagedPagefile -or -not $s -or $s.MaximumSize -eq 0){ $max+=[math]::Min(3*$ram,$p.AllocatedBaseSize/1024+$free) } else { $max+=[math]::Min($s.MaximumSize/1024,$p.AllocatedBaseSize/1024+$free) };\
+             if($free -lt 20){ $low+=$d } };\
+             \"$ram|$([math]::Round($max))|$($low -join ',')\"";
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-Command", q]).stdin(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = String::from_utf8_lossy(&cmd.output().ok()?.stdout).trim().to_string();
+    let (ram, pagefile, low) = memory_guard_parse(&out)?;
+    let limit = ram + pagefile;
+    let mut said = Vec::new();
+    if limit < 64 {
+        said.push(tr(l,
+            &format!("Warning: this PC can reach about {limit} GB of memory ({ram} GB RAM + {pagefile} GB page file); long sessions use up to ~52 GB plus other programs and the game can close. Set the page file to system managed or 32-64 GB on an SSD with room."),
+            &format!("تنبيه: يستطيع الجهاز الوصول إلى نحو {limit} غيغابايت من الذاكرة ({ram} ذاكرة RAM + {pagefile} ملف ترحيل)، والجلسات الطويلة تصل إلى ~52 غيغابايت مع البرامج الأخرى وقد تنهار اللعبة. اجعل حجم ملف الترحيل يديره النظام أو 32-64 غيغابايت على قرص SSD فيه مساحة.")));
+    }
+    if !low.is_empty() {
+        said.push(tr(l,
+            &format!("Warning: the page file's drive {low} has under 20 GB free; Windows cannot grow it and the game can close. Free some space there."),
+            &format!("تنبيه: قرص ملف الترحيل {low} فيه أقل من 20 غيغابايت متاحة، ولا يستطيع ويندوز تكبيره وقد تنهار اللعبة. حرّر مساحة فيه.")));
+    }
+    (!said.is_empty()).then(|| said.join("\n"))
+}
+
+/// "ram|pagefile_max|drives" from [`memory_guard`]'s PowerShell line, in GB.
+pub(crate) fn memory_guard_parse(out: &str) -> Option<(u64, u64, String)> {
+    let mut it = out.lines().last()?.split('|');
+    let ram = it.next()?.trim().parse().ok()?;
+    let pagefile = it.next()?.trim().parse().ok()?;
+    let low = it.next().unwrap_or("").trim().to_string();
+    (ram > 0).then_some((ram, pagefile, low))
+}
+
+/// A switch's name as darner.exe reads it (`VICTORY_X` is `DARNER_X`).
+pub(crate) fn darner_key(k: &str) -> String {
+    match k.strip_prefix("VICTORY_") {
+        Some(rest) => format!("DARNER_{rest}"),
+        None => k.to_string(),
+    }
+}
+
+/// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
+pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16e";
+/// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
+pub(crate) const CNF_COMMIT: &str = "4541604a9aa32f54101c064ce861c33b7eae4ca8 c2";
+/// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
+/// shaders built for p16 stay (no new preload).
+pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
+
+/// The performance lab (setup\\lab.bat) in a window of its own.
+pub(crate) fn run_lab(repo: &str, game_exe: &str, cache: &str, quick: bool) {
+    if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
+        let bat = dir.join("setup").join("lab.bat");
+        let _ = Command::new("cmd")
+            .arg("/c").arg("start").arg("").arg(bat)
+            .arg(repo).arg(game_exe).arg(if cache.is_empty() { "-" } else { cache })
+            .arg(if quick { "quick" } else { "full" })
+            .spawn();
+    }
+}
+
+pub(crate) fn run_setup(file: &str, args: &[String]) {
+    if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
+        let bat = dir.join("setup").join(file);
+        let mut c = Command::new("cmd");
+        c.arg("/c").arg("start").arg("").arg(bat);
+        // The folders go as SUNLINE_ARG1, SUNLINE_ARG2: a quoted one with a space beside the
+        // quoted script made cmd drop the outer quotes, and the window closed at once.
+        for (i, a) in args.iter().enumerate() {
+            c.env(format!("SUNLINE_ARG{}", i + 1), a);
+        }
+        let _ = c.spawn();
+    }
+}
+
+pub(crate) fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
+    let mut p = progress.lock().unwrap();
+    let t = line.trim();
+    // darner.exe says where the title was mapped once the game itself starts.
+    if t == "Shaders ready. Starting the game." || t.starts_with("mapped at ") {
+        p.game_started = true;
+        p.line.clear();
+    }
+    // "[####----] 1234/3388 36.4%  left ..." from the progress bar
+    if let Some(rest) = t.strip_prefix('[') {
+        if let Some((_, after)) = rest.split_once("] ") {
+            if let Some((d, tot)) = after.split_whitespace().next().and_then(|f| f.split_once('/')) {
+                p.done = d.parse().unwrap_or(p.done);
+                p.total = tot.parse().unwrap_or(p.total);
+            }
+            p.line = after.to_string();
+            return;
+        }
+    }
+    // darner.exe preload: "1200 of 72265, 47 s" (pipelines) and
+    // "29 shaders in the cache, file 3 of 34 (8 %, ...)" (translation).
+    let pair = |x: &str| -> Option<(u64, u64)> {
+        let (d, rest) = x.split_once(" of ")?;
+        let d = d.trim().rsplit(' ').next()?.parse().ok()?;
+        let tot = rest.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
+        Some((d, tot))
+    };
+    let found = if let Some(i) = t.find("file ") { pair(&t[i + 5..]) } else if t.chars().next().is_some_and(|c| c.is_ascii_digit()) { pair(t) } else { None };
+    if let Some((d, tot)) = found {
+        if tot > 0 && d <= tot {
+            p.done = d as _;
+            p.total = tot as _;
+            p.line = t.to_string();
+            return;
+        }
+    }
+    // "N pipelines known, M made before (..), K bad; T to make, J processes"
+    if t.contains("pipelines known") {
+        // (Darner: "...; 19688 made before ..., 0 bad; 60855 to make, 10 processes")
+        if let Some(to) = t.split("; ").find(|x| x.contains("to make")).and_then(|x| x.split_whitespace().next()) {
+            p.total = to.parse().unwrap_or(0);
+            p.done = 0;
+        }
+    }
+    p.log.push(format!("   {t}"));
+    if p.log.len() > 300 {
+        p.log.drain(..100);
+    }
+}
+
+#[cfg(test)]
+mod memory_guard_tests {
+    use super::memory_guard_parse;
+    #[test]
+    fn parses_the_powershell_line() {
+        assert_eq!(memory_guard_parse("32|48|"), Some((32, 48, String::new())));
+        assert_eq!(memory_guard_parse("noise\n16|8|C:"), Some((16, 8, "C:".into())));
+        assert_eq!(memory_guard_parse(""), None);
+        assert_eq!(memory_guard_parse("0|0|"), None);
+    }
+}
+
+/// Free bytes on the drive that holds `dir` (or its nearest existing parent).
+fn free_bytes(dir: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetDiskFreeSpaceExW(dir: *const u16, free: *mut u64, total: *mut u64, all: *mut u64) -> i32;
+        }
+        let mut d = dir;
+        while !d.exists() {
+            d = d.parent()?;
+        }
+        let wide: Vec<u16> = d.as_os_str().encode_wide().chain([0]).collect();
+        let mut free = 0u64;
+        let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+        (ok != 0).then_some(free)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        None
+    }
+}
+
+fn on_path(exe: &str) -> bool {
+    let mut c = Command::new("where");
+    c.arg(exe).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    c.creation_flags(CREATE_NO_WINDOW);
+    c.status().is_ok_and(|s| s.success())
+}
+
+/// What a build needs before it starts: Git, Rust, the Visual Studio C++ tools,
+/// for CNF also dxc from the Windows SDK, and room on the drive. Each missing
+/// piece comes back as one line that says how to get it.
+pub(crate) fn tool_checks(build: Build, repo: &str, l: &str) -> Vec<String> {
+    let mut bad = Vec::new();
+    let home = std::env::var("USERPROFILE").unwrap_or_default();
+    if !on_path("git") && !Path::new(r"C:\Program Files\Git\cmd\git.exe").is_file() {
+        bad.push(tr(l, "Git is missing: winget install Git.Git", "Git غير مثبّت: winget install Git.Git"));
+    }
+    if !on_path("cargo") && !Path::new(&home).join(r".cargo\bin\cargo.exe").is_file() {
+        bad.push(tr(l, "Rust is missing: winget install Rustlang.Rustup", "Rust غير مثبّت: winget install Rustlang.Rustup"));
+    }
+    let vswhere = Path::new(r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe");
+    let vc = vswhere.is_file()
+        && Command::new(vswhere)
+            .args(["-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"])
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .is_ok_and(|o| !String::from_utf8_lossy(&o.stdout).trim().is_empty());
+    if !vc {
+        bad.push(tr(
+            l,
+            "The Visual Studio C++ tools are missing: install Visual Studio Build Tools with \"Desktop development with C++\"",
+            "أدوات C++ من Visual Studio غير مثبّتة: ثبّت Visual Studio Build Tools مع خيار «Desktop development with C++»",
+        ));
+    }
+    if build == Build::Cnf {
+        let kits = Path::new(r"C:\Program Files (x86)\Windows Kits\10\bin");
+        let dxc = std::fs::read_dir(kits).into_iter().flatten().flatten().any(|e| e.path().join(r"x64\dxc.exe").is_file()) || on_path("dxc");
+        if !dxc {
+            bad.push(tr(l, "dxc is missing: add the Windows 10/11 SDK in Visual Studio Build Tools", "مترجم الشيدرز dxc غير موجود: أضف Windows SDK من Visual Studio Build Tools"));
+        }
+    }
+    let need: u64 = if build == Build::Cnf { 25 } else { 20 };
+    if let Some(free) = free_bytes(Path::new(repo.trim())) {
+        if free < need << 30 {
+            bad.push(tr(
+                l,
+                &format!("Only {} GB free on the engine's drive: the build needs about {need} GB", free >> 30),
+                &format!("المساحة المتاحة على قرص المحرك {} غيغابايت فقط، والبناء يحتاج نحو {need} غيغابايت", free >> 30),
+            ));
+        }
+    }
+    bad
+}

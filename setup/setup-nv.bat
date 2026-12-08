@@ -7,6 +7,7 @@ set "ROOT=%~dp0.."
 set "REPO=%ROOT%\Darner"
 rem Sunline passes the folder set in its settings
 if not "%~1"=="" set "REPO=%~1"
+if defined SUNLINE_ARG1 set "REPO=%SUNLINE_ARG1%"
 set "COMMIT=aed329fad64cbb6f27219affd465728a5af74adf"
 set "PATCH=%ROOT%\patches\darner-ours.patch"
 set "LOGS=%ROOT%\logs"

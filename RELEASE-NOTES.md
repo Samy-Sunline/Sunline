@@ -2,7 +2,16 @@
 
 **Download `Sunline-v2.1.1.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick a preset, press PLAY.** Microsoft's D3D12 runtime, NVIDIA's DLSS / frame generation files and MFG Unlocker are in the zip (see `THIRD-PARTY-NOTICES.txt`).
 
-### Ne### New in this update (patch p16e)
+### New in this update
+- **Two engines, chosen on the home page:** Darner (DLSS, our patches, recommended) or CNF (built from its source, F10 menu in the game). The old engines are gone. CNF gets the Arabic translation, the RAM drain and the patches of ours it supports; its F10 settings are on the graphics pages.
+- **Last session:** the home page shows the last session of each engine side by side: time played, median fps, slowest tenth, stutters, RAM drains, errors and crashes, read from the run logs.
+- **Checks before a build:** Git, Rust, the Visual Studio C++ tools, dxc (CNF) and free disk space, each with how to get it.
+- **Save backups:** both engines' saves are copied before a build, an engine switch and a translation change (the last 10 are kept), with a restore button in Advanced → Files.
+- **Graphics pages:** changed options are marked, each page can be reset on its own, and graphics profiles can be saved and loaded by name.
+- **One Sunline at a time**, and a `Sunline-new.exe` placed beside it takes its place on the next start.
+- Arabic text rewritten in Modern Standard Arabic with consistent terms.
+
+### Earlier update (patch p16e)
 - **Arabic translation (new section):** Kindiboy's full Arabic translation (enmaworld.com) installed from inside Sunline. Sunline takes the installer from the project's own releases, checks it against its published checksum, and runs it; the translated videos (1.2 GB) are optional. Interface all in Arabic, or menus in English with dialogue and phone in Arabic. A progress bar shows the time left. The engine runs the translated game executable as the original one.
 - **RAM drain (new section, replaces menu music):** memory the game has not touched for a while goes back to Windows, so long sessions do not fill the RAM. During play, at the pause or the map (Start / View, Esc or the map key), or both. An on-screen note when RAM runs short, every 5 minutes to 2 hours (your choice). The log says how much each drain gave back.
 - **Graphics settings:** every option of the in-game F1 menu is now in Sunline too, on the same pages (picture, screen effects, lighting, memory, frame generation, display, stats panel, controls, advanced), plus our engine quality page.
@@ -11,7 +20,7 @@
 - The engine shows as **Sunline Engine** in Task Manager, its F1 menu says SUNLINE, and the NVIDIA shader cache is kept (the engine keeps its file name).
 - Settings survive an update: a setting that changed type no longer resets the rest.
 
-w in this update (patch p15)
+### Earlier update (patch p15)
 - **Engine moved to Darner** (VIctory-NVIDIA's new name, 2026-12-04): 629 changes since our last engine, among them faster shader translation (+13 % in its author's runs), texture uploads with a time limit a frame (+19 % walking, RTX 4090), the title's job threads at normal priority (heavy scenes 44.7 → 40.8 ms a frame), 1.5-2.4 GB less card memory for small textures, smoother DLSS frame generation, Reflex, the pipeline library no longer rebuilt for 80 minutes after an update, and smeared reflections fixed.
 - **Sunline starts `darner.exe play` directly**, with all of Darner's tested settings (the old launch script was missing more than 40 of them).
 - **Every shader built before the first start** of each build (10-30 minutes, once, with a progress bar). Measured here: stops longer than a quarter second went from 24 to 5 in a session, the longest from 3.8 s to 0.35 s, waits for a new shader from 16 to 1.
