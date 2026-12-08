@@ -1,4 +1,4 @@
-name: Rebuild the release zip (p16e)
+name: Rebuild the release zip (p16e, CNF c7)
 
 on:
   workflow_dispatch:
@@ -66,7 +66,8 @@ jobs:
           Copy-Item source/target/release/sunline.exe "$s/Sunline.exe" -Force
           Remove-Item "$s/patches/nv-ours.patch" -ErrorAction SilentlyContinue
           Copy-Item patches/darner-ours.patch "$s/patches/darner-ours.patch" -Force
-          foreach ($f in 'setup-nv.bat', 'build-progress.ps1', 'lab.ps1', 'lab.bat', 'fix-pagefile.ps1') { Copy-Item "setup/$f" "$s/setup/$f" -Force }
+          Copy-Item patches/cnf-ours.patch "$s/patches/cnf-ours.patch" -Force
+          foreach ($f in 'setup-nv.bat', 'setup-cnf.bat', 'build-progress.ps1', 'lab.ps1', 'lab.bat', 'fix-pagefile.ps1') { Copy-Item "setup/$f" "$s/setup/$f" -Force }
           Copy-Item README.md, RELEASE-NOTES.md $s -Force
           if (Test-Path "$s/launcher.json") { throw 'launcher.json must not be in the zip' }
           Push-Location pkg
