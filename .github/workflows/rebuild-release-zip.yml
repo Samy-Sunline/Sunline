@@ -1,4 +1,4 @@
-name: Rebuild the release zip (p16e, CNF c7)
+name: Rebuild the release zip (Darner p16e, CNF c7 built)
 
 on:
   workflow_dispatch:
@@ -15,6 +15,8 @@ jobs:
       ZIP: Sunline-v2.1.1.zip
       DARNER_COMMIT: aed329fad64cbb6f27219affd465728a5af74adf
       MARK: p16e
+      CNF_COMMIT: 9b3d8db98e5dfaf9c646808f9e05158765c2f9dc
+      CNF_MARK: c7
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +43,21 @@ jobs:
             cargo build --locked --release -p darner
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally { Pop-Location }
+      - name: Build the pinned CNF engine with our patch
+        shell: pwsh
+        run: |
+          $cnf = Join-Path $env:RUNNER_TEMP 'cnf'
+          git -c core.autocrlf=false clone --no-checkout https://github.com/gamingwithhomie/larp.git $cnf
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $cnf -c core.autocrlf=false checkout --detach $env:CNF_COMMIT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $cnf apply -- (Join-Path $PWD 'patches/cnf-ours.patch')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location $cnf
+          try {
+            cargo build --release -p larp
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
       - name: Put the new files into the current release zip
         shell: pwsh
         run: |
@@ -63,6 +80,15 @@ jobs:
           Copy-Item "$engine/locales" "$d/locales" -Recurse -Force
           Copy-Item "$engine/bindings.ini", "$engine/LICENSE", "$engine/CREDITS.md" $d -Force
           [IO.File]::WriteAllText((Join-Path $PWD "$d/sunline-build.txt"), "$env:DARNER_COMMIT $env:MARK`r`n")
+          # CNF comes built too: its executable, and the D3D12 runtime and NVIDIA files from Darner's folder.
+          $c = "$s/CNF"
+          if (Test-Path $c) { Remove-Item -Recurse -Force $c }
+          New-Item -ItemType Directory -Force "$c/target/release" | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'cnf/target/release/larp.exe') "$c/target/release/larp.exe" -Force
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'cnf/LICENSE') $c -Force
+          Copy-Item "$d/target/release/D3D12" "$c/target/release/D3D12" -Recurse -Force
+          Copy-Item "$d/nvidia-sdk/Streamline/bin/x64" "$c/target/release/dlss" -Recurse -Force
+          [IO.File]::WriteAllText((Join-Path $PWD "$c/sunline-build.txt"), "$env:CNF_COMMIT $env:CNF_MARK`r`n")
           Copy-Item source/target/release/sunline.exe "$s/Sunline.exe" -Force
           Remove-Item "$s/patches/nv-ours.patch" -ErrorAction SilentlyContinue
           Copy-Item patches/darner-ours.patch "$s/patches/darner-ours.patch" -Force
@@ -74,7 +100,7 @@ jobs:
           tar -a -c -f "../$env:ZIP" Sunline
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
-          tar -t -f $env:ZIP | Select-String -Pattern 'darner.exe|Sunline.exe|D3D12Core|nvngx_dlss.dll|sunline-build|VIctory-NVIDIA'
+          tar -t -f $env:ZIP | Select-String -Pattern 'darner.exe|larp.exe|Sunline.exe|D3D12Core|nvngx_dlss.dll|sunline-build|VIctory-NVIDIA'
           (Get-FileHash $env:ZIP -Algorithm SHA256).Hash.ToLowerInvariant() + "  $env:ZIP" | Tee-Object sha256.txt
           (Get-Item $env:ZIP).Length
       - name: Replace the release asset
