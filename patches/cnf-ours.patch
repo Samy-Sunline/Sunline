@@ -1480,6 +1480,66 @@ index 1d222b2..015a6dc 100644
          let events = self.state().poll(&self.devices, pads, keys, blocked);
          stats::polled();
          self.deliver(events);
+diff --git a/crates/larp-hle/src/modules/lifecycle.rs b/crates/larp-hle/src/modules/lifecycle.rs
+index 169a730..a7677dc 100644
+--- a/crates/larp-hle/src/modules/lifecycle.rs
++++ b/crates/larp-hle/src/modules/lifecycle.rs
+@@ -166,6 +166,9 @@ pub extern "system" fn CreateWindowExW(
+     param: *const c_void,
+ ) -> HWND {
+     let (x, y, width, height) = fit(parent, x, y, width, height);
++    // Sunline: a preload run (shaders before the game) keeps the title's window hidden.
++    let preload = std::env::var("LARP_PRELOAD").is_ok_and(|v| v.trim() == "1");
++    let style = if preload { style & !wm::WS_VISIBLE } else { style };
+     // SAFETY: the title's own arguments, forwarded (the size fitted).
+     let hwnd = unsafe {
+         wm::CreateWindowExW(
+@@ -173,9 +176,26 @@ pub extern "system" fn CreateWindowExW(
+         )
+     };
+     hook(hwnd);
++    if preload && !hwnd.is_null() {
++        keep_hidden(hwnd as usize);
++    }
+     hwnd
+ }
+ 
++/// Sunline: the title shows its window itself later (`ShowWindow` goes straight to
++/// Windows), so a preload run hides it again every 50 ms until it leaves.
++fn keep_hidden(hwnd: usize) {
++    let _ = std::thread::Builder::new().name("sunline-preload-hidden".into()).spawn(move || loop {
++        // SAFETY: a window of this process; a destroyed one makes the call fail harmlessly.
++        unsafe {
++            if wm::IsWindowVisible(hwnd as HWND) != 0 {
++                wm::ShowWindow(hwnd as HWND, wm::SW_HIDE);
++            }
++        }
++        std::thread::sleep(Duration::from_millis(50));
++    });
++}
++
+ /// See [`CreateWindowExW`].
+ pub extern "system" fn CreateWindowExA(
+     ex_style: u32,
+@@ -192,6 +212,8 @@ pub extern "system" fn CreateWindowExA(
+     param: *const c_void,
+ ) -> HWND {
+     let (x, y, width, height) = fit(parent, x, y, width, height);
++    let preload = std::env::var("LARP_PRELOAD").is_ok_and(|v| v.trim() == "1");
++    let style = if preload { style & !wm::WS_VISIBLE } else { style };
+     // SAFETY: the title's own arguments, forwarded (the size fitted).
+     let hwnd = unsafe {
+         wm::CreateWindowExA(
+@@ -199,6 +221,9 @@ pub extern "system" fn CreateWindowExA(
+         )
+     };
+     hook(hwnd);
++    if preload && !hwnd.is_null() {
++        keep_hidden(hwnd as usize);
++    }
+     hwnd
+ }
+ 
 diff --git a/crates/larp-loader/src/prepare.rs b/crates/larp-loader/src/prepare.rs
 index b6b3868..d99a55b 100644
 --- a/crates/larp-loader/src/prepare.rs

@@ -523,7 +523,7 @@ pub(crate) fn darner_key(k: &str) -> String {
 /// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16e";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
-pub(crate) const CNF_COMMIT: &str = "9b3d8db98e5dfaf9c646808f9e05158765c2f9dc c3";
+pub(crate) const CNF_COMMIT: &str = "9b3d8db98e5dfaf9c646808f9e05158765c2f9dc c4";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
