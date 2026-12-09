@@ -1,4 +1,4 @@
-name: Rebuild the release zip (Darner p16e, CNF c7 built)
+name: Rebuild the release zip (Darner p16e, CNF c8 built)
 
 on:
   workflow_dispatch:
@@ -15,8 +15,8 @@ jobs:
       ZIP: Sunline-v2.1.1.zip
       DARNER_COMMIT: aed329fad64cbb6f27219affd465728a5af74adf
       MARK: p16e
-      CNF_COMMIT: 9b3d8db98e5dfaf9c646808f9e05158765c2f9dc
-      CNF_MARK: c7
+      CNF_COMMIT: a5d03aaf58fe95ea1b145bee96ac631443ba60b6
+      CNF_MARK: c8
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

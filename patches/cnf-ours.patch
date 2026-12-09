@@ -1,8 +1,8 @@
 diff --git a/apps/larp/build.rs b/apps/larp/build.rs
-index 037e90d..65fe06a 100644
+index 04917d0..2773797 100644
 --- a/apps/larp/build.rs
 +++ b/apps/larp/build.rs
-@@ -48,10 +48,87 @@ fn main() {
+@@ -84,10 +84,87 @@ fn main() {
          // its first use, after `agility::choose` set it in `main`.
          println!("cargo:rustc-link-arg-bins=/DELAYLOAD:d3d12.dll");
          println!("cargo:rustc-link-arg-bins=delayimp.lib");
@@ -91,10 +91,10 @@ index 037e90d..65fe06a 100644
  const STAGES: [(&str, &str); 4] = [("compute", "cs_6_6"), ("pixel", "ps_6_6"), ("vertex", "vs_6_6"), ("mesh", "ms_6_6")];
  
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
-index 36df1bc..ac94e5b 100644
+index acc1c3f..3e5bbdd 100644
 --- a/crates/larp-gpu/src/host.rs
 +++ b/crates/larp-gpu/src/host.rs
-@@ -14777,6 +14777,7 @@ impl Meter {
+@@ -14867,6 +14867,7 @@ impl Meter {
          self.frames += 1;
          self.line_frames += 1;
          self.plots.frame();
@@ -102,7 +102,7 @@ index 36df1bc..ac94e5b 100644
          crate::overlay::perf::frame();
          crate::cardzones::frame();
          let elapsed = now.saturating_duration_since(self.since);
-@@ -17398,7 +17399,15 @@ fn window_alive(hwnd: HWND) -> bool {
+@@ -17613,7 +17614,15 @@ fn window_alive(hwnd: HWND) -> bool {
      unsafe { IsWindow(Some(hwnd)) }.as_bool()
  }
  
@@ -118,7 +118,7 @@ index 36df1bc..ac94e5b 100644
      extern "system" fn visit(hwnd: HWND, found: LPARAM) -> windows::core::BOOL {
          let mut process = 0;
          // SAFETY: a window handle from the enumeration; `found` is ours.
-@@ -18208,6 +18217,9 @@ fn window(width: u32, height: u32) -> windows::core::Result<HWND> {
+@@ -18423,6 +18432,9 @@ fn window(width: u32, height: u32) -> windows::core::Result<HWND> {
          .name("larp-window".into())
          .spawn(move || {
              let made = make_window(width, height);
@@ -128,7 +128,7 @@ index 36df1bc..ac94e5b 100644
              let ok = made.is_ok();
              let _ = sender.send(made.map(|h| h.0 as usize));
              if ok {
-@@ -18728,6 +18740,34 @@ mod presenter_window_proc_tests {
+@@ -18943,6 +18955,34 @@ mod presenter_window_proc_tests {
      }
  }
  
@@ -163,7 +163,7 @@ index 36df1bc..ac94e5b 100644
  fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
      const CLASS: PCWSTR = w!("larp");
      // SAFETY: registers our class once and creates a window of it.
-@@ -18753,7 +18793,9 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
+@@ -18968,7 +19008,9 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
              WINDOW_EX_STYLE(0),
              CLASS,
              w!("larp"),
@@ -175,7 +175,7 @@ index 36df1bc..ac94e5b 100644
              CW_USEDEFAULT,
              rect.right - rect.left,
 diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
-index 3ddd490..dfce138 100644
+index c3ba86f..4fa1075 100644
 --- a/crates/larp-gpu/src/lib.rs
 +++ b/crates/larp-gpu/src/lib.rs
 @@ -16,6 +16,17 @@
@@ -196,7 +196,7 @@ index 3ddd490..dfce138 100644
  pub mod framewaits;
  #[cfg(feature = "aftermath")]
  mod aftermath;
-@@ -96,6 +107,16 @@ pub mod object;
+@@ -97,6 +108,16 @@ pub mod object;
  pub mod overlay;
  mod output_mode;
  pub mod pipeline;
@@ -214,10 +214,10 @@ index 3ddd490..dfce138 100644
  pub mod query;
  pub mod queue;
 diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
-index b29fb4e..ce0bdc5 100644
+index 614b8d4..ce34cc7 100644
 --- a/crates/larp-gpu/src/pipeline.rs
 +++ b/crates/larp-gpu/src/pipeline.rs
-@@ -594,6 +594,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
+@@ -604,6 +604,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
  }
  
  /// Host pipelines queued and not made yet.
@@ -235,19 +235,19 @@ index b29fb4e..ce0bdc5 100644
  pub(crate) fn making() -> u64 {
      make::waiting()
  }
-@@ -951,6 +962,7 @@ pub(crate) use blobs::{WindowsIdentity, set_windows_identity};
- mod created;
+@@ -962,6 +973,7 @@ mod created;
  pub(crate) mod host;
+ mod known;
  mod make;
 +pub(crate) use make::sunline_hold_state;
  mod manifest;
  pub(crate) mod samplers;
  
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index e6a1dca..267d973 100644
+index e93b7bf..7d90746 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
-@@ -1449,6 +1449,7 @@ fn in_world_load(hooked: bool, hold: bool, phases_done: bool, hold_ended_ms: u64
+@@ -1459,6 +1459,7 @@ fn in_world_load(hooked: bool, hold: bool, phases_done: bool, hold_ended_ms: u64
  /// pipeline that can take the mask.
  fn listed() {
      HOLD.store(true, Ordering::Relaxed);
@@ -255,7 +255,7 @@ index e6a1dca..267d973 100644
      let spawned = std::thread::Builder::new().name("larp-pipelines-listed".into()).spawn(|| {
          let began = Instant::now();
          // Before any listed pipeline is queued: those it names are then
-@@ -1547,6 +1548,14 @@ static LISTED_QUEUED: AtomicBool = AtomicBool::new(false);
+@@ -1557,6 +1558,14 @@ static LISTED_QUEUED: AtomicBool = AtomicBool::new(false);
  /// Whether the title is kept at its menu ([`holding_input`]).
  static HOLD: AtomicBool = AtomicBool::new(false);
  
@@ -270,7 +270,7 @@ index e6a1dca..267d973 100644
  /// Whether the title gets no input yet: from its first creation of a
  /// pipeline until the workers' queue has been empty for [`HOLD_EMPTY`]
  /// with the listed pipelines queued. The title's menu shows and its world
-@@ -1665,6 +1674,7 @@ fn progress() {
+@@ -1675,6 +1684,7 @@ fn progress() {
                  if hold && LISTED_QUEUED.load(Ordering::Relaxed) && since.elapsed() >= HOLD_EMPTY {
                      note_hold_ended();
                      HOLD.store(false, Ordering::Relaxed);
@@ -278,7 +278,7 @@ index e6a1dca..267d973 100644
                      let (shader_cache_hits, shader_cache_misses) = crate::shader_cache::counts();
                      // The `_s` times are thread-seconds summed over every
                      // thread since the start, as in the "host pipelines: all
-@@ -1712,7 +1722,14 @@ fn progress() {
+@@ -1722,7 +1732,14 @@ fn progress() {
              }
              if (hold || of >= SHOWN_FROM) && shown != Some((made, of, loading_cache)) {
                  shown = Some((made, of, loading_cache));
@@ -294,7 +294,7 @@ index e6a1dca..267d973 100644
              }
          }
      });
-@@ -1720,6 +1737,7 @@ fn progress() {
+@@ -1730,6 +1747,7 @@ fn progress() {
          tracing::warn!(error = %e, "pipelines: no thread for their progress, the title is not held at its menu");
          note_hold_ended();
          HOLD.store(false, Ordering::Relaxed);
