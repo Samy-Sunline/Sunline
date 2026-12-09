@@ -85,6 +85,9 @@ jobs:
           if (Test-Path $c) { Remove-Item -Recurse -Force $c }
           New-Item -ItemType Directory -Force "$c/target/release" | Out-Null
           Copy-Item (Join-Path $env:RUNNER_TEMP 'cnf/target/release/larp.exe') "$c/target/release/larp.exe" -Force
+          # Its replacement shaders (compiled by its build into target\shader-replace): without them it stops at the start.
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'cnf/target/shader-replace') "$c/target/shader-replace" -Recurse -Force
+          if (-not (Test-Path "$c/target/shader-replace")) { throw 'CNF shader-replace missing' }
           Copy-Item (Join-Path $env:RUNNER_TEMP 'cnf/LICENSE') $c -Force
           Copy-Item "$d/target/release/D3D12" "$c/target/release/D3D12" -Recurse -Force
           Copy-Item "$d/nvidia-sdk/Streamline/bin/x64" "$c/target/release/dlss" -Recurse -Force
@@ -100,7 +103,7 @@ jobs:
           tar -a -c -f "../$env:ZIP" Sunline
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
-          tar -t -f $env:ZIP | Select-String -Pattern 'darner.exe|larp.exe|Sunline.exe|D3D12Core|nvngx_dlss.dll|sunline-build|VIctory-NVIDIA'
+          tar -t -f $env:ZIP | Select-String -Pattern 'darner.exe|larp.exe|shader-replace/[^/]+$|Sunline.exe|D3D12Core|nvngx_dlss.dll|sunline-build|VIctory-NVIDIA'
           (Get-FileHash $env:ZIP -Algorithm SHA256).Hash.ToLowerInvariant() + "  $env:ZIP" | Tee-Object sha256.txt
           (Get-Item $env:ZIP).Length
       - name: Replace the release asset
