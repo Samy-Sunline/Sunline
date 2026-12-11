@@ -41,7 +41,7 @@ rem Vodka needs its own runtimes: Microsoft's D3D12 1.620 (Darner's 1.614 lacks 
 rem NVIDIA's Streamline 2.14.16 and DLSS 310.9.16 (Darner's older ones made the card stop once DLSS started).
 rem Taken by Vodka's own script from their publishers, each checked by its hash and signature.
 if exist "%BIN%\D3D12" rmdir /s /q "%BIN%\D3D12"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%REPO%\scripts\get-runtimes.ps1" -Destination "%BIN%" -Components D3D12,DLSS,Streamline >> "%OUT%" 2>&1 || (echo Runtime download failed& echo d3d12 failed>> "%OUT%"& popd& pause& exit /b 1)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%REPO%\scripts\get-runtimes.ps1' -Destination '%BIN%' -Components D3D12,DLSS,Streamline" >> "%OUT%" 2>&1 || (echo Runtime download failed& echo runtimes failed>> "%OUT%"& popd& pause& exit /b 1)
 if not exist "%BIN%\vodka.exe" (echo vodka.exe is missing after the build& echo no exe>> "%OUT%"& popd& pause& exit /b 1)
 echo %COMMIT% v5> sunline-build.txt
 echo built>> "%OUT%"
