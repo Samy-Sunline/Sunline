@@ -34,9 +34,13 @@ jobs:
         shell: pwsh
         run: |
           $engine = Join-Path $env:RUNNER_TEMP 'darner'
-          git -c core.autocrlf=false clone --no-checkout https://github.com/tyr0nsur/Darner.git $engine
+          # The pinned commit fetched by its id: it stays fetchable even when no branch holds it
+          # any more (Darner's history was rewritten after this commit).
+          git init -q $engine
+          git -C $engine config core.autocrlf false
+          git -C $engine fetch -q --depth 1 https://github.com/tyr0nsur/Darner.git $env:DARNER_COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $engine -c core.autocrlf=false checkout --detach $env:DARNER_COMMIT
+          git -C $engine checkout -q --detach FETCH_HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C $engine apply -- (Join-Path $PWD 'patches/darner-ours.patch')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -49,9 +53,13 @@ jobs:
         shell: pwsh
         run: |
           $cnf = Join-Path $env:RUNNER_TEMP 'cnf'
-          git -c core.autocrlf=false clone --no-checkout https://github.com/gamingwithhomie/larp.git $cnf
+          # The pinned commit fetched by its id: it stays fetchable even when no branch holds it
+          # any more (Darner's history was rewritten after this commit).
+          git init -q $cnf
+          git -C $cnf config core.autocrlf false
+          git -C $cnf fetch -q --depth 1 https://github.com/gamingwithhomie/larp.git $env:CNF_COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $cnf -c core.autocrlf=false checkout --detach $env:CNF_COMMIT
+          git -C $cnf checkout -q --detach FETCH_HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C $cnf apply -- (Join-Path $PWD 'patches/cnf-ours.patch')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -64,9 +72,13 @@ jobs:
         shell: pwsh
         run: |
           $vodka = Join-Path $env:RUNNER_TEMP 'vodka'
-          git -c core.autocrlf=false clone --no-checkout https://github.com/skuza-oss/vodka.git $vodka
+          # The pinned commit fetched by its id: it stays fetchable even when no branch holds it
+          # any more (Darner's history was rewritten after this commit).
+          git init -q $vodka
+          git -C $vodka config core.autocrlf false
+          git -C $vodka fetch -q --depth 1 https://github.com/skuza-oss/vodka.git $env:VODKA_COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $vodka -c core.autocrlf=false checkout --detach $env:VODKA_COMMIT
+          git -C $vodka checkout -q --detach FETCH_HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C $vodka apply -- (Join-Path $PWD 'patches/vodka-ours.patch')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
