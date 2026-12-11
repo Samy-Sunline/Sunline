@@ -1,4 +1,4 @@
-name: Rebuild the release zip (Darner p16f, CNF c9, Vodka v3 built)
+name: Rebuild the release zip (Darner p16f, CNF c9, Vodka v4 built)
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
       CNF_COMMIT: a5d03aaf58fe95ea1b145bee96ac631443ba60b6
       CNF_MARK: c9
       VODKA_COMMIT: 8c65543e1b02bdb7c3c84e28a6f285f5685c7121
-      VODKA_MARK: v3
+      VODKA_MARK: v4
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -86,6 +86,10 @@ jobs:
           try {
             cargo build --release -p larp
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            # Microsoft's D3D12 runtime 1.620 that Vodka is made for (Darner's 1.614 lacks the
+            # buffer views it makes), by Vodka's own script: checked by hash and signature.
+            & ./scripts/get-runtimes.ps1 -Destination target/release -Components D3D12
+            if (-not (Test-Path target/release/D3D12/D3D12Core.dll)) { throw 'Vodka D3D12 runtime missing' }
           } finally { Pop-Location }
       - name: Put the new files into the current release zip
         shell: pwsh
@@ -122,7 +126,7 @@ jobs:
           Copy-Item "$d/nvidia-sdk/Streamline/bin/x64" "$c/target/release/dlss" -Recurse -Force
           [IO.File]::WriteAllText((Join-Path $PWD "$c/sunline-build.txt"), "$env:CNF_COMMIT $env:CNF_MARK`r`n")
           # Vodka comes built too: vodka.exe with its replacement shaders beside it (where it looks for
-          # them), and the same D3D12 runtime as Darner and CNF (our patch asks for its version, 1.614).
+          # them), and its own D3D12 runtime 1.620.
           $v = "$s/Vodka"
           if (Test-Path $v) { Remove-Item -Recurse -Force $v }
           New-Item -ItemType Directory -Force "$v/target/release" | Out-Null
@@ -130,7 +134,7 @@ jobs:
           Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/target/shader-replace') "$v/target/release/shader-replace" -Recurse -Force
           if (-not (Test-Path "$v/target/release/shader-replace")) { throw 'Vodka shader-replace missing' }
           Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/LICENSE') $v -Force
-          Copy-Item "$d/target/release/D3D12" "$v/target/release/D3D12" -Recurse -Force
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/target/release/D3D12') "$v/target/release/D3D12" -Recurse -Force
           [IO.File]::WriteAllText((Join-Path $PWD "$v/sunline-build.txt"), "$env:VODKA_COMMIT $env:VODKA_MARK`r`n")
           Copy-Item source/target/release/sunline.exe "$s/Sunline.exe" -Force
           Remove-Item "$s/patches/nv-ours.patch" -ErrorAction SilentlyContinue

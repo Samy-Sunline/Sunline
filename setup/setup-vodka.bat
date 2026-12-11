@@ -33,14 +33,16 @@ git clean -fdq -e target
 git apply "%PATCH%" 2>> "%OUT%" || (echo Patch failed& echo patch failed>> "%OUT%"& popd& pause& exit /b 1)
 echo === Building Vodka - about 20-40 minutes the first time ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\vodka-build.log" -Package larp || (echo Build failed - see logs\vodka-build.log& echo build failed>> "%OUT%"& popd& pause& exit /b 1)
-rem Microsoft's D3D12 runtime from the Darner folder (nothing is downloaded). NVIDIA's
-rem Streamline and DLSS files stay in Darner's folder: Sunline points Vodka to them.
+rem NVIDIA's Streamline and DLSS files stay in Darner's folder: Sunline points Vodka to them.
 set "BIN=%REPO%\target\release"
 rem The replacement shaders beside vodka.exe, where it looks for them (as in its release zip).
 if exist "%REPO%\target\shader-replace" robocopy "%REPO%\target\shader-replace" "%BIN%\shader-replace" /mir /njh /njs /nfl /ndl >nul
-if exist "%DARNER%\target\release\D3D12" robocopy "%DARNER%\target\release\D3D12" "%BIN%\D3D12" /e /njh /njs /nfl /ndl >nul
+rem Vodka needs Microsoft's D3D12 runtime 1.620 (Darner's 1.614 lacks the buffer views it makes, and the
+rem card stops): taken by Vodka's own script from Microsoft's package, checked by its hash and signature.
+if exist "%BIN%\D3D12" rmdir /s /q "%BIN%\D3D12"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%REPO%\scripts\get-runtimes.ps1" -Destination "%BIN%" -Components D3D12 >> "%OUT%" 2>&1 || (echo D3D12 runtime download failed& echo d3d12 failed>> "%OUT%"& popd& pause& exit /b 1)
 if not exist "%BIN%\vodka.exe" (echo vodka.exe is missing after the build& echo no exe>> "%OUT%"& popd& pause& exit /b 1)
-echo %COMMIT% v3> sunline-build.txt
+echo %COMMIT% v4> sunline-build.txt
 echo built>> "%OUT%"
 popd
 echo === Done. Choose Vodka in Sunline and press PLAY ===

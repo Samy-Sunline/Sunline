@@ -91,26 +91,6 @@ index b391df4..075fb31 100644
  /// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
  /// and a per-build nonce; `dev` otherwise) as `BUILD_ID` in `main.rs`. The
  /// release script looks for that exact text in the executable it packages,
-diff --git a/apps/larp/src/agility.rs b/apps/larp/src/agility.rs
-index 4466469..a8704aa 100644
---- a/apps/larp/src/agility.rs
-+++ b/apps/larp/src/agility.rs
-@@ -13,11 +13,12 @@
- //! `build/native/bin/x64`; both redistributable) go into `D3D12\` beside
- //! `larp.exe`. vkd3d-proton reads neither export.
- 
--/// The version of the runtime in `D3D12\` (`D3D12_SDK_VERSION` of package
--/// 1.620.2).
-+/// The version of the runtime in `D3D12\`: Sunline ships one runtime for all its engines,
-+/// the one beside Darner (package 1.614), and the export must name that exact version or
-+/// D3D12 refuses to make a device (0x887E0003).
- #[unsafe(no_mangle)]
- #[used]
--pub static D3D12SDKVersion: u32 = 620;
-+pub static D3D12SDKVersion: u32 = 614;
- 
- /// A pointer to a constant string, as the export is declared in C
- /// (`const char*`).
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
 index b1bedef..f6bbae2 100644
 --- a/crates/larp-gpu/src/host.rs

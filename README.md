@@ -20,7 +20,7 @@ warns about the app, click **More info → Run anyway** (it isn't signed).
 ## The engines
 | Engine | Based on | In-game menu | Notes |
 |---|---|---|---|
-| Sunline Vodka Engine · Recommended | Vodka `8c65543` (v0.5.5) + `patches/vodka-ours.patch` (v3) | F10 | the most frames so far |
+| Sunline Vodka Engine · Recommended | Vodka `8c65543` (v0.5.5) + `patches/vodka-ours.patch` (v4) | F10 | the most frames so far |
 | Sunline CNF Engine · Stable | CNF (larp) `a5d03aa` + `patches/cnf-ours.patch` (c9) | F10 | the most tested |
 | Sunline Darner Engine · Old | Darner `aed329f` + `patches/darner-ours.patch` (p16f) | F1 | the first engine |
 
@@ -63,7 +63,7 @@ logs. Shaders can be deleted per engine from **Home** or **Settings → Files**.
 | Path | What it is |
 |---|---|
 | `Sunline.exe` | the launcher |
-| `Vodka\target\release\vodka.exe` | Vodka with our patch, its replacement shaders and the D3D12 runtime |
+| `Vodka\target\release\vodka.exe` | Vodka with our patch, its replacement shaders and Microsoft's D3D12 runtime 1.620 |
 | `CNF\target\release\larp.exe` | CNF with our patch, the D3D12 runtime and NVIDIA's files |
 | `Darner\target\release\darner.exe` | Darner with our patch |
 | `Darner\target\release\D3D12\` | Microsoft's D3D12 runtime 1.614 (signed by Microsoft) and its licence |
