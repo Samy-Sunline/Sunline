@@ -168,3 +168,8 @@ jobs:
           gh api --method PATCH "$repo/releases/assets/$($up.id)" -f "name=$env:ZIP" --silent
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "Asset $($up.id) is now $env:ZIP"
+      - name: Put RELEASE-NOTES.md on the release page
+        shell: pwsh
+        run: |
+          gh release edit $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --title "Sunline v2.1.1" --notes-file RELEASE-NOTES.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
