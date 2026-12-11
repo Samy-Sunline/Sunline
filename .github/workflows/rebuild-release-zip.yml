@@ -1,4 +1,4 @@
-name: Rebuild the release zip (Darner p16f, CNF c9, Vodka v4 built)
+name: Rebuild the release zip (Darner p16f, CNF c9, Vodka v5 built)
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
       CNF_COMMIT: a5d03aaf58fe95ea1b145bee96ac631443ba60b6
       CNF_MARK: c9
       VODKA_COMMIT: 8c65543e1b02bdb7c3c84e28a6f285f5685c7121
-      VODKA_MARK: v4
+      VODKA_MARK: v5
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -86,9 +86,11 @@ jobs:
           try {
             cargo build --release -p larp
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            # Microsoft's D3D12 runtime 1.620 that Vodka is made for (Darner's 1.614 lacks the
-            # buffer views it makes), by Vodka's own script: checked by hash and signature.
-            & ./scripts/get-runtimes.ps1 -Destination target/release -Components D3D12
+            # The runtimes Vodka is made for, by its own script (each checked by hash and signature):
+            # Microsoft's D3D12 1.620 (Darner's 1.614 lacks the buffer views it makes), NVIDIA's
+            # Streamline 2.14.16 and DLSS 310.9.16 (Darner's older ones made the card stop).
+            & ./scripts/get-runtimes.ps1 -Destination target/release -Components D3D12,DLSS,Streamline
+            if (-not (Test-Path target/release/streamline/sl.interposer.dll)) { throw 'Vodka Streamline missing' }
             if (-not (Test-Path target/release/D3D12/D3D12Core.dll)) { throw 'Vodka D3D12 runtime missing' }
           } finally { Pop-Location }
       - name: Put the new files into the current release zip
@@ -126,7 +128,7 @@ jobs:
           Copy-Item "$d/nvidia-sdk/Streamline/bin/x64" "$c/target/release/dlss" -Recurse -Force
           [IO.File]::WriteAllText((Join-Path $PWD "$c/sunline-build.txt"), "$env:CNF_COMMIT $env:CNF_MARK`r`n")
           # Vodka comes built too: vodka.exe with its replacement shaders beside it (where it looks for
-          # them), and its own D3D12 runtime 1.620.
+          # them), and its own runtimes (D3D12 1.620, Streamline 2.14.16, DLSS 310.9.16).
           $v = "$s/Vodka"
           if (Test-Path $v) { Remove-Item -Recurse -Force $v }
           New-Item -ItemType Directory -Force "$v/target/release" | Out-Null
@@ -134,7 +136,9 @@ jobs:
           Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/target/shader-replace') "$v/target/release/shader-replace" -Recurse -Force
           if (-not (Test-Path "$v/target/release/shader-replace")) { throw 'Vodka shader-replace missing' }
           Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/LICENSE') $v -Force
-          Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/target/release/D3D12') "$v/target/release/D3D12" -Recurse -Force
+          foreach ($r in 'D3D12', 'dlss', 'streamline') {
+            Copy-Item (Join-Path $env:RUNNER_TEMP "vodka/target/release/$r") "$v/target/release/$r" -Recurse -Force
+          }
           [IO.File]::WriteAllText((Join-Path $PWD "$v/sunline-build.txt"), "$env:VODKA_COMMIT $env:VODKA_MARK`r`n")
           Copy-Item source/target/release/sunline.exe "$s/Sunline.exe" -Force
           Remove-Item "$s/patches/nv-ours.patch" -ErrorAction SilentlyContinue

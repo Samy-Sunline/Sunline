@@ -383,11 +383,21 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         if !exe_dir.join("shader-replace").is_dir() && built.is_dir() {
             env.insert("LARP_SHADER_REPLACE".into(), built.to_string_lossy().into_owned());
         }
-        // NVIDIA's Streamline and DLSS files: the ones that come with Darner, not a second copy.
-        let sl = Path::new(s.nv_repo.trim()).join("nvidia-sdk").join("Streamline").join("bin").join("x64");
-        if sl.join("sl.interposer.dll").is_file() {
-            env.insert("LARP_STREAMLINE_DIR".into(), sl.to_string_lossy().into_owned());
-            env.insert("LARP_DLSS_PATH".into(), sl.to_string_lossy().into_owned());
+        // NVIDIA's Streamline and DLSS: Vodka's own versions beside vodka.exe (streamline\, dlss\:
+        // Streamline 2.14.16 and DLSS 310.9.16, which it is made for; Darner's older ones made the
+        // card stop once DLSS started). Darner's only when Vodka's are not there.
+        let own_sl = exe_dir.join("streamline");
+        if own_sl.join("sl.interposer.dll").is_file() {
+            env.insert("LARP_STREAMLINE_DIR".into(), own_sl.to_string_lossy().into_owned());
+            if exe_dir.join("dlss").join("nvngx_dlss.dll").is_file() {
+                env.insert("LARP_DLSS_PATH".into(), exe_dir.join("dlss").to_string_lossy().into_owned());
+            }
+        } else {
+            let sl = Path::new(s.nv_repo.trim()).join("nvidia-sdk").join("Streamline").join("bin").join("x64");
+            if sl.join("sl.interposer.dll").is_file() {
+                env.insert("LARP_STREAMLINE_DIR".into(), sl.to_string_lossy().into_owned());
+                env.insert("LARP_DLSS_PATH".into(), sl.to_string_lossy().into_owned());
+            }
         }
     }
     for (k, v) in game_settings::cnf_env(&s.game, vodka) {
@@ -580,7 +590,7 @@ pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "a5d03aaf58fe95ea1b145bee96ac631443ba60b6 c9";
 /// Vodka v0.5.5 with our patch v1.
-pub(crate) const VODKA_COMMIT: &str = "8c65543e1b02bdb7c3c84e28a6f285f5685c7121 v4";
+pub(crate) const VODKA_COMMIT: &str = "8c65543e1b02bdb7c3c84e28a6f285f5685c7121 v5";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
