@@ -376,6 +376,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     if vodka {
         env.insert("LARP_DATA_DIR".into(), data.to_string_lossy().into_owned());
+        // Vodka's second (async) compute queue made the card stop as the world started, every
+        // time, on an RTX 4070 Ti / Windows 10 (device removed, an invalid call): off. The
+        // player's own LARP_ASYNC_COMPUTE in the extra options still wins (they come after).
+        env.insert("LARP_ASYNC_COMPUTE".into(), "0".into());
         // Vodka's replacement shaders: a build from source leaves them in target\shader-replace,
         // which it does not look in by itself (only beside vodka.exe, as its release zip has them).
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
