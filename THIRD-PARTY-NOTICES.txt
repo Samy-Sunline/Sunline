@@ -1,0 +1,31 @@
+Sunline bundles, unchanged, files that belong to others. They keep their own licences.
+
+1. Microsoft DirectX 12 Agility SDK runtime
+   Darner\target\release\D3D12\ and CNF\target\release\D3D12\: D3D12Core.dll 1.614 (signed by Microsoft)
+   Vodka\target\release\D3D12\: D3D12Core.dll 1.620.2 (signed by Microsoft), with LICENSE.txt and LICENSE-CODE.txt
+   From the NuGet package Microsoft.Direct3D.D3D12 (https://www.nuget.org/packages/Microsoft.Direct3D.D3D12),
+   Microsoft's redistributable runtime for applications. Copyright Microsoft Corporation.
+
+2. NVIDIA Streamline, DLSS Super Resolution, DLSS Frame Generation, Reflex
+   Darner\nvidia-sdk\Streamline\bin\x64\*.dll and CNF\target\release\dlss\ (the same files)
+   Vodka\target\release\streamline\ (Streamline 2.14.16) and Vodka\target\release\dlss\ (DLSS 310.9.16)
+   From NVIDIA's Streamline and DLSS releases (https://github.com/NVIDIA-RTX/Streamline, https://github.com/NVIDIA/DLSS).
+   Their licences are in the same folders (license.txt and the *.license.txt files). Copyright NVIDIA Corporation.
+   NVIDIA, DLSS and Reflex are trademarks of NVIDIA Corporation. Sunline is not made or endorsed by NVIDIA.
+
+3. MFG Unlocker 1.7.2 (RTX 20/30 cards only)
+   mfg-unlocker\MFGUnlocker.dll, from https://github.com/dashdogy/MFG-Unlocker (release v1.7.2, SHA-256
+   A9B1C01727FA72763BEF8F604E44EC165CE1C98272DE00719572B766A11CF28F). MIT License, Copyright (c) 2026 Michael Robles:
+   LICENSE beside it. It embeds program data derived from Intel's XeSS SDK, which is Intel's work under Intel's
+   licence terms, not the MIT License: NOTICE.md beside it. Not made or supported by NVIDIA or Intel.
+
+4. AMD FidelityFX SDK v2.4.0: FSR 3 frame generation (used on cards without DLSS frame generation)
+   Darner\amd-sdk\FidelityFX\bin\amd_fidelityfx_loader_dx12.dll and amd_fidelityfx_framegeneration_dx12.dll,
+   signed by AMD, from https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (tag v2.4.0, Kits/FidelityFX/signedbin).
+   AMD's licence, which allows redistribution in binary form, is beside them: amd-fidelityfx-license.md.
+   Copyright Advanced Micro Devices, Inc. AMD and FidelityFX are trademarks of AMD. Not made or endorsed by AMD.
+
+5. The engines: Vodka (skuza-oss), CNF / larp (gamingwithhomie) and Darner, each GPL-3.0-or-later, built from
+   their source with our patches (patches\). Each engine's LICENSE is in its folder.
+
+Sunline is GPL-3.0-or-later (LICENSE). No game files are included.
