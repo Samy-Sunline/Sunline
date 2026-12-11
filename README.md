@@ -1,140 +1,123 @@
 # Sunline
 
-A simple Windows launcher for **Darner** (formerly VIctory-NVIDIA), an Xbox Series compatibility layer:
-**DLSS**, a 2560x1440 picture, DLSS frame generation, and the game's own graphics settings tuned per preset.
+A simple Windows launcher for running your own Xbox Series copy of the game on PC, with three engines to
+choose from: **Sunline Vodka Engine**, **Sunline CNF Engine** and **Sunline Darner Engine**.
 **Download → choose your game folder → PLAY.**
 
-> ⚠️ Experimental. Now on **Darner** (`aed329f`, 2026-12-07) with our patch **p16e**. Measured on one PC (Windows 10,
-> Ryzen 7 7700X, RTX 4070 Ti, 32 GB): menus 120 fps, about **19-27 fps** rendered in the world (the limit is the CPU
-> preparing each frame, not the card); frame generation 2x doubles what is shown. With every shader built ahead,
-> stops longer than a quarter second went from 24 to 5 in a session (the longest from 3.8 s to 0.35 s).
-> No game files are included. You need your own legally obtained copy of the game.
+> ⚠️ Experimental. No game files are included: you need your own legally obtained copy of the game
+> (Xbox Series 1.0.2.1). Sunline downloads nothing by itself; the only exception is the optional Arabic
+> translation, taken from that project's own releases.
 
 ## How to play
 1. Download `Sunline-v2.1.1.zip` from **[Releases](../../releases/latest)** and extract it anywhere (an SSD is best).
-2. Open `Sunline.exe`, choose your language, your game folder and your graphics card.
-3. Pick a preset (**Presets ▾**) and press **▶ PLAY**.
+2. Open `Sunline.exe`: the first-time setup asks for your game folder and graphics card (found by itself).
+3. On **Home**, pick an engine. On **Graphics and performance**, pick a preset. Press **▶ Play**.
 
-The first PLAY after an update builds **every shader of the game** before it starts (10-30 minutes, once); after
-that the game no longer stops to build them while you play. If Windows SmartScreen warns about the app, click
-**More info → Run anyway** (it isn't signed).
+The engines come built in the zip. The first start of an engine prepares its shaders before the game window
+appears (a progress bar and a turning tyre show it is working); later starts are quick. If Windows SmartScreen
+warns about the app, click **More info → Run anyway** (it isn't signed).
 
-**Important:**
-- NVIDIA Control Panel → Manage 3D Settings → **Shader Cache Size → Unlimited**. The built shaders live in the
-  driver's own cache; with a small cache they are thrown away and built again.
-- Close other programs before playing: the game and the layer use 20+ GB of RAM.
-- Resizable BAR on, and Windows 11 24H2 if you can: Darner's graphics-heap twin (+15 % in its own runs) needs
-  GPU upload heaps, which Windows 10 does not have.
+## The engines
+| Engine | Based on | In-game menu | Notes |
+|---|---|---|---|
+| Sunline Vodka Engine · Recommended | Vodka `8c65543` (v0.5.5) + `patches/vodka-ours.patch` (v3) | F10 | the most frames so far |
+| Sunline CNF Engine · Stable | CNF (larp) `a5d03aa` + `patches/cnf-ours.patch` (c9) | F10 | the most tested |
+| Sunline Darner Engine · Old | Darner `aed329f` + `patches/darner-ours.patch` (p16f) | F1 | the first engine |
 
-In the game: **F1** settings menu, **F3** stats panel.
+Each engine keeps its saves and shader cache in its own folder under `%LOCALAPPDATA%` (`vodka`, `larp`,
+`darner`). The first start of a new engine copies the saves of another one, so you continue where you were.
+Inside the engines' own menus they are named Sunline; their licences and credits are below.
+
+## Graphics and performance
+- **Presets** at the top of the page set every option of every engine's menu at once: the one recommended for
+  your PC (by its card memory and RAM), **Series S**, **Series X**, **Performance** and **High quality**.
+  Frame generation is on in all of them. The **Ray tracing / RTX** switch beside them is turned off by Series S
+  and on by the others; you can change it yourself.
+- **Quick** shows the main options (resolution, upscaler and its mode, frame generation); **All settings**
+  shows every section of the engine's menu, one under the other.
+- Saved profiles of your own are in **Settings → Graphics**.
+
+## Fixes
+**Settings → Fixes** lists each of our fixes with an on/off switch, marked when an engine does not support it:
+RAM drain, shaders before the game, the Arabic game executable recognised, and the engine fixes.
+
+## Arabic translation
+The **Arabic translation** page installs Kindiboy's full Arabic translation (enmaworld.com): the installer is taken
+from the project's own releases and checked against its published checksum; the translated videos (1.2 GB) are
+optional. Menus all in Arabic, or in English with dialogue and phone in Arabic. With the translation in, an engine
+with no game settings saved yet starts with Arabic chosen, dialogue subtitles on and speaker names shown (a switch
+on the same page). All three engines run the translated game.
+
+## Diagnostics
+The **Diagnostics** page shows whether the game folder, its executable, the card and the engine are ready, the last
+start (engine, when it ended, how long you played, how it ended), each engine's last session side by side, and the
+logs. Shaders can be deleted per engine from **Home** or **Settings → Files**.
 
 ## Requirements
 - Windows 10 (19045) or Windows 11, 64-bit, a CPU with AVX2
-- NVIDIA GeForce RTX (DLSS); frame generation needs an RTX 40/50 and hardware-accelerated GPU scheduling.
+- NVIDIA GeForce RTX recommended (DLSS); frame generation on RTX 40/50, or on RTX 20/30 through MFG Unlocker
 - 32 GB RAM, a Windows paging file of 16-48 GB on an SSD
-
-## Presets
-**Presets ▾** in the top bar sets the picture, the light estimate and the game's own engine settings at once:
-
-| Preset | Picture | Engine settings |
-|---|---|---|
-| Weak cards | Series S 960x540, DLSS Performance, 60 fps | detail 0.25, shadows 1024, low fog, small far objects hidden (3.0), simpler cars, no grass/glass shadows |
-| Max performance | Series S 960x540, DLSS Performance | detail 0.35, shadows 1280, low fog, small far objects hidden (2.0), simpler cars |
-| Balanced | Series S 1280x720, DLSS Quality | the game's detail, shadows 1536 |
-| Quality | Series X 2560x1440, DLSS Balanced | the game's own |
-| Ultra | Series X 2560x1440, DLSS Quality, lit water | **above the console:** detail 1.00, shadows 2048, ultra trees |
-
-Every engine setting is also in **Game Settings → Engine quality**, one by one. They are changed in the game's
-code before it starts; each place is checked byte for byte against the game's file (Xbox Series 1.0.2.1) and left
-alone if it differs. Reflex is on and DLSS picks its model per mode (Darner's tested choice).
-
-## Settings
-- **Game Settings (F1):** the in-game F1 menu's options, set before you play, plus **Engine quality**.
-- **Advanced → Patches:** each of our patches with an on/off switch and a description. The risky ones are off and
-  marked ⚠.
-- **Setup → Performance lab:** plays the game by itself from the same save and route once per engine variant and
-  shows which is fastest on your PC (needs a source build of Darner; see below).
-
-## What Sunline adds to Darner
-Switches in **Advanced → Patches** (on by default unless marked):
-
-| Patch | What it does |
-|---|---|
-| Skip the intro movies | a 4K intro movie stayed open and the game waited on its loading screen |
-| Steady card memory budget | the lowest budget Windows gives is kept (it moved 2,924 times in a 16-minute session): fewer hitches |
-| Smoother frame generation | the sending thread presents: late frames 31-43 % → 15-28 %, no flicker (Darner's numbers) |
-| Startup crash guard | holds one first-frame call until the game's ring buffer exists (from VIctory-Hydra) |
-| Skip, don't freeze, for a new shader (off) | draws wait at most a few frames for a shader not built yet instead of up to 10 s |
-| Gray stand-in for late textures (off) | for 8 GB cards; on an RTX 4070 Ti it drew smoke as gray triangles |
-| ⚠ Split sending to the card (off) | submit prep 43 → 27 ms in one player's run; distant trees may flicker |
-| ⚠ Ask Windows about written memory ahead / without resetting (off) | moves the 7-8 ms a frame the submitting thread spends on the write watch; not measured yet: use the lab |
-| ⚠ Lock-free texture checks (off) | +0.3 to +0.9 fps on one PC; textures may go wrong |
-| ⚠ Real ray tracing on the card (off) | DXR on the RT cores instead of the light estimate; much slower |
-| Remake tables after cut lists / Exact shared-texture reads (off) | from Whiplash: for wrong textures or stale lighting |
-
-Built into our Darner build (`patches/darner-ours.patch`):
-- **Engine quality settings** (VIctory-Hydra's engine patches): detail distance, shadow resolution, light shafts and
-  fog, small far objects, car detail, trees, grass, glass and particle shadows. Off unless a preset or you set them.
-- DLSS keeps working when the driver gives no DLSS mode for the render size (DLAA takes it) instead of a black screen.
-- The steady card memory budget, the gray stand-in switch and the two Whiplash switches above.
-
-Sunline starts `darner.exe play` itself (with Darner's full tested settings), builds every shader before the first
-start of each build with a progress bar, and notices an outdated build and offers **Update**.
+- NVIDIA Control Panel → Manage 3D Settings → **Shader Cache Size → Unlimited**
 
 ## What's in the folder
 | Path | What it is |
 |---|---|
 | `Sunline.exe` | the launcher |
-| `Darner\target\release\darner.exe` | Darner `aed329f` + `patches/darner-ours.patch` (p16e) |
+| `Vodka\target\release\vodka.exe` | Vodka with our patch, its replacement shaders and the D3D12 runtime |
+| `CNF\target\release\larp.exe` | CNF with our patch, the D3D12 runtime and NVIDIA's files |
+| `Darner\target\release\darner.exe` | Darner with our patch |
 | `Darner\target\release\D3D12\` | Microsoft's D3D12 runtime 1.614 (signed by Microsoft) and its licence |
 | `Darner\nvidia-sdk\` | NVIDIA Streamline, DLSS, DLSS Frame Generation and Reflex, with their licences |
-| `Darner\scripts\` | its scripts (D3D12 and DLSS downloads, the benchmark) |
+| `patches\`, `setup\` | our patches and the scripts that build each engine from source |
 | `logs\`, `launcher.json` | logs and your settings (made at the first start) |
 
-Sunline never writes into the game folder. Darner keeps its shader cache, settings and saves in
-`%LOCALAPPDATA%\darner`.
+Sunline never writes into the game folder (the Arabic translation's installer does, and keeps the originals).
 
 ## Building from source
 - Launcher: install Rust, then `source\build.bat`.
-- Darner: `setup\setup-nv.bat` (Git, Rust and the Visual Studio C++ build tools): it clones Darner at
-  `aed329fad64cbb6f27219affd465728a5af74adf`, applies the patch and builds (about 5-30 minutes).
-- The performance lab (`setup\lab.bat`) builds Darner's measuring build once and runs `scripts\bench.ps1` for each
-  variant; results in `logs\lab-results.md`.
+- Engines (Git, Rust and the Visual Studio C++ build tools): `setup\setup-vodka.bat`, `setup\setup-cnf.bat` and
+  `setup\setup-nv.bat` clone each engine at its pinned commit, apply our patch and build it.
 
 ## License and credits
-GPL-3.0-or-later, as VIctory. Darner (formerly VIctory-NVIDIA) by trustno1-coder and its contributors, VIctory-Hydra
-by ToLIManl (engine quality patches), Whiplash, foxhound, VIctory and its forks by their authors. Microsoft's D3D12
-runtime and NVIDIA's Streamline / DLSS files are bundled unchanged with their licences and remain theirs
-(`THIRD-PARTY-NOTICES.txt`). NVIDIA, DLSS and Reflex are trademarks of NVIDIA Corporation; Sunline is not made or
-endorsed by NVIDIA or Microsoft.
+GPL-3.0-or-later. Vodka by skuza-oss and its contributors, CNF (larp) by gamingwithhomie and its contributors,
+Darner (formerly VIctory-NVIDIA) by its authors, VIctory-Hydra by ToLIManl (engine quality patches), Whiplash,
+foxhound, VIctory and its forks by their authors; each engine's licence is in its folder. The Arabic translation is
+Kindiboy's (enmaworld.com). Microsoft's D3D12 runtime and NVIDIA's Streamline / DLSS files are bundled unchanged with
+their licences and remain theirs (`THIRD-PARTY-NOTICES.txt`). NVIDIA, DLSS and Reflex are trademarks of NVIDIA
+Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's publisher.
 
 ---
 
 ## بالعربي
 
-**Sunline** مشغّل بسيط لـ **Darner** (اسمه القديم VIctory-NVIDIA): فيه **DLSS** وصورة بدقة 1440p وتوليد الإطارات،
-وإعدادات رسوم اللعبة نفسها مضبوطة في كل إعداد جاهز.
+**Sunline** مشغّل بسيط لتشغيل نسختك من اللعبة (Xbox Series) على الكمبيوتر، وفيه ثلاثة محركات تختار بينها:
+**Sunline Vodka Engine** و**Sunline CNF Engine** و**Sunline Darner Engine**.
 
 **طريقة اللعب:**
 1. حمّل `Sunline-v2.1.1.zip` من صفحة **[Releases](../../releases/latest)** وفك الضغط في أي مكان (يفضّل على SSD).
-2. افتح `Sunline.exe`، واختر اللغة ومجلد اللعبة وكرت الشاشة.
-3. اختر إعداد جاهز (**إعدادات جاهزة ▾**) واضغط **▶ تشغيل**.
+2. افتح `Sunline.exe`: إعداد أول تشغيل يطلب مجلد اللعبة وكرت الشاشة (يتعرّف عليه لحاله).
+3. من **الرئيسية** اختر المحرك، ومن **الرسوم والأداء** اختر إعداد جاهز، واضغط **▶ تشغيل**.
 
-أول تشغيل بعد أي تحديث يبني **كل شيدرات اللعبة** قبل ما تبدأ (من 10 إلى 30 دقيقة، مرة وحدة)، وبعدها اللعبة ما توقف
-تبني شيدرات وأنت تلعب.
+المحركات تجي مبنية داخل الملف. أول تشغيل لكل محرك يجهّز الشيدرز قبل ما تظهر نافذة اللعبة (فيه شريط تقدّم وكفر
+يلف يوضّح إن البرنامج شغّال)، والتشغيلات بعدها سريعة.
 
-**مهم:**
-- لوحة تحكم NVIDIA ← **Shader Cache Size** على **Unlimited**، وإلا الشيدرات تنمسح وتنبني من جديد.
-- سكّر البرامج الثانية قبل اللعب: اللعبة تاخذ أكثر من 20 جيجا رام.
-- Resizable BAR شغّال، وWindows 11 24H2 لو تقدر (ميزة heap twin في Darner تحتاجه).
+**المحركات:** Vodka (موصى به، الأعلى في الإطارات)، وCNF (مستقر، الأكثر تجربة)، وDarner (القديم، المحرك الأول).
+كل محرك يحفظ ملفات الحفظ والشيدرز في مجلده داخل `%LOCALAPPDATA%`، وأول تشغيل لمحرك جديد ينسخ حفظ المحرك الثاني.
 
-**الإعدادات الجاهزة:** كروت ضعيفة، أقصى أداء، متوازن، الجودة، وألترا (أعلى من إعدادات الإكس بوكس: مسافة التفاصيل
-1.00 وظلال 2048 وأشجار ألترا). كل إعدادات المحرك موجودة كمان وحدة وحدة في **إعدادات اللعبة ← جودة المحرك**، وكل
-تعديل يتحقق منه على ملف اللعبة قبل ما يتطبق.
+**الرسوم والأداء:** الإعدادات الجاهزة فوق الصفحة تضبط كل خيارات قوائم المحركات دفعة وحدة: الموصى به لجهازك،
+وSeries S، وSeries X، وأداء، وجودة عالية، وتوليد الإطارات شغّال فيها كلها. زر **تتبع الأشعة** يطفيه Series S
+وتشغّله البقية. «سريعة» فيها الخيارات الأساسية، و«كل الإعدادات» فيها كل أقسام قائمة المحرك.
 
-**مختبر الأداء (صفحة الإعداد):** يشغّل اللعبة لحاله من نفس الحفظ ونفس المسار مرة لكل نسخة من إعدادات المحرك،
-ويوريك أيها الأسرع على جهازك.
+**الإصلاحات:** في **الإعدادات ← الإصلاحات** كل إصلاح له مفتاح تشغيل وإيقاف، والمحرك اللي ما يدعمه مكتوب.
 
-> ⚠️ البرنامج تجريبي. على RTX 4070 Ti: القوائم 120 فريم، وفي العالم حوالي 19 إلى 27 فريم، وتوليد الإطارات يضاعفها
-> في العرض. ومع بناء الشيدرات مسبقًا، التوقفات الطويلة نزلت من 24 إلى 5 في الجلسة. ما فيه أي ملفات من اللعبة،
-> ولازم تكون عندك نسختك الخاصة.
+**التعريب:** صفحة **التعريب** تثبّت تعريب Kindiboy الكامل (enmaworld.com) من مصدر المشروع نفسه بعد التحقق منه،
+والفيديوهات المترجمة اختيارية. ومع التعريب، المحرك اللي ما عنده إعدادات محفوظة يبدأ بالعربي مع ترجمة الحوارات
+واسم المتحدث. يعمل مع المحركات الثلاثة.
+
+**التشخيص:** يعرض جاهزية مجلد اللعبة وملف التشغيل والكرت والمحرك، وآخر تشغيل ومدة اللعب ونتيجته، وآخر جلسة لكل
+محرك، والسجلات.
+
+**مهم:** لوحة تحكم NVIDIA ← **Shader Cache Size** على **Unlimited**، و32 جيجا رام، وملف ترحيل 16 إلى 48 جيجا على SSD.
+
+> ⚠️ البرنامج تجريبي. ما فيه أي ملفات من اللعبة، ولازم تكون عندك نسختك الخاصة. Sunline ما ينزّل أي شي، إلا
+> التعريب الاختياري من مصدره.

@@ -1,4 +1,4 @@
-name: Rebuild the release zip (Darner p16e, CNF c8 built)
+name: Rebuild the release zip (Darner p16f, CNF c9, Vodka v3 built)
 
 on:
   workflow_dispatch:
@@ -14,9 +14,11 @@ jobs:
       RELEASE_TAG: v2.1.1
       ZIP: Sunline-v2.1.1.zip
       DARNER_COMMIT: aed329fad64cbb6f27219affd465728a5af74adf
-      MARK: p16e
+      MARK: p16f
       CNF_COMMIT: a5d03aaf58fe95ea1b145bee96ac631443ba60b6
-      CNF_MARK: c8
+      CNF_MARK: c9
+      VODKA_COMMIT: 8c65543e1b02bdb7c3c84e28a6f285f5685c7121
+      VODKA_MARK: v3
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +60,21 @@ jobs:
             cargo build --release -p larp
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally { Pop-Location }
+      - name: Build the pinned Vodka engine with our patch
+        shell: pwsh
+        run: |
+          $vodka = Join-Path $env:RUNNER_TEMP 'vodka'
+          git -c core.autocrlf=false clone --no-checkout https://github.com/skuza-oss/vodka.git $vodka
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $vodka -c core.autocrlf=false checkout --detach $env:VODKA_COMMIT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $vodka apply -- (Join-Path $PWD 'patches/vodka-ours.patch')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location $vodka
+          try {
+            cargo build --release -p larp
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
       - name: Put the new files into the current release zip
         shell: pwsh
         run: |
@@ -92,18 +109,30 @@ jobs:
           Copy-Item "$d/target/release/D3D12" "$c/target/release/D3D12" -Recurse -Force
           Copy-Item "$d/nvidia-sdk/Streamline/bin/x64" "$c/target/release/dlss" -Recurse -Force
           [IO.File]::WriteAllText((Join-Path $PWD "$c/sunline-build.txt"), "$env:CNF_COMMIT $env:CNF_MARK`r`n")
+          # Vodka comes built too: vodka.exe with its replacement shaders beside it (where it looks for
+          # them), and the same D3D12 runtime as Darner and CNF (our patch asks for its version, 1.614).
+          $v = "$s/Vodka"
+          if (Test-Path $v) { Remove-Item -Recurse -Force $v }
+          New-Item -ItemType Directory -Force "$v/target/release" | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/target/release/vodka.exe') "$v/target/release/vodka.exe" -Force
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/target/shader-replace') "$v/target/release/shader-replace" -Recurse -Force
+          if (-not (Test-Path "$v/target/release/shader-replace")) { throw 'Vodka shader-replace missing' }
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'vodka/LICENSE') $v -Force
+          Copy-Item "$d/target/release/D3D12" "$v/target/release/D3D12" -Recurse -Force
+          [IO.File]::WriteAllText((Join-Path $PWD "$v/sunline-build.txt"), "$env:VODKA_COMMIT $env:VODKA_MARK`r`n")
           Copy-Item source/target/release/sunline.exe "$s/Sunline.exe" -Force
           Remove-Item "$s/patches/nv-ours.patch" -ErrorAction SilentlyContinue
           Copy-Item patches/darner-ours.patch "$s/patches/darner-ours.patch" -Force
           Copy-Item patches/cnf-ours.patch "$s/patches/cnf-ours.patch" -Force
-          foreach ($f in 'setup-nv.bat', 'setup-cnf.bat', 'build-progress.ps1', 'lab.ps1', 'lab.bat', 'fix-pagefile.ps1') { Copy-Item "setup/$f" "$s/setup/$f" -Force }
+          Copy-Item patches/vodka-ours.patch "$s/patches/vodka-ours.patch" -Force
+          foreach ($f in 'setup-nv.bat', 'setup-cnf.bat', 'setup-vodka.bat', 'build-progress.ps1', 'lab.ps1', 'lab.bat', 'fix-pagefile.ps1') { Copy-Item "setup/$f" "$s/setup/$f" -Force }
           Copy-Item README.md, RELEASE-NOTES.md $s -Force
           if (Test-Path "$s/launcher.json") { throw 'launcher.json must not be in the zip' }
           Push-Location pkg
           tar -a -c -f "../$env:ZIP" Sunline
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
-          tar -t -f $env:ZIP | Select-String -Pattern 'darner.exe|larp.exe|shader-replace/[^/]+$|Sunline.exe|D3D12Core|nvngx_dlss.dll|sunline-build|VIctory-NVIDIA'
+          tar -t -f $env:ZIP | Select-String -Pattern 'darner.exe|larp.exe|vodka.exe|shader-replace/[^/]+$|Sunline.exe|D3D12Core|nvngx_dlss.dll|sunline-build|VIctory-NVIDIA'
           (Get-FileHash $env:ZIP -Algorithm SHA256).Hash.ToLowerInvariant() + "  $env:ZIP" | Tee-Object sha256.txt
           (Get-Item $env:ZIP).Length
       - name: Replace the release asset

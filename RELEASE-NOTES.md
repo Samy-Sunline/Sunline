@@ -1,8 +1,20 @@
-# Sunline v2.1.1 (engine aed329f, patch p16e)
+# Sunline v2.1.1 (Vodka v3, CNF c9, Darner p16f)
 
-**Download `Sunline-v2.1.1.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick a preset, press PLAY.** Microsoft's D3D12 runtime, NVIDIA's DLSS / frame generation files and MFG Unlocker are in the zip (see `THIRD-PARTY-NOTICES.txt`).
+**Download `Sunline-v2.1.1.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in this update
+- **Three engines, chosen on the home page:** Sunline Vodka Engine (recommended, the most frames so far), Sunline CNF Engine (stable, the most tested) and Sunline Darner Engine (the first one). Vodka is new: built from its source with our fixes, its own F10 menu in Sunline, and the saves of another engine copied at its first start.
+- **Presets reworked:** recommended for your PC, Series S, Series X, Performance and High quality, each setting every option of every engine's menu; frame generation on in all; a ray tracing switch beside them, off with Series S.
+- **Graphics and performance page:** presets at the top, **Quick** (the main options) or **All settings** (every section, one under the other).
+- **Shaders before the game** on every engine, with a progress bar and a turning tyre; each engine's shaders stay in its own folder and can be deleted from Home or Settings.
+- **Fixes:** each fix has a switch (the RAM drain is now one of them), marked when an engine does not support it.
+- **Arabic translation page:** redone; with the translation in, a new engine starts in Arabic with dialogue subtitles and speaker names.
+- **Diagnostics page:** what is ready, the last start (when, how long you played, how it ended), each engine's last session, and the logs.
+- **New look:** a dark sunset theme with its own title bar (the same colours whatever Windows' theme), a simpler first-time setup (the game's executable is found by itself), and the graphics card found by itself (manual choice kept).
+- Lighter and quicker: the launcher is smaller (about 10 MB), opens at once (the PC is checked in the background) and uses no CPU while idle.
+- Engines are no longer built from inside Sunline: they come ready in the zip; updates come as a new Sunline download.
+
+### Earlier update (two engines)
 - **Two engines, chosen on the home page:** Darner (DLSS, our patches, recommended) or CNF (built from its source, F10 menu in the game). The old engines are gone. CNF gets the Arabic translation, the RAM drain and the patches of ours it supports; its F10 settings are on the graphics pages.
 - **Last session:** the home page shows the last session of each engine side by side: time played, median fps, slowest tenth, stutters, RAM drains, errors and crashes, read from the run logs.
 - **Checks before a build:** Git, Rust, the Visual Studio C++ tools, dxc (CNF) and free disk space, each with how to get it.
@@ -37,9 +49,23 @@ Experimental. No game files are included: you need your own copy of the game.
 
 ---
 
+**حمّل `Sunline-v2.1.1.zip`، فكّه في أي مكان (الأفضل على SSD)، افتح `Sunline.exe`، اختر مجلد اللعبة والمحرك وإعداد جاهز، واضغط تشغيل.**
+
+### الجديد في هالتحديث
+- **ثلاثة محركات تختارها من الرئيسية:** Sunline Vodka Engine (موصى به، الأعلى في الإطارات)، وSunline CNF Engine (مستقر، الأكثر تجربة)، وSunline Darner Engine (القديم). Vodka جديد: مبني من مصدره مع إصلاحاتنا، وقائمة F10 حقته داخل Sunline، وأول تشغيل ينسخ حفظ المحرك الثاني.
+- **إعدادات جاهزة جديدة:** الموصى به لجهازك، وSeries S، وSeries X، وأداء، وجودة عالية، وكل واحد يضبط كل خيارات قوائم المحركات، وتوليد الإطارات شغّال فيها كلها، وزر تتبع الأشعة يطفيه Series S.
+- **صفحة الرسوم والأداء:** الإعدادات الجاهزة فوق، و«سريعة» أو «كل الإعدادات».
+- **الشيدرز قبل اللعبة** في كل المحركات، مع شريط تقدّم وكفر يلف، والشيدرز تبقى في مجلد كل محرك وتنحذف من الرئيسية أو الإعدادات.
+- **الإصلاحات:** كل إصلاح له مفتاح (وتصريف الرام صار واحد منها).
+- **صفحة التعريب:** بشكل جديد، والمحرك الجديد يبدأ بالعربي مع ترجمة الحوارات واسم المتحدث.
+- **صفحة التشخيص:** الجاهزية، وآخر تشغيل ومدة اللعب ونتيجته، وآخر جلسة لكل محرك، والسجلات.
+- **شكل جديد:** ألوان الغروب الداكنة وشريط عنوان خاص بالبرنامج، وإعداد أول تشغيل أبسط، والكرت يتعرّف عليه لحاله.
+- أخف وأسرع: حجمه حوالي 10 ميغا، ويفتح على طول، وما يستهلك المعالج وهو واقف.
+- المحركات ما تنبني من داخل Sunline: تجي جاهزة في الملف، والتحديث يكون بتنزيل Sunline الجديد.
+
 **حمّل `Sunline-v2.1.1.zip`، فكّه في أي مكان (الأفضل على SSD)، افتح `Sunline.exe`، اختر مجلد اللعبة وإعداد جاهز، واضغط تشغيل.**
 
-### الجديد في هالتحديث (إصلاحات p16e)
+### تحديث سابق (p16e)
 - **التعريب (قسم جديد):** تعريب Kindiboy الكامل (enmaworld.com) يتثبّت من داخل Sunline. Sunline ينزّل المثبّت من إصدارات المشروع نفسه ويتحقق منه ويشغّله، والفيديوهات المترجمة (1.2 جيجا) اختيارية. الواجهة كلها عربي، أو القوائم إنجليزي والحوار والهاتف عربي. وفيه شريط يعرض الوقت المتبقي.
 - **تصريف الرام (قسم جديد بدل موسيقى المنيو):** الذاكرة اللي ما لمستها اللعبة من فترة ترجع للويندوز، عشان الجلسات الطويلة ما تملي الرام. أثناء اللعب، أو عند الإيقاف والخريطة، أو الاثنين. وتنبيه على الشاشة لما تنقص الرام، كل 5 دقايق إلى ساعتين حسب اختيارك.
 - **إعدادات الجرافكس:** كل خيارات قائمة F1 داخل اللعبة صارت في Sunline بنفس الصفحات، مع صفحة جودة المحرك.
@@ -48,7 +74,7 @@ Experimental. No game files are included: you need your own copy of the game.
 - المحرك يطلع باسم **Sunline Engine** في مدير المهام، وقائمة F1 فيها SUNLINE.
 - الإعدادات ما تنمسح بعد التحديث.
 
-### الجديد في هالتحديث (إصلاحات p15)
+### تحديث سابق (p15)
 - **المحرك صار Darner** (الاسم الجديد لـ VIctory-NVIDIA، 4 ديسمبر): 629 تعديل، منها ترجمة شيدرات أسرع (+13%)، ورفع تكسترات بحد وقت لكل فريم (+19% وقت المشي)، وأولوية خيوط اللعبة (المشاهد الثقيلة من 44.7 إلى 40.8 ملي ثانية)، وذاكرة كرت أقل بـ1.5 إلى 2.4 جيجا، وتوليد إطارات أنعم، وReflex، وإصلاح الانعكاسات المسيّحة.
 - **Sunline يشغّل `darner.exe play` مباشرة** بكل إعدادات Darner المجرّبة (السكربت القديم كان ناقصه أكثر من 40 إعداد).
 - **بناء كل الشيدرات قبل أول تشغيل** بعد كل تحديث (10 إلى 30 دقيقة، مرة وحدة). عندنا: التوقفات الطويلة نزلت من 24 إلى 5 في الجلسة، وأطولها من 3.8 ثانية إلى 0.35.

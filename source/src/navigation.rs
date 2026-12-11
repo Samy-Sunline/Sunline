@@ -2,10 +2,10 @@
 pub enum Page {
     Home,
     Game,
-    Drain,
     Arabic,
     Advanced,
     Setup,
+    Diagnostics,
 }
 
 impl Page {

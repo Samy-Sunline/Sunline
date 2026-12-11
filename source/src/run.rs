@@ -140,10 +140,22 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
     } else {
         Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
     };
-    env.insert("DARNER_GAME_DIR".into(), game_dir);
-    if !s.nv_cache.trim().is_empty() {
-        env.insert("DARNER_CACHE_DIR".into(), s.nv_cache.trim().into());
+    if s.arabic_start && arabic_profile(&darner_home().join("data").join("7952987A"), &game_dir) {
+        progress.lock().unwrap().log.push(tr(&l, "Sunline Darner Engine: the game starts in Arabic, with subtitles and speaker names", "Sunline Darner Engine: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث"));
     }
+    env.insert("DARNER_GAME_DIR".into(), game_dir);
+    // The shaders in Darner's own folder (one an earlier Sunline put beside it is moved back);
+    // a folder of the player's own stays theirs.
+    let own = s.nv_cache.trim();
+    let cache = if own.is_empty() || own.ends_with(r"darner\cache-sunline") {
+        if shaders::adopt("darner") == Some(true) {
+            progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "رجعت الشيدرز لمجلد المحرك نفسه"));
+        }
+        shaders::dir("darner").to_string_lossy().into_owned()
+    } else {
+        own.to_owned()
+    };
+    env.insert("DARNER_CACHE_DIR".into(), cache.clone());
     let streamline = repo.join("nvidia-sdk").join("Streamline").join("bin").join("x64");
     env.insert("DARNER_STREAMLINE_DIR".into(), streamline.to_string_lossy().into_owned());
     let ps = PathBuf::from("powershell");
@@ -174,15 +186,15 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
     // Sunline's own cache folder darner.exe does not do it by itself, and the first session of
     // p15 stopped 68 times for over half a second (up to 5 s) while the world's pipelines were
     // made as it played.
-    let preloaded = Path::new(s.nv_cache.trim()).join("sunline-preloaded.txt");
+    let preloaded = Path::new(&cache).join("sunline-preloaded.txt");
     // `--all`: every pipeline the game is known to make, not only those earlier runs drew with
     // (with only those, the second session still stopped 16 times for 1.1-1.3 s in new places).
     let mark = format!("{NV_SHADERS} all");
-    if !s.nv_cache.trim().is_empty() && std::fs::read_to_string(&preloaded).map(|t| t.trim() != mark).unwrap_or(true) {
+    if std::fs::read_to_string(&preloaded).map(|t| t.trim() != mark).unwrap_or(true) {
         if !run_step(&tr(&l, "Building every shader before the game (once per update, 10-30 minutes)", "بناء كل الشيدرز قبل اللعبة (مرة واحدة بعد كل تحديث، من 10 إلى 30 دقيقة)"), &exe, &["preload".into(), "--all".into()], &repo, &env, Some(&log), progress, slot, ctx) {
             return false;
         }
-        let _ = std::fs::create_dir_all(s.nv_cache.trim());
+        let _ = std::fs::create_dir_all(&cache);
         let _ = std::fs::write(&preloaded, &mark);
     }
     // The F1 menu's file: Sunline's picture choices, read by darner.exe at the start.
@@ -256,12 +268,17 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
 
 /// Plays with CNF (larp): `larp.exe run <game> --console … --execute`, the picture settings as
 /// `LARP_*` switches ([`game_settings::cnf_env`]). Its log goes to logs\cnf-run.log.
+/// CNF or Vodka (a CNF fork with its own F10 keys): the same start, each with its own folder,
+/// settings.ini and data (Vodka's under %LOCALAPPDATA%\\vodka through LARP_DATA_DIR).
 pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &Arc<Mutex<Option<Child>>>, ctx: &egui::Context) -> bool {
     let l = s.lang.clone();
-    let repo = PathBuf::from(s.cnf_repo.trim());
+    let vodka = s.build == Build::Vodka;
+    let name = if vodka { "Sunline Vodka Engine" } else { "Sunline CNF Engine" };
+    let root = if vodka { "vodka" } else { "larp" };
+    let repo = PathBuf::from(if vodka { s.vodka_repo.trim() } else { s.cnf_repo.trim() });
     let exe = PathBuf::from(s.victory_exe());
     if !exe.is_file() {
-        progress.lock().unwrap().log.push(tr(&l, "CNF is not built yet: press Build.", "CNF غير مبني بعد: اضغط «ابنِه الآن»."));
+        progress.lock().unwrap().log.push(tr(&l, &format!("{name} is missing from this Sunline folder: download Sunline again and extract all of it."), &format!("{name} غير موجود في مجلد Sunline: نزّل Sunline من جديد وفك الملف كاملًا.")));
         return false;
     }
     if mode != "play" {
@@ -278,7 +295,30 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     // NVIDIA: CNF wants the driver's shader heap for larp.exe raised (else the card can be
     // removed, 0x887A0005). Set once, through Windows' administrator prompt.
-    if s.gpu == Gpu::Nvidia {
+    let data = cnf_settings::data_dir(root);
+    if s.gpu == Gpu::Nvidia && vodka {
+        // Vodka's `nvprofile` puts the heap into vodka.exe's driver profile itself; exit 2 asks
+        // for administrator rights. Once: a mark in its data folder.
+        let mark = data.join("sunline-nvprofile.txt");
+        if !mark.is_file() {
+            let mut q = Command::new(&exe);
+            q.arg("nvprofile").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            #[cfg(windows)]
+            q.creation_flags(CREATE_NO_WINDOW);
+            if q.status().ok().and_then(|c| c.code()) == Some(2) {
+                progress.lock().unwrap().log.push(tr(&l, "Sunline Vodka Engine: setting NVIDIA's shader heap (accept the administrator prompt)", "Sunline Vodka Engine: ضبط ذاكرة الشيدرز في تعريف NVIDIA (وافق على طلب صلاحيات المسؤول)"));
+                let arg = format!("Start-Process -Wait -Verb RunAs -FilePath '{}' -ArgumentList 'nvprofile'", exe.display());
+                let mut e = Command::new("powershell");
+                e.args(["-NoProfile", "-Command", &arg]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+                #[cfg(windows)]
+                e.creation_flags(CREATE_NO_WINDOW);
+                let _ = e.status();
+            }
+            let _ = std::fs::create_dir_all(&data);
+            let _ = std::fs::write(&mark, "done");
+        }
+    }
+    if s.gpu == Gpu::Nvidia && !vodka {
         let mut q = Command::new(&exe);
         q.arg("nv-profile").stdin(Stdio::null()).stderr(Stdio::null());
         #[cfg(windows)]
@@ -287,7 +327,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         if said.contains("not set") {
             let card = detect_gpu().map(|(_, n)| n).unwrap_or_default();
             let mb = if ["4070", "4080", "4090", "5070", "5080", "5090", "3060", "3080 Ti", "3090", "7900", "9070"].iter().any(|c| card.contains(c)) { 2048 } else { 1024 };
-            progress.lock().unwrap().log.push(tr(&l, &format!("CNF: setting NVIDIA's shader heap to {mb} MB (accept the administrator prompt)"), &format!("CNF: ضبط ذاكرة الشيدرز في تعريف NVIDIA على {mb} ميغابايت (وافق على طلب صلاحيات المسؤول)")));
+            progress.lock().unwrap().log.push(tr(&l, &format!("Sunline CNF Engine: setting NVIDIA's shader heap to {mb} MB (accept the administrator prompt)"), &format!("Sunline CNF Engine: ضبط ذاكرة الشيدرز في تعريف NVIDIA على {mb} ميغابايت (وافق على طلب صلاحيات المسؤول)")));
             let arg = format!(
                 "Start-Process -Wait -Verb RunAs -FilePath '{}' -ArgumentList 'nv-profile','--mb','{mb}'",
                 exe.display()
@@ -299,39 +339,72 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             let _ = e.status();
         }
     }
-    // The saves: Darner's go over once, so both engines start from the same place.
-    let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
-    let theirs = local.join("larp").join("data").join("7952987A");
-    let ours = darner_home().join("data").join("7952987A");
-    if !theirs.exists() && ours.is_dir() {
-        let _ = copy_tree(&ours, &theirs);
-        progress.lock().unwrap().log.push(tr(&l, "CNF: the saves were copied from the other engine", "CNF: نُسخت ملفات الحفظ من المحرك الآخر"));
+    // The saves: the first start takes another engine's (CNF's, else Darner's), so every engine
+    // starts from the same place.
+    let theirs = data.join("7952987A");
+    let others = [cnf_settings::data_dir("larp").join("7952987A"), darner_home().join("data").join("7952987A")];
+    if !theirs.exists() {
+        if let Some(from) = others.iter().find(|d| **d != theirs && d.is_dir()) {
+            let _ = copy_tree(from, &theirs);
+            let _ = std::fs::remove_file(theirs.join("settings.ini"));
+            progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the saves were copied from the other engine"), &format!("{name}: نُسخت ملفات الحفظ من المحرك الآخر")));
+        }
     }
     let logs = PathBuf::from(&s.logs_dir);
     let _ = std::fs::create_dir_all(&logs);
-    let log = logs.join("cnf-run.log");
+    let log = logs.join(if vodka { "vodka-run.log" } else { "cnf-run.log" });
     let _ = std::fs::remove_file(&log);
     let game_dir = if !s.game_dir.trim().is_empty() {
         s.game_dir.trim().to_string()
     } else {
         Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
     };
+    if s.arabic_start && arabic_profile(&theirs, &game_dir) {
+        progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the game starts in Arabic, with subtitles and speaker names"), &format!("{name}: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث")));
+    }
     let mut env: BTreeMap<String, String> = BTreeMap::new();
     env.insert("LARP_GAME_DIR".into(), game_dir);
-    for (k, v) in game_settings::cnf_env(&s.game) {
+    // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
+    let engine = if vodka { "vodka" } else { "cnf" };
+    if shaders::adopt(engine) == Some(true) {
+        progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "رجعت الشيدرز لمجلد المحرك نفسه"));
+    }
+    env.insert("LARP_CACHE_DIR".into(), shaders::dir(engine).to_string_lossy().into_owned());
+    if vodka && !s.rtx {
+        // The ray tracing switch off: Vodka traces against an empty structure (no rays' cost).
+        env.insert("LARP_RT".into(), "off".into());
+    }
+    if vodka {
+        env.insert("LARP_DATA_DIR".into(), data.to_string_lossy().into_owned());
+        // Vodka's replacement shaders: a build from source leaves them in target\shader-replace,
+        // which it does not look in by itself (only beside vodka.exe, as its release zip has them).
+        let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+        let built = Path::new(s.vodka_repo.trim()).join("target").join("shader-replace");
+        if !exe_dir.join("shader-replace").is_dir() && built.is_dir() {
+            env.insert("LARP_SHADER_REPLACE".into(), built.to_string_lossy().into_owned());
+        }
+        // NVIDIA's Streamline and DLSS files: the ones that come with Darner, not a second copy.
+        let sl = Path::new(s.nv_repo.trim()).join("nvidia-sdk").join("Streamline").join("bin").join("x64");
+        if sl.join("sl.interposer.dll").is_file() {
+            env.insert("LARP_STREAMLINE_DIR".into(), sl.to_string_lossy().into_owned());
+            env.insert("LARP_DLSS_PATH".into(), sl.to_string_lossy().into_owned());
+        }
+    }
+    for (k, v) in game_settings::cnf_env(&s.game, vodka) {
         env.insert(k.into(), v);
     }
     for (k, v) in game_settings::cnf_patches(&s.patches) {
         env.insert(k.into(), v.into());
     }
     // Our RAM drain, ported to CNF (patch c2).
-    let warn = s.drain_warn.then_some(s.drain_warn_min);
-    for (k, v) in game_settings::cnf_drain_env(s.drain_on, s.drain_mode, warn, s.drain_shader_min) {
+    // The RAM drain: a little at a time when RAM runs low (no pause drain or notice any more).
+    for (k, v) in game_settings::cnf_drain_env(s.drain_on, game_settings::DrainMode::Play, None, s.drain_shader_min) {
         env.insert(k, v);
     }
     // CNF's F10 options: into its settings.ini (a switch would fix them against F10).
-    let ini = cnf_settings::file();
-    let mut chosen = s.cnf_game.clone();
+    let ini = cnf_settings::file(root);
+    let items = if vodka { vodka_settings::VODKA_ITEMS } else { cnf_settings::CNF_ITEMS };
+    let mut chosen = if vodka { s.vodka_game.clone() } else { s.cnf_game.clone() };
     if chosen.is_empty() {
         chosen.extend(game_settings::cnf_seed(&s.game).into_iter().map(|(k, v)| (k.to_owned(), v)));
     }
@@ -339,14 +412,21 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     if let Some(dir) = ini.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Err(e) = std::fs::write(&ini, cnf_settings::write(&old, &chosen)) {
+    if let Err(e) = std::fs::write(&ini, cnf_settings::write(&old, &chosen, items)) {
         progress.lock().unwrap().log.push(format!("settings.ini: {e}"));
     }
     let mfg = PathBuf::from(here("mfg-unlocker")).join("MFGUnlocker.dll");
     if game_settings::value(&s.game, "VICTORY_MFG_UNLOCKER") == "1" {
-        env.insert("LARP_MFG_UNLOCKER".into(), "1".into());
-        if mfg.is_file() {
-            env.insert("LARP_MFG_UNLOCKER_DLL".into(), mfg.to_string_lossy().into_owned());
+        if vodka {
+            // Vodka takes the DLL's path in LARP_MFG_UNLOCKER itself.
+            if mfg.is_file() {
+                env.insert("LARP_MFG_UNLOCKER".into(), mfg.to_string_lossy().into_owned());
+            }
+        } else {
+            env.insert("LARP_MFG_UNLOCKER".into(), "1".into());
+            if mfg.is_file() {
+                env.insert("LARP_MFG_UNLOCKER_DLL".into(), mfg.to_string_lossy().into_owned());
+            }
         }
     }
     for pair in s.extra.split_whitespace() {
@@ -364,12 +444,14 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         "--execute".into(),
     ];
     // Shaders before the game: CNF holds the game at its menu until the pipelines of earlier
-    // sessions are made. With SUNLINE_QUIET_HOLD (patch c8) its window stays hidden meanwhile,
+    // sessions are made. With SUNLINE_QUIET_HOLD (patch c9) its window stays hidden meanwhile,
     // the progress comes here, and the window shows when they are made.
-    env.insert("SUNLINE_QUIET_HOLD".into(), "1".into());
-    progress.lock().unwrap().preload = true;
+    if s.shaders_first {
+        env.insert("SUNLINE_QUIET_HOLD".into(), "1".into());
+        progress.lock().unwrap().preload = true;
+    }
     run_step(
-        &tr(&l, "CNF: preparing the shaders, then the game", "CNF: تجهيز الشيدرز ثم اللعبة"),
+        &tr(&l, &format!("{name}: preparing the shaders, then the game"), &format!("{name}: تجهيز الشيدرز ثم اللعبة")),
         &exe,
         &args,
         &repo,
@@ -382,6 +464,31 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
 }
 
 /// Copies a folder and everything in it.
+/// With the Arabic translation in the game, an engine that has no player settings yet starts
+/// with Arabic chosen, the dialogue subtitles on and the speaker's name shown: the game's own
+/// settings file as it saves them (assets\arabic-profile), so the player does not pick them
+/// in the game. Settings already there are the player's and stay as they are.
+pub(crate) fn arabic_profile(title: &Path, game_dir: &str) -> bool {
+    let state = std::fs::read_to_string(Path::new(game_dir).join("arabic-mod-backup").join("state.json")).unwrap_or_default();
+    if !state.replace(' ', "").contains("\"core\":true") {
+        return false;
+    }
+    let user = title.join("saves").join("0009000000000001").join("00000000-0000-0000-0000-00007952987a");
+    let has = std::fs::read_dir(&user)
+        .map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("SettingsProfileSettings")))
+        .unwrap_or(false);
+    if has {
+        return false;
+    }
+    let dir = user.join("SettingsProfileSettings~0b4e25fca06268d0").join("v23");
+    let files: [(&str, &[u8]); 3] = [
+        ("0", include_bytes!("../assets/arabic-profile/0")),
+        ("1", include_bytes!("../assets/arabic-profile/1")),
+        ("manifest", include_bytes!("../assets/arabic-profile/manifest")),
+    ];
+    std::fs::create_dir_all(&dir).is_ok() && files.iter().all(|(name, bytes)| std::fs::write(dir.join(name), bytes).is_ok())
+}
+
 pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)? {
@@ -469,9 +576,11 @@ pub(crate) fn darner_key(k: &str) -> String {
 }
 
 /// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
-pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16e";
+pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16f";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
-pub(crate) const CNF_COMMIT: &str = "a5d03aaf58fe95ea1b145bee96ac631443ba60b6 c8";
+pub(crate) const CNF_COMMIT: &str = "a5d03aaf58fe95ea1b145bee96ac631443ba60b6 c9";
+/// Vodka v0.5.5 with our patch v1.
+pub(crate) const VODKA_COMMIT: &str = "8c65543e1b02bdb7c3c84e28a6f285f5685c7121 v3";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
@@ -488,19 +597,6 @@ pub(crate) fn run_lab(repo: &str, game_exe: &str, cache: &str, quick: bool) {
     }
 }
 
-pub(crate) fn run_setup(file: &str, args: &[String]) {
-    if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
-        let bat = dir.join("setup").join(file);
-        let mut c = Command::new("cmd");
-        c.arg("/c").arg("start").arg("").arg(bat);
-        // The folders go as SUNLINE_ARG1, SUNLINE_ARG2: a quoted one with a space beside the
-        // quoted script made cmd drop the outer quotes, and the window closed at once.
-        for (i, a) in args.iter().enumerate() {
-            c.env(format!("SUNLINE_ARG{}", i + 1), a);
-        }
-        let _ = c.spawn();
-    }
-}
 
 pub(crate) fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
     let mut p = progress.lock().unwrap();
@@ -565,82 +661,3 @@ mod memory_guard_tests {
     }
 }
 
-/// Free bytes on the drive that holds `dir` (or its nearest existing parent).
-fn free_bytes(dir: &Path) -> Option<u64> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt;
-        #[link(name = "kernel32")]
-        extern "system" {
-            fn GetDiskFreeSpaceExW(dir: *const u16, free: *mut u64, total: *mut u64, all: *mut u64) -> i32;
-        }
-        let mut d = dir;
-        while !d.exists() {
-            d = d.parent()?;
-        }
-        let wide: Vec<u16> = d.as_os_str().encode_wide().chain([0]).collect();
-        let mut free = 0u64;
-        let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
-        (ok != 0).then_some(free)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = dir;
-        None
-    }
-}
-
-fn on_path(exe: &str) -> bool {
-    let mut c = Command::new("where");
-    c.arg(exe).stdout(Stdio::null()).stderr(Stdio::null());
-    #[cfg(windows)]
-    c.creation_flags(CREATE_NO_WINDOW);
-    c.status().is_ok_and(|s| s.success())
-}
-
-/// What a build needs before it starts: Git, Rust, the Visual Studio C++ tools,
-/// for CNF also dxc from the Windows SDK, and room on the drive. Each missing
-/// piece comes back as one line that says how to get it.
-pub(crate) fn tool_checks(build: Build, repo: &str, l: &str) -> Vec<String> {
-    let mut bad = Vec::new();
-    let home = std::env::var("USERPROFILE").unwrap_or_default();
-    if !on_path("git") && !Path::new(r"C:\Program Files\Git\cmd\git.exe").is_file() {
-        bad.push(tr(l, "Git is missing: winget install Git.Git", "Git غير مثبّت: winget install Git.Git"));
-    }
-    if !on_path("cargo") && !Path::new(&home).join(r".cargo\bin\cargo.exe").is_file() {
-        bad.push(tr(l, "Rust is missing: winget install Rustlang.Rustup", "Rust غير مثبّت: winget install Rustlang.Rustup"));
-    }
-    let vswhere = Path::new(r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe");
-    let vc = vswhere.is_file()
-        && Command::new(vswhere)
-            .args(["-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"])
-            .stderr(Stdio::null())
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .is_ok_and(|o| !String::from_utf8_lossy(&o.stdout).trim().is_empty());
-    if !vc {
-        bad.push(tr(
-            l,
-            "The Visual Studio C++ tools are missing: install Visual Studio Build Tools with \"Desktop development with C++\"",
-            "أدوات C++ من Visual Studio غير مثبّتة: ثبّت Visual Studio Build Tools مع خيار «Desktop development with C++»",
-        ));
-    }
-    if build == Build::Cnf {
-        let kits = Path::new(r"C:\Program Files (x86)\Windows Kits\10\bin");
-        let dxc = std::fs::read_dir(kits).into_iter().flatten().flatten().any(|e| e.path().join(r"x64\dxc.exe").is_file()) || on_path("dxc");
-        if !dxc {
-            bad.push(tr(l, "dxc is missing: add the Windows 10/11 SDK in Visual Studio Build Tools", "مترجم الشيدرز dxc غير موجود: أضف Windows SDK من Visual Studio Build Tools"));
-        }
-    }
-    let need: u64 = if build == Build::Cnf { 25 } else { 20 };
-    if let Some(free) = free_bytes(Path::new(repo.trim())) {
-        if free < need << 30 {
-            bad.push(tr(
-                l,
-                &format!("Only {} GB free on the engine's drive: the build needs about {need} GB", free >> 30),
-                &format!("المساحة المتاحة على قرص المحرك {} غيغابايت فقط، والبناء يحتاج نحو {need} غيغابايت", free >> 30),
-            ));
-        }
-    }
-    bad
-}

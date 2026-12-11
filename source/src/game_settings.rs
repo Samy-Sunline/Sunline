@@ -746,15 +746,24 @@ pub const CNF_FROM_DARNER: &[&str] = &[
     "VICTORY_MFG_UNLOCKER",
 ];
 
+/// The Sunline settings CNF or Vodka take by their switches: Vodka's own F10 has the window
+/// mode and HDR, so those two stay out of its list.
+pub fn from_sunline(vodka: bool) -> Vec<&'static str> {
+    CNF_FROM_DARNER.iter().copied().filter(|v| !vodka || !matches!(*v, "VICTORY_FULLSCREEN" | "VICTORY_HDR")).collect()
+}
+
 /// CNF's switches for the Darner settings it has no menu option for ([`CNF_FROM_DARNER`]).
 /// Its own menu options go into its settings.ini instead, so that F10 can still change them.
-pub fn cnf_env(game: &BTreeMap<String, String>) -> Vec<(&'static str, String)> {
+pub fn cnf_env(game: &BTreeMap<String, String>, vodka: bool) -> Vec<(&'static str, String)> {
     let v = |k: &str| value(game, k).to_owned();
     let mut out: Vec<(&'static str, String)> = Vec::new();
-    if v("VICTORY_FULLSCREEN") == "1" {
-        out.push(("LARP_DISPLAY_MODE", "borderless".into()));
+    // Vodka has the window mode and HDR in its F10: a switch would fix them against it.
+    if !vodka {
+        if v("VICTORY_FULLSCREEN") == "1" {
+            out.push(("LARP_DISPLAY_MODE", "borderless".into()));
+        }
+        out.push(("LARP_HDR", if v("VICTORY_HDR") == "1" { "1" } else { "0" }.into()));
     }
-    out.push(("LARP_HDR", if v("VICTORY_HDR") == "1" { "1" } else { "0" }.into()));
     let controls = match v("VICTORY_CONTROLS").as_str() {
         "keyboard" => "mnk",
         "gamepad" | "dualsense" => "pad",
@@ -805,6 +814,30 @@ pub fn cnf_seed(game: &BTreeMap<String, String>) -> Vec<(&'static str, String)> 
 pub enum OnCnf {
     BuiltIn,
     Switch(&'static [(&'static str, &'static str)]),
+}
+
+/// How one of our fixes stands on an engine (the fixes page).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Support {
+    Switch,
+    BuiltIn,
+    No,
+}
+
+/// Darner takes every fix as a switch; CNF and Vodka as [`on_cnf`] says, but Vodka has no
+/// intro skipping of CNF's.
+pub fn on_engine(darner: bool, vodka: bool, patch: &str) -> Support {
+    if darner {
+        return Support::Switch;
+    }
+    if vodka && patch == "skip_intro" {
+        return Support::No;
+    }
+    match on_cnf(patch) {
+        Some(OnCnf::BuiltIn) => Support::BuiltIn,
+        Some(OnCnf::Switch(_)) => Support::Switch,
+        None => Support::No,
+    }
 }
 
 pub fn on_cnf(patch: &str) -> Option<OnCnf> {

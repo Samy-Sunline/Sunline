@@ -337,9 +337,15 @@ pub const CNF_ITEMS: &[CnfItem] = &[
         values: &[("default", "Game's own", "الافتراضي"), ("-2", "-2", "-2"), ("-1", "-1", "-1"), ("-0.5", "-0.5", "-0.5"), ("0", "0", "0"), ("0.5", "0.5", "0.5"), ("1", "1", "1")] },
 ];
 
-/// CNF's settings file: `%LOCALAPPDATA%\\larp\\data\\7952987A\\settings.ini`.
-pub fn file() -> PathBuf {
-    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join("larp").join("data").join("7952987A").join("settings.ini")
+/// The engine's data folder: `%LOCALAPPDATA%\\larp\\data` for CNF, `%LOCALAPPDATA%\\vodka\\data`
+/// for Vodka (Sunline gives it its own through LARP_DATA_DIR, so the two never share a cache).
+pub fn data_dir(root: &str) -> PathBuf {
+    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join(root).join("data")
+}
+
+/// The engine's settings file: `<data>\\7952987A\\settings.ini`.
+pub fn file(root: &str) -> PathBuf {
+    data_dir(root).join("7952987A").join("settings.ini")
 }
 
 /// The value chosen for `key`: Sunline's, else `default`.
@@ -348,13 +354,13 @@ pub fn value<'a>(chosen: &'a BTreeMap<String, String>, key: &str) -> &'a str {
 }
 
 /// `key = value` lines of a settings.ini, keys of ours only.
-pub fn read(text: &str) -> BTreeMap<String, String> {
+pub fn read(text: &str, items: &[CnfItem]) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for line in text.lines() {
         let line = line.split(';').next().unwrap_or("").trim();
         if let Some((k, v)) = line.split_once('=') {
             let (k, v) = (k.trim(), v.trim());
-            if let Some(item) = CNF_ITEMS.iter().find(|i| i.key == k) {
+            if let Some(item) = items.iter().find(|i| i.key == k) {
                 if item.values.iter().any(|(x, _, _)| x.eq_ignore_ascii_case(v)) {
                     out.insert(k.to_owned(), v.to_owned());
                 }
@@ -366,7 +372,7 @@ pub fn read(text: &str) -> BTreeMap<String, String> {
 
 /// `text` with every option of ours set to `chosen`'s value: a line that has the key is
 /// changed in place (its comments kept), a missing key is added at the end.
-pub fn write(text: &str, chosen: &BTreeMap<String, String>) -> String {
+pub fn write(text: &str, chosen: &BTreeMap<String, String>, items: &[CnfItem]) -> String {
     let mut seen = Vec::new();
     let mut out: Vec<String> = text
         .lines()
@@ -374,7 +380,7 @@ pub fn write(text: &str, chosen: &BTreeMap<String, String>) -> String {
             let body = line.split(';').next().unwrap_or("");
             if let Some((k, _)) = body.split_once('=') {
                 let k = k.trim();
-                if CNF_ITEMS.iter().any(|i| i.key == k) {
+                if items.iter().any(|i| i.key == k) {
                     seen.push(k.to_owned());
                     return format!("{k} = {}", value(chosen, k));
                 }
@@ -383,7 +389,7 @@ pub fn write(text: &str, chosen: &BTreeMap<String, String>) -> String {
         })
         .collect();
     let mut first = true;
-    for item in CNF_ITEMS.iter().filter(|i| !seen.iter().any(|s| s == i.key)) {
+    for item in items.iter().filter(|i| !seen.iter().any(|s| s == i.key)) {
         if first {
             out.push(String::new());
             out.push("; Sunline".to_owned());
@@ -402,20 +408,20 @@ mod tests {
         let text = "; c\r\n[picture]\r\nupscaler = default\r\nreflex = on\r\n[layer]\r\npipeline_cache_dir = D:\\x\r\n";
         let mut chosen = BTreeMap::new();
         chosen.insert("upscaler".to_owned(), "dlss".to_owned());
-        let out = write(text, &chosen);
+        let out = write(text, &chosen, CNF_ITEMS);
         assert!(out.contains("upscaler = dlss"));
         assert!(out.contains("reflex = default"));
         assert!(out.contains("pipeline_cache_dir = D:\\x"));
         assert!(out.contains("; c"));
         assert!(out.contains("tree_quality = default"));
-        let back = read(&out);
+        let back = read(&out, CNF_ITEMS);
         assert_eq!(back.get("upscaler").map(String::as_str), Some("dlss"));
         assert_eq!(back.get("reflex").map(String::as_str), Some("default"));
     }
 
     #[test]
     fn every_item_has_a_section_and_default_first() {
-        for i in CNF_ITEMS {
+        for i in CNF_ITEMS.iter().chain(crate::vodka_settings::VODKA_ITEMS) {
             assert!((i.section as usize) < CNF_SECTIONS.len(), "{}", i.key);
             assert_eq!(i.values[0].0, "default", "{}", i.key);
         }

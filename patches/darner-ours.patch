@@ -1,5 +1,5 @@
 diff --git a/apps/darner/build.rs b/apps/darner/build.rs
-index 5d3837d..b282f1a 100644
+index 5d3837da..b282f1a9 100644
 --- a/apps/darner/build.rs
 +++ b/apps/darner/build.rs
 @@ -82,7 +82,62 @@ fn icon() {
@@ -66,7 +66,7 @@ index 5d3837d..b282f1a 100644
 +    node("VS_VERSION_INFO", &fixed, 52, false, &[string_info, var_info])
 +}
 diff --git a/apps/darner/src/run.rs b/apps/darner/src/run.rs
-index 9a3341a..7a1b34b 100644
+index 9a3341ac..7a1b34b8 100644
 --- a/apps/darner/src/run.rs
 +++ b/apps/darner/src/run.rs
 @@ -1092,6 +1092,12 @@ pub fn run(
@@ -83,7 +83,7 @@ index 9a3341a..7a1b34b 100644
      if !execute {
          println!("not executing (pass --execute to start the title)");
 diff --git a/crates/darner-gpu/src/descriptor/host.rs b/crates/darner-gpu/src/descriptor/host.rs
-index 02a095f..d15aaa4 100644
+index 02a095f4..d15aaa43 100644
 --- a/crates/darner-gpu/src/descriptor/host.rs
 +++ b/crates/darner-gpu/src/descriptor/host.rs
 @@ -664,7 +664,19 @@ fn make_neutral(kind: Neutral) -> Option<ID3D12Resource> {
@@ -107,7 +107,7 @@ index 02a095f..d15aaa4 100644
      const TEXTURE1D_ARRAY: u32 = 3;
      const TEXTURE2D: u32 = 4;
 diff --git a/crates/darner-gpu/src/draw.rs b/crates/darner-gpu/src/draw.rs
-index 2faafd6..5e2c672 100644
+index 2faafd65..5e2c672d 100644
 --- a/crates/darner-gpu/src/draw.rs
 +++ b/crates/darner-gpu/src/draw.rs
 @@ -2628,6 +2628,12 @@ impl State {
@@ -175,7 +175,7 @@ index 2faafd6..5e2c672 100644
 +    false
 +}
 diff --git a/crates/darner-gpu/src/host.rs b/crates/darner-gpu/src/host.rs
-index bb1c77e..9313340 100644
+index bb1c77eb..8520a7fb 100644
 --- a/crates/darner-gpu/src/host.rs
 +++ b/crates/darner-gpu/src/host.rs
 @@ -2016,6 +2016,37 @@ pub(crate) static VIDEO_MEMORY_AT: AtomicU64 = AtomicU64::new(0);
@@ -233,6 +233,17 @@ index bb1c77e..9313340 100644
      advisor: panel::Advisor,
      /// The F1 settings menu.
      menu: menu::Menu,
+@@ -20339,8 +20373,8 @@ impl Meter {
+         // (With the build's name, so a player can tell which exe runs: #306, #307.)
+         let build = crate::start_notice::BUILD;
+         let text = match crate::streamline::shown_per_frame() {
+-            1 => format!(" | Darner {build} {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame"),
+-            per => format!(" | Darner {build} {fps:.0} fps (frame gen {:.0} fps) {ms:.1} ms/frame {draws:.0} draws/frame", fps * f64::from(per)),
++            1 => format!(" | Sunline {build} {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame"),
++            per => format!(" | Sunline {build} {fps:.0} fps (frame gen {:.0} fps) {ms:.1} ms/frame {draws:.0} draws/frame", fps * f64::from(per)),
+         };
+         let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
+         text.push(0);
 @@ -20826,10 +20860,12 @@ impl Host {
              let flicker_slot = p.flicker.as_mut().and_then(|d| d.record(self, list, &back, format, (width, height), frame));
              p.panel.draw(self, copy, &back, (width, height), format);
@@ -270,7 +281,7 @@ index bb1c77e..9313340 100644
              SAID.call_once(|| {
 diff --git a/crates/darner-gpu/src/host/drain_notice.rs b/crates/darner-gpu/src/host/drain_notice.rs
 new file mode 100644
-index 0000000..7cad86e
+index 00000000..7cad86ed
 --- /dev/null
 +++ b/crates/darner-gpu/src/host/drain_notice.rs
 @@ -0,0 +1,36 @@
@@ -310,8 +321,30 @@ index 0000000..7cad86e
 +        assert!(super::LINES.iter().all(|l| l.len() <= 52));
 +    }
 +}
+diff --git a/crates/darner-gpu/src/host/menu.rs b/crates/darner-gpu/src/host/menu.rs
+index 7037059e..b3c293bb 100644
+--- a/crates/darner-gpu/src/host/menu.rs
++++ b/crates/darner-gpu/src/host/menu.rs
+@@ -314,7 +314,7 @@ const ABOUT_S_RES: [&str; 3] = [
+ /// The note after the first Enter on it: the second one does it.
+ const CONFIRM_PRELOAD: &str = "menu.confirm.preload";
+ /// The last line of the box: where this build comes from.
+-const REPO: &str = "GIT.GTAHUB.ST/TRUSTNO1/DARNER";
++const REPO: &str = "GITHUB.COM/SAMY-SUNLINE/SUNLINE";
+ const UPLOADS: usize = 4;
+ 
+ /// A setting: the variable, its name in the menu, the values it takes
+@@ -2532,7 +2532,7 @@ fn render_hits(view: &View, layout: &Layout) -> Option<(Canvas, Hits)> {
+     let link = REPO.to_ascii_lowercase();
+     let link_w = c.text_mid(px(w - 36.0), px(674.0), &link, foot, theme::MUTED, true);
+     // The build, as the F3 panel names it, left of the link: what a report should say.
+-    let build = format!("darner {}", crate::start_notice::BUILD);
++    let build = format!("sunline {}", crate::start_notice::BUILD);
+     let link_w = link_w + px(18.0) + c.text_mid(px(w - 36.0) - link_w - px(18.0), px(674.0), &build, foot, theme::LABEL, true);
+     let note = sentence(&view.note);
+     let note = c.fitted(&note, foot, px(w - 72.0) - link_w - px(24.0)).to_owned();
 diff --git a/crates/darner-gpu/src/lib.rs b/crates/darner-gpu/src/lib.rs
-index 106734a..e67654b 100644
+index 106734ad..e67654bd 100644
 --- a/crates/darner-gpu/src/lib.rs
 +++ b/crates/darner-gpu/src/lib.rs
 @@ -285,6 +285,12 @@ pub mod replay;
@@ -328,7 +361,7 @@ index 106734a..e67654b 100644
  pub mod log_zip;
  mod memguard;
 diff --git a/crates/darner-gpu/src/ramtrim.rs b/crates/darner-gpu/src/ramtrim.rs
-index 9cf3765..cf5644b 100644
+index 9cf37659..cf5644b4 100644
 --- a/crates/darner-gpu/src/ramtrim.rs
 +++ b/crates/darner-gpu/src/ramtrim.rs
 @@ -146,6 +146,8 @@ pub(crate) enum Why {
@@ -700,7 +733,7 @@ index 9cf3765..cf5644b 100644
 +    }
  }
 diff --git a/crates/darner-gpu/src/streamline.rs b/crates/darner-gpu/src/streamline.rs
-index ba5d78b..bb5ca80 100644
+index ba5d78bb..bb5ca80a 100644
 --- a/crates/darner-gpu/src/streamline.rs
 +++ b/crates/darner-gpu/src/streamline.rs
 @@ -2748,7 +2748,20 @@ fn record_mode(list: *mut c_void, textures: &Textures, camera: &plan::Camera, pr
@@ -726,7 +759,7 @@ index ba5d78b..bb5ca80 100644
          // neither the cause nor the way out.
          if let Some(fixed) = plan::one_size_for_all(&sizes) {
 diff --git a/crates/darner-hle/src/modules/gameinput.rs b/crates/darner-hle/src/modules/gameinput.rs
-index 129bf7e..a0a13f8 100644
+index 129bf7e9..a0a13f8b 100644
 --- a/crates/darner-hle/src/modules/gameinput.rs
 +++ b/crates/darner-hle/src/modules/gameinput.rs
 @@ -1088,6 +1088,14 @@ impl Hub {
@@ -746,7 +779,7 @@ index 129bf7e..a0a13f8 100644
              (pads, keys, mouse, overlay, scripted)
 diff --git a/crates/darner-loader/src/engine.rs b/crates/darner-loader/src/engine.rs
 new file mode 100644
-index 0000000..673e006
+index 00000000..673e006a
 --- /dev/null
 +++ b/crates/darner-loader/src/engine.rs
 @@ -0,0 +1,1535 @@
@@ -2286,7 +2319,7 @@ index 0000000..673e006
 +    }
 +}
 diff --git a/crates/darner-loader/src/lib.rs b/crates/darner-loader/src/lib.rs
-index 5b70be2..0c444bd 100644
+index 5b70be28..0c444bdd 100644
 --- a/crates/darner-loader/src/lib.rs
 +++ b/crates/darner-loader/src/lib.rs
 @@ -36,6 +36,10 @@ pub mod descriptor_sites;
@@ -2302,7 +2335,7 @@ index 5b70be2..0c444bd 100644
  pub(crate) mod publish;
 diff --git a/crates/darner-loader/src/patch.rs b/crates/darner-loader/src/patch.rs
 new file mode 100644
-index 0000000..f147e03
+index 00000000..f147e037
 --- /dev/null
 +++ b/crates/darner-loader/src/patch.rs
 @@ -0,0 +1,155 @@
@@ -2462,7 +2495,7 @@ index 0000000..f147e03
 +    }
 +}
 diff --git a/crates/darner-loader/src/prepare.rs b/crates/darner-loader/src/prepare.rs
-index 0b61876..cc0c4af 100644
+index 0b618761..cc0c4afc 100644
 --- a/crates/darner-loader/src/prepare.rs
 +++ b/crates/darner-loader/src/prepare.rs
 @@ -20,8 +20,11 @@ pub struct PreparedImage {
@@ -2530,9 +2563,18 @@ index 0b61876..cc0c4af 100644
 +    }
 +}
 diff --git a/locales/en.json b/locales/en.json
-index 4b01e5b..969717b 100644
+index 4b01e5b4..50e88080 100644
 --- a/locales/en.json
 +++ b/locales/en.json
+@@ -29,7 +29,7 @@
+     "advisor.limit.frame_rate_cap": "LIMIT: THE FRAME RATE CAP ({0} FPS)",
+     "advisor.note.ram_below_xmp": "NOTE: YOUR RAM RUNS AT {0} MT/S, ITS STICKS ARE MADE FOR {1}",
+     "advisor.note.skipped_draws": "NOTE: {0} DRAWS SKIPPED, THEIR SHADERS CANNOT BE CONVERTED YET",
+-    "advisor.status.darner_vram_limit": "ALSO: NEAR DARNER'S VRAM LIMIT ({0} OF {1} GB)",
++    "advisor.status.darner_vram_limit": "ALSO: NEAR SUNLINE'S VRAM LIMIT ({0} OF {1} GB)",
+     "advisor.status.first_start_duration": "SHOWN FOR 1 MINUTE ON THE FIRST START OF A NEW BUILD, TO SAY WHAT",
+     "advisor.status.frame_time": "{0} FPS  ({1} MS PER FRAME)",
+     "advisor.status.gpu_busy": "{0} YOUR GPU IS FULLY BUSY ({1} OF EVERY {2} MS)",
 @@ -149,7 +149,7 @@
      "launcher.preload.translate_shaders": "Translating the game's shaders",
      "launcher.preload.under_minute": "less than a minute left",
@@ -2542,6 +2584,33 @@ index 4b01e5b..969717b 100644
      "launcher.sdk.ada_host_file_missing": "The optional Ada MFG host is missing {0} in {1}",
      "launcher.sdk.d3d12_fetch_failed": "Microsoft's Direct3D 12 runtime did not arrive: every shader would be refused. `{0} get-d3d12` tries again.",
      "launcher.sdk.fsr3_fetch": "85 MB, once, with the FSR 4 upscaler). Frame generation needs them only on cards without DLSS frame generation, or with FSR 3 chosen in F1.",
+@@ -242,7 +242,7 @@
+     "menu.help.mfg.2": "ON: DOWNLOADED FROM ITS GITHUB, RUN WITH DLSS FRAME GEN.",
+     "menu.help.mfg.3": "NVIDIA DOES NOT SUPPORT IT. IF THE GAME FAILS, TURN IT OFF.",
+     "menu.help.no_dlss.1": "NVIDIA DLSS FILES MISSING (ABOUT 70 MB FROM NVIDIA).",
+-    "menu.help.no_dlss.2": "IN DARNER PLAY, SAVE AND RESTART NOW TO DOWNLOAD.",
++    "menu.help.no_dlss.2": "IN SUNLINE PLAY, SAVE AND RESTART NOW TO DOWNLOAD.",
+     "menu.help.no_dlss.3": "FOR THE SCRIPT LAUNCHER, RUN GET-NVIDIA-DLSS.CMD.",
+     "menu.help.pick.1": "THE SAVE ZIPS IN SAVES, IN THE GAME FOLDER, NEWEST FIRST.",
+     "menu.help.pick.2": "ENTER TWICE: THE GAME RESTARTS WITH THE SAVE PICKED.",
+@@ -306,7 +306,7 @@
+     "menu.notice.restart_failed": "SAVED, BUT THE RESTART FAILED",
+     "menu.notice.restart_manually": "SAVED. START THE LAUNCHER AGAIN YOURSELF",
+     "menu.notice.save_folders_unknown": "SAVE FOLDERS NOT KNOWN IN THIS START",
+-    "menu.notice.saved_for_darner_start": "SAVED. APPLIES WHEN DARNER.EXE STARTS THE GAME",
++    "menu.notice.saved_for_darner_start": "SAVED. APPLIES WHEN SUNLINE STARTS THE GAME",
+     "menu.notice.saved_for_next_start": "SAVED. APPLIES AT THE NEXT START",
+     "menu.notice.saved_live": "SAVED. ON NOW",
+     "menu.notice.series_s_4k": "UNDER 10 GB OF VIDEO MEMORY 4K MAY STRUGGLE OR CRASH",
+@@ -423,7 +423,7 @@
+     "menu.setting.controls.help.1": "AUTO: CONTROLLER PROMPTS, KEYBOARD ONES WHEN MOUSE AND",
+     "menu.setting.controls.help.2": "KEYBOARD IS ON. GAMEPAD, DUALSENSE: CONTROLLERS ONLY,",
+     "menu.setting.controls.help.3": "DUALSENSE WITH PS PROMPTS. KEYBOARD: KEYS AND MOUSE ALWAYS.",
+-    "menu.setting.data_folder": "DARNER FOLDER",
++    "menu.setting.data_folder": "SUNLINE FOLDER",
+     "menu.setting.data_folder.help.1": "WHERE SETTINGS, SAVES, LOGS AND DOWNLOADS ARE KEPT. THE",
+     "menu.setting.data_folder.help.2": "NEXT START COPIES THEM OVER AND MOVES THE SHADER CACHE.",
+     "menu.setting.data_folder.help.3": "A DARNER_HOME SET IN WINDOWS WINS OVER THIS.",
 @@ -492,7 +492,7 @@
      "menu.setting.indirect_batch.help.2": "HIGHER STAGES BATCH MORE: FASTER. LOWER IT IF PARTS OF",
      "menu.setting.indirect_batch.help.3": "THE PICTURE GO MISSING.",
@@ -2551,6 +2620,15 @@ index 4b01e5b..969717b 100644
      "menu.setting.interface_language.help.2": "SAVE AND RESTART TO APPLY.",
      "menu.setting.join_parts": "JOIN PARTS",
      "menu.setting.join_parts.help.1": "HOW MANY PARTS OF THE GAME WORK ARE SENT TO THE CARD AS",
+@@ -606,7 +606,7 @@
+     "menu.setting.stats_fps.help.2": "LONGEST FRAME LATELY (A STUTTER SHOWS UP THERE).",
+     "menu.setting.stats_game": "CONSOLE AND BUILD",
+     "menu.setting.stats_game.help.1": "WHICH CONSOLE THE GAME THINKS IT RUNS ON (SERIES X OR S)",
+-    "menu.setting.stats_game.help.2": "AND WHICH BUILD OF DARNER THIS IS.",
++    "menu.setting.stats_game.help.2": "AND WHICH BUILD OF SUNLINE THIS IS.",
+     "menu.setting.stats_gpu": "GPU TIME AND DRAWS",
+     "menu.setting.stats_gpu.help.1": "HOW LONG THE GPU WORKS ON A FRAME AND HOW LONG THE GAME",
+     "menu.setting.stats_gpu.help.2": "WAITS FOR IT. DRAWS A FRAME, AND DRAWS SKIPPED.",
 @@ -666,7 +666,7 @@
      "menu.tab.picture": "PICTURE",
      "menu.tab.stats": "STATS",
@@ -2560,12 +2638,200 @@ index 4b01e5b..969717b 100644
      "menu.value.auto": "AUTO",
      "menu.value.hidden": "HIDDEN",
      "menu.value.none": "NONE",
-@@ -817,7 +817,7 @@
-     "play.settings.reset_intro": "This version of Darner changes how textures and video memory are handled, and its built-in engine settings are the ones tested to work best with it.\n\nYour settings file has engine switches from an earlier version, or set by hand, that would override them:\n\n",
+@@ -805,7 +805,7 @@
+     "play.preload.cache_empty": "The shader cache has no pipelines made for this version: preloading shaders before the game starts.",
+     "play.preload.duration": "This can take a while.",
+     "play.preload.finished": "Shaders preloaded in {0} min. Starting the game.",
+-    "play.preload.incomplete": "The shaders are not fully preloaded for this version of darner.exe: preloading them before the game starts.",
++    "play.preload.incomplete": "The shaders are not fully preloaded for this version of Sunline: preloading them before the game starts.",
+     "play.preload.marker_failed": "Could not record the completed preload ({0}): {1}",
+     "play.preload.play_now": "The preload was stopped to play after {0} min; what it made is kept, and the next preload goes on from there. Starting the game.",
+     "play.preload.quit": "The preload was stopped; what it made is kept. Not starting the game.",
+@@ -814,13 +814,13 @@
+     "play.preload.stopped": "The preload stopped ({0}) after {1} min; what it did is kept. Starting the game.",
+     "play.press_enter_to_close": "Press Enter to close this window.",
+     "play.safe_start": "Safe start (Shift held): resolution, ray tracing, preset, frame generation, texture quality and the video memory limit are the defaults for this start. Change them in F1.",
+-    "play.settings.reset_intro": "This version of Darner changes how textures and video memory are handled, and its built-in engine settings are the ones tested to work best with it.\n\nYour settings file has engine switches from an earlier version, or set by hand, that would override them:\n\n",
++    "play.settings.reset_intro": "This version of Sunline changes how textures and video memory are handled, and its built-in engine settings are the ones tested to work best with it.\n\nYour settings file has engine switches from an earlier version, or set by hand, that would override them:\n\n",
      "play.settings.reset_overflow": "    ... and {0} more\n",
      "play.settings.reset_prompt": "\nRecommended: remove these lines so the tested defaults apply. Your picture, texture quality, video memory limit, frame generation, controls and stats panel choices are kept, and your file as it was is saved as darner-settings.txt.before-v2.\n\nYes: use the recommended settings.\nNo: keep my lines as they are.\n\nYou are asked this once.",
 -    "play.settings.reset_title": "Darner: recommended settings",
 +    "play.settings.reset_title": "Sunline: recommended settings",
      "play.startup_error": "Error: {0}",
      "preload.activity.building": "Making pipelines. A slow one can take seconds.",
-     "preload.activity.lock_held": "Another Darner was saving the library, so this save was skipped.",
+-    "preload.activity.lock_held": "Another Darner was saving the library, so this save was skipped.",
++    "preload.activity.lock_held": "Another Sunline was saving the library, so this save was skipped.",
+     "preload.activity.opening": "Opening the saved pipeline library.",
+     "preload.activity.saving": "Saving the pipeline library. This can take a minute or more.",
+     "preload.activity.still_working": "Still working: no new count for {0} s. Large pipelines take a while.",
+diff --git a/locales/zh-CN.json b/locales/zh-CN.json
+index 66414e83..b50eafac 100644
+--- a/locales/zh-CN.json
++++ b/locales/zh-CN.json
+@@ -32,7 +32,7 @@
+     "advisor.limit.frame_rate_cap": "瓶颈：达到帧率上限（{0} FPS）",
+     "advisor.note.ram_below_xmp": "注意：内存运行在 {0} MT/s，内存条的额定速度为 {1}",
+     "advisor.note.skipped_draws": "提示：跳过了 {0} 次绘制，对应着色器暂不支持转换",
+-    "advisor.status.darner_vram_limit": "另有：接近 Darner 显存上限（{0}/{1} GB）",
++    "advisor.status.darner_vram_limit": "另有：接近 Sunline 显存上限（{0}/{1} GB）",
+     "advisor.status.first_start_duration": "新版首次启动时，此处会显示一分钟的性能提示。",
+     "advisor.status.frame_time": "帧率 {0} FPS（每帧 {1} 毫秒）",
+     "advisor.status.gpu_busy": "{0} GPU 已满载（每 {2} 毫秒工作 {1} 毫秒）",
+@@ -55,7 +55,7 @@
+     "cli.command.inspect": "检查 PE 映像的头部、节区、导入、TLS 和构建 ID。",
+     "cli.command.lib_exports": "列出导入库中声明的 `dll!export` 项。",
+     "cli.command.pads": "显示游戏可识别的手柄，以及 HID 手柄实时发送的按钮、摇杆、方向键和主机手柄映射。",
+-    "cli.command.play": "使用 Darner 的启动设置运行游戏。游戏内按 F1 打开设置，按 F3 打开统计面板。",
++    "cli.command.play": "使用 Sunline 的启动设置运行游戏。游戏内按 F1 打开设置，按 F3 打开统计面板。",
+     "cli.command.preload": "预编译：先翻译游戏的着色器，再构建管线并写入管线库。支持中断后继续。翻译器或驱动更新后可能需要重新编译。也可通过游戏内 F1 启动。",
+     "cli.command.run": "准备、映射并绑定游戏程序，指定 --execute 时运行。",
+     "cli.command.shader_info": "搜索文件或目录中的着色器容器，报告布局。也搜索未压缩的引擎归档。",
+@@ -104,7 +104,7 @@
+     "launcher.batch.game_missing": "请将 DARNER_GAME_DIR 设为你自己的游戏目录，其中必须包含 game_scarlett_master.exe。",
+     "launcher.batch.runner_missing": "请解压 Windows 发布版，或运行 cargo build --release --locked -p darner。",
+     "launcher.batch.usage": "用法：Play-Darner.cmd [pareto-residency] [-Language LANG]",
+-    "launcher.build.building": "正在构建 Darner……",
++    "launcher.build.building": "正在构建 Sunline……",
+     "launcher.build.output_missing": "构建未生成 {0}。",
+     "launcher.build.rust_missing": "缺少 {0}，且没有用于构建的 Cargo。请按 README 安装 Rust 后重试。",
+     "launcher.file_missing": "找不到 {0}。",
+@@ -146,7 +146,7 @@
+     "launcher.preload.translate_shaders": "正在转换游戏着色器",
+     "launcher.preload.under_minute": "剩余不到 1 分钟",
+     "launcher.preload.window_failed": "无法打开进度窗口（{0}），预编译进度见下方。",
+-    "launcher.preload.window_title": "Darner 正在预编译着色器",
++    "launcher.preload.window_title": "Sunline 正在预编译着色器",
+     "launcher.sdk.ada_host_file_missing": "Ada MFG 主程序缺少 {0}，应位于 {1}。",
+     "launcher.sdk.d3d12_fetch_failed": "未获取到 Microsoft Direct3D 12 运行时，着色器将无法加载。可运行 `{0} get-d3d12` 重试。",
+     "launcher.sdk.fsr3_fetch": "（约 85 MB，含 FSR 4 超分辨率文件，仅需一次）。帧生成仅在显卡不支持 DLSS 帧生成，或在 F1 菜单中选择 FSR 3 时需要这些文件。",
+@@ -236,14 +236,14 @@
+     "menu.help.mfg.2": "开启时从模组的 GitHub 下载，并随 DLSS 帧生成加载。",
+     "menu.help.mfg.3": "NVIDIA 未提供官方支持。游戏出错时可关闭。",
+     "menu.help.no_dlss.1": "缺少 NVIDIA DLSS 文件，下载大小约 70 MB。",
+-    "menu.help.no_dlss.2": "使用 Darner 启动时，保存并重启即可下载。",
++    "menu.help.no_dlss.2": "使用 Sunline 启动时，保存并重启即可下载。",
+     "menu.help.no_dlss.3": "使用脚本启动时，请运行 Get-NVIDIA-DLSS.cmd。",
+     "menu.help.pick.1": "显示游戏目录 SAVES 中的存档 ZIP，按时间从新到旧排列。",
+     "menu.help.pick.2": "按两次 Enter，游戏会使用所选存档重启。",
+     "menu.help.pick.3": "旧存档会先打包保存在 SAVES 中。",
+     "menu.help.preload.1": "提前编译着色器，然后重启游戏。",
+     "menu.help.preload.2": "所需时间取决于电脑硬件，可能较长。",
+-    "menu.help.preload.3": "更新 Darner 后可能需要重新预编译。",
++    "menu.help.preload.3": "更新 Sunline 后可能需要重新预编译。",
+     "menu.help.reflex_restart.1": "需要重启才能启动 REFLEX：本次运行启动时",
+     "menu.help.reflex_restart.2": "REFLEX 关闭且没有帧生成。保存并立即重启",
+     "menu.help.reflex_restart.3": "即可开启。之后可实时切换或关闭。",
+@@ -298,9 +298,9 @@
+     "menu.notice.reset": "已重置，下次使用默认设置",
+     "menu.notice.reset_failed": "无法重置设置文件",
+     "menu.notice.restart_failed": "设置已保存，但重启失败。",
+-    "menu.notice.restart_manually": "设置已保存。请手动重新启动 Darner。",
++    "menu.notice.restart_manually": "设置已保存。请手动重新启动 Sunline。",
+     "menu.notice.save_folders_unknown": "本次运行无法确定存档目录",
+-    "menu.notice.saved_for_darner_start": "已保存，Darner 启动游戏时生效",
++    "menu.notice.saved_for_darner_start": "已保存，Sunline 启动游戏时生效",
+     "menu.notice.saved_for_next_start": "已保存，下次启动生效",
+     "menu.notice.saved_live": "已保存，并立即生效",
+     "menu.notice.series_s_4k": "显存低于 10 GB 时，4K 可能卡顿或崩溃。",
+@@ -383,7 +383,7 @@
+     "menu.setting.aim_vignette.help.1": "关闭后瞄准或高速移动时无暗角，曝光测光也不变。",
+     "menu.setting.aim_vignette.help.2": "需要 1.0.2.1 版游戏程序。",
+     "menu.setting.async_submit": "异步提交（可独立支持帧生成）",
+-    "menu.setting.async_submit.help.1": "开启后，由 Darner 的线程按顺序提交 GPU 工作。",
++    "menu.setting.async_submit.help.1": "开启后，由 Sunline 的线程按顺序提交 GPU 工作。",
+     "menu.setting.async_submit.help.2": "关闭轻量命令列表时，仍可开启帧生成。",
+     "menu.setting.card_compare_threshold": "GPU 比较缓冲区阈值（KB）",
+     "menu.setting.card_compare_threshold.help.1": "指定由 GPU 检查变化的最小游戏缓冲区大小。",
+@@ -416,7 +416,7 @@
+     "menu.setting.controls.help.1": "自动模式通常显示手柄提示。启用键鼠时，",
+     "menu.setting.controls.help.2": "改用键盘提示。手柄和 DualSense 模式仅接受手柄输入。",
+     "menu.setting.controls.help.3": "DualSense 显示 PS 提示，键盘模式始终使用键鼠。",
+-    "menu.setting.data_folder": "Darner 数据目录",
++    "menu.setting.data_folder": "Sunline 数据目录",
+     "menu.setting.data_folder.help.1": "存放设置、存档、日志和下载文件的位置。",
+     "menu.setting.data_folder.help.2": "下次启动将复制数据并迁移着色器缓存。",
+     "menu.setting.data_folder.help.3": "环境变量 DARNER_HOME 优先。",
+@@ -483,7 +483,7 @@
+     "menu.setting.indirect_batch.help.2": "档位越高，每批命令越多，速度越快。",
+     "menu.setting.indirect_batch.help.3": "画面内容缺失时降低档位。",
+     "menu.setting.interface_language": "界面语言",
+-    "menu.setting.interface_language.help.1": "选择 Darner 菜单和启动提示的语言。",
++    "menu.setting.interface_language.help.1": "选择 Sunline 菜单和启动提示的语言。",
+     "menu.setting.interface_language.help.2": "保存并重启后生效。",
+     "menu.setting.join_parts": "合并工作段",
+     "menu.setting.join_parts.help.1": "设置合为一批提交给 GPU 的任务段数。",
+@@ -547,7 +547,7 @@
+     "menu.setting.reflex.help.2": "来降低输入延迟。适用于 GPU 受限、",
+     "menu.setting.reflex.help.3": "光线追踪和帧生成。加速会保持 GPU 高频率。",
+     "menu.setting.relay": "绘制中继（速度、三角面）",
+-    "menu.setting.relay.help.1": "用 Darner 的线程向显卡发送绘制工作。",
++    "menu.setting.relay.help.1": "用 Sunline 的线程向显卡发送绘制工作。",
+     "menu.setting.relay.help.2": "档位越高越快。部分电脑可能出现三角面异常，",
+     "menu.setting.relay.help.3": "出现时请降低档位。",
+     "menu.setting.repainted_textures": "重绘纹理检查",
+@@ -597,7 +597,7 @@
+     "menu.setting.stats_fps.help.2": "近期最大帧耗时，卡顿时该值会升高。",
+     "menu.setting.stats_game": "主机与构建版本",
+     "menu.setting.stats_game.help.1": "显示当前模拟的主机模式（Series X 或 S）",
+-    "menu.setting.stats_game.help.2": "以及 Darner 构建版本。",
++    "menu.setting.stats_game.help.2": "以及 Sunline 构建版本。",
+     "menu.setting.stats_gpu": "GPU 耗时与绘制次数",
+     "menu.setting.stats_gpu.help.1": "显示 GPU 单帧处理时间、游戏等待 GPU 的时间、",
+     "menu.setting.stats_gpu.help.2": "每帧绘制次数以及跳过的绘制次数。",
+@@ -631,7 +631,7 @@
+     "menu.setting.texture_quality.help.2": "高：2048 及以上减半。中：1024 及以上减半，4096 及以上降至四分之一。",
+     "menu.setting.texture_quality.help.3": "减半：256 及以上减半。低：64 及以上减半，512 及以上降至四分之一。需重启。",
+     "menu.setting.thin_lists": "轻量命令列表",
+-    "menu.setting.thin_lists.help.1": "开启后，通过 Darner 的线程记录游戏绘制调用，",
++    "menu.setting.thin_lists.help.1": "开启后，通过 Sunline 的线程记录游戏绘制调用，",
+     "menu.setting.thin_lists.help.2": "通常更快。帧生成需要开启本项",
+     "menu.setting.thin_lists.help.3": "或开启异步提交。",
+     "menu.setting.vehicle_auto_center": "驾驶视角自动回正",
+@@ -657,7 +657,7 @@
+     "menu.tab.picture": "画面",
+     "menu.tab.stats": "统计",
+     "menu.tab.tools": "工具",
+-    "menu.title": "Darner 设置",
++    "menu.title": "Sunline 设置",
+     "menu.value.auto": "自动",
+     "menu.value.hidden": "隐藏",
+     "menu.value.none": "无",
+@@ -776,7 +776,7 @@
+     "play.download_multiple": "现在下载吗？[Y/n]",
+     "play.download_single": "现在下载吗？[Y/n]",
+     "play.executable_not_found": "找不到 {0}",
+-    "play.executable_not_found_nearby": "程序目录（{1}）中找不到 {0}。请将 Darner 放在游戏目录，或用 `darner play <{0} 的路径>` 指定游戏程序。",
++    "play.executable_not_found_nearby": "程序目录（{1}）中找不到 {0}。请将 Sunline 放在游戏目录，或用 `darner play <{0} 的路径>` 指定游戏程序。",
+     "play.fsr.download_size": "（约 85 MB，只需下载一次）。",
+     "play.fsr.instead_of_dlss": "显卡（{0}）不支持 DLSS 帧生成，该功能需要 RTX 40 系列或更新型号。",
+     "play.fsr.licence": "文件由 AMD 提供并授权，来自 github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK",
+@@ -790,7 +790,7 @@
+     "play.preload.cache_empty": "当前版本没有可用的管线缓存，即将在进入游戏前预编译。",
+     "play.preload.duration": "这可能需要一段时间。",
+     "play.preload.finished": "着色器预编译完成，耗时 {0} 分钟。即将启动游戏。",
+-    "play.preload.incomplete": "此版本的 Darner 尚未完成着色器预编译，即将在进入游戏前预编译。",
++    "play.preload.incomplete": "此版本的 Sunline 尚未完成着色器预编译，即将在进入游戏前预编译。",
+     "play.preload.marker_failed": "无法记录预编译完成状态（{0}）：{1}",
+     "play.preload.play_now": "预编译运行 {0} 分钟后停止。已生成的缓存会保留，下次可以继续编译。即将启动游戏。",
+     "play.preload.quit": "预编译已停止，已生成的缓存会保留。本次退出。",
+@@ -802,17 +802,17 @@
+     "play.settings.reset_intro": "此版本调整了纹理和显存的处理方式，并附带经过测试的引擎设置。\n\n你的设置中含有旧版本或手动指定的覆盖项：\n\n",
+     "play.settings.reset_overflow": "    ……另有 {0} 项\n",
+     "play.settings.reset_prompt": "\n建议移除以上覆盖项，采用经过测试的默认值。画面、纹理质量、显存上限、帧生成、操作和统计面板的选择会保留，原设置会保存为 darner-settings.txt.before-v2。\n\n选「是」使用推荐设置。\n选「否」保留这些配置。\n\n此提示只显示一次。",
+-    "play.settings.reset_title": "Darner 推荐设置",
++    "play.settings.reset_title": "Sunline 推荐设置",
+     "play.startup_error": "错误：{0}",
+     "preload.activity.building": "正在生成管线。较慢的管线可能需要数秒。",
+-    "preload.activity.lock_held": "另一个 Darner 正在保存管线库，因此本次保存已跳过。",
++    "preload.activity.lock_held": "另一个 Sunline 正在保存管线库，因此本次保存已跳过。",
+     "preload.activity.opening": "正在打开已保存的管线库。",
+     "preload.activity.saving": "正在保存管线库。这可能需要一分钟或更久。",
+     "preload.activity.still_working": "仍在处理：已有 {0} 秒没有新的计数。大型管线需要一些时间。",
+     "preload.description": "预编译完成后，游玩时可减少现场编译造成的卡顿。",
+     "preload.explain.build": "再构建先前记录的管线，并为游戏加载阶段保存管线库，",
+     "preload.explain.duration": "所需时间取决于硬件，主要是 CPU 性能。",
+-    "preload.explain.invalidate": "更新 Darner 或显卡驱动后，可能需要重新预编译。",
++    "preload.explain.invalidate": "更新 Sunline 或显卡驱动后，可能需要重新预编译。",
+     "preload.explain.reduce_stutter": "减少游玩中现场编译造成的卡顿。",
+     "preload.explain.resume": "中断会保留已有成果，下次可继续预编译。",
+     "preload.explain.translate": "正在预编译着色器。首先翻译游戏的着色器，",

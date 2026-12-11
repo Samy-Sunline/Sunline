@@ -28,7 +28,7 @@ git clean -fdq -e nvidia-sdk -e mfg-unlocker -e target
 git apply "%PATCH%" || (echo Patch failed& popd& pause& exit /b 1)
 echo === Building - about 15-30 minutes the first time ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\darner-build.log" -Package darner || (echo Build failed - see logs\darner-build.log& popd& pause& exit /b 1)
-echo %COMMIT% p16e> sunline-build.txt
+echo %COMMIT% p16f> sunline-build.txt
 popd
 echo === Done. Press PLAY in Sunline ===
 pause

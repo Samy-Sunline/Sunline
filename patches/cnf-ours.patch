@@ -1,5 +1,5 @@
 diff --git a/apps/larp/build.rs b/apps/larp/build.rs
-index 04917d0..2773797 100644
+index 04917d05..27737978 100644
 --- a/apps/larp/build.rs
 +++ b/apps/larp/build.rs
 @@ -84,10 +84,87 @@ fn main() {
@@ -91,7 +91,7 @@ index 04917d0..2773797 100644
  const STAGES: [(&str, &str); 4] = [("compute", "cs_6_6"), ("pixel", "ps_6_6"), ("vertex", "vs_6_6"), ("mesh", "ms_6_6")];
  
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
-index acc1c3f..3e5bbdd 100644
+index acc1c3f7..68c0ec0c 100644
 --- a/crates/larp-gpu/src/host.rs
 +++ b/crates/larp-gpu/src/host.rs
 @@ -14867,6 +14867,7 @@ impl Meter {
@@ -163,11 +163,13 @@ index acc1c3f..3e5bbdd 100644
  fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
      const CLASS: PCWSTR = w!("larp");
      // SAFETY: registers our class once and creates a window of it.
-@@ -18968,7 +19008,9 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
+@@ -18967,8 +19007,10 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
+         CreateWindowExW(
              WINDOW_EX_STYLE(0),
              CLASS,
-             w!("larp"),
+-            w!("larp"),
 -            WS_OVERLAPPEDWINDOW | WS_VISIBLE,
++            w!("Sunline"),
 +            // Sunline: a preload run, or a start whose launcher shows the shader progress,
 +            // makes this window hidden ([`sunline_show_later`] shows it after the menu hold).
 +            if sunline_hidden() { WS_OVERLAPPEDWINDOW } else { WS_OVERLAPPEDWINDOW | WS_VISIBLE },
@@ -175,7 +177,7 @@ index acc1c3f..3e5bbdd 100644
              CW_USEDEFAULT,
              rect.right - rect.left,
 diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
-index c3ba86f..4fa1075 100644
+index c3ba86ff..4fa10756 100644
 --- a/crates/larp-gpu/src/lib.rs
 +++ b/crates/larp-gpu/src/lib.rs
 @@ -16,6 +16,17 @@
@@ -214,7 +216,7 @@ index c3ba86f..4fa1075 100644
  pub mod query;
  pub mod queue;
 diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
-index 614b8d4..ce34cc7 100644
+index 614b8d47..ce34cc78 100644
 --- a/crates/larp-gpu/src/pipeline.rs
 +++ b/crates/larp-gpu/src/pipeline.rs
 @@ -604,6 +604,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
@@ -244,7 +246,7 @@ index 614b8d4..ce34cc7 100644
  pub(crate) mod samplers;
  
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index e93b7bf..7d90746 100644
+index e93b7bfb..7d90746b 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
 @@ -1459,6 +1459,7 @@ fn in_world_load(hooked: bool, hold: bool, phases_done: bool, hold_ended_ms: u64
@@ -304,7 +306,7 @@ index e93b7bf..7d90746 100644
  
 diff --git a/crates/larp-gpu/src/ramtrim.rs b/crates/larp-gpu/src/ramtrim.rs
 new file mode 100644
-index 0000000..5a5a5ad
+index 00000000..5a5a5ad7
 --- /dev/null
 +++ b/crates/larp-gpu/src/ramtrim.rs
 @@ -0,0 +1,1280 @@
@@ -1589,7 +1591,7 @@ index 0000000..5a5a5ad
 +    }
 +}
 diff --git a/crates/larp-hle/src/modules/gameinput.rs b/crates/larp-hle/src/modules/gameinput.rs
-index 1d222b2..015a6dc 100644
+index 1d222b25..015a6dcb 100644
 --- a/crates/larp-hle/src/modules/gameinput.rs
 +++ b/crates/larp-hle/src/modules/gameinput.rs
 @@ -952,6 +952,14 @@ impl Hub {
@@ -1608,7 +1610,7 @@ index 1d222b2..015a6dc 100644
          stats::polled();
          self.deliver(events);
 diff --git a/crates/larp-hle/src/modules/lifecycle.rs b/crates/larp-hle/src/modules/lifecycle.rs
-index 169a730..1f5633d 100644
+index 169a7301..1f5633d2 100644
 --- a/crates/larp-hle/src/modules/lifecycle.rs
 +++ b/crates/larp-hle/src/modules/lifecycle.rs
 @@ -166,6 +166,9 @@ pub extern "system" fn CreateWindowExW(
@@ -1715,7 +1717,7 @@ index 169a730..1f5633d 100644
      }
  }
 diff --git a/crates/larp-loader/src/prepare.rs b/crates/larp-loader/src/prepare.rs
-index b6b3868..d99a55b 100644
+index b6b3868e..d99a55ba 100644
 --- a/crates/larp-loader/src/prepare.rs
 +++ b/crates/larp-loader/src/prepare.rs
 @@ -20,14 +20,17 @@ pub struct PreparedImage {

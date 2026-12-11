@@ -33,7 +33,11 @@ pub fn read(path: &Path) -> Option<Summary> {
 }
 
 fn clock(line: &str) -> Option<u64> {
-    // 2026-12-08T04:05:24.074507Z
+    // 2026-12-08T04:05:24.074507Z, after any colour codes the engines put first (ESC[2m).
+    let mut line = line;
+    while let Some(rest) = line.strip_prefix('\u{1b}') {
+        line = &rest[rest.find('m')? + 1..];
+    }
     let t = line.get(11..19)?;
     let mut p = t.split(':').map(|n| n.parse::<u64>().ok());
     let (h, m, s) = (p.next()??, p.next()??, p.next()??);

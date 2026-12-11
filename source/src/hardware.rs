@@ -14,8 +14,14 @@ pub struct Hardware {
     pub screen: Option<(u32, u32)>,
 }
 
+static FOUND: OnceLock<Hardware> = OnceLock::new();
+
+/// What was found, if the background check is done (never waits).
+pub fn peek() -> Option<&'static Hardware> {
+    FOUND.get()
+}
+
 pub fn get() -> &'static Hardware {
-    static FOUND: OnceLock<Hardware> = OnceLock::new();
     FOUND.get_or_init(|| Hardware { vram_gb: vram_gb(), ram_gb: ram_gb(), screen: screen() })
 }
 
@@ -112,6 +118,27 @@ pub fn cnf_resolution(screen: Option<(u32, u32)>) -> &'static str {
         ("2560x1440", 2560, 1440),
         ("1920x1080", 1920, 1080),
         ("1664x936", 1664, 936),
+        ("1280x720", 1280, 720),
+    ];
+    let Some((w, h)) = screen else { return "2560x1440" };
+    if let Some(s) = SIZES.iter().find(|s| s.1 == w && s.2 == h) {
+        return s.0;
+    }
+    SIZES.iter().filter(|s| s.1 <= w && s.2 <= h).max_by_key(|s| s.1 * s.2).map_or("1280x720", |s| s.0)
+}
+
+/// Vodka's output size for this screen: its list has 16:10 sizes too.
+pub fn vodka_resolution(screen: Option<(u32, u32)>) -> &'static str {
+    const SIZES: [(&str, u32, u32); 10] = [
+        ("3840x2400", 3840, 2400),
+        ("3840x2160", 3840, 2160),
+        ("2560x1600", 2560, 1600),
+        ("2560x1440", 2560, 1440),
+        ("1920x1200", 1920, 1200),
+        ("1920x1080", 1920, 1080),
+        ("1680x1050", 1680, 1050),
+        ("1664x936", 1664, 936),
+        ("1280x800", 1280, 800),
         ("1280x720", 1280, 720),
     ];
     let Some((w, h)) = screen else { return "2560x1440" };
