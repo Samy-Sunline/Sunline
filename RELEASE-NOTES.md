@@ -7,6 +7,10 @@
 - **First-person field of view** for Vodka in Sunline (70° to 120°, or the game's own).
 - **CNF moved to v1.3.1** (from 2026-12-09's source).
 - **Update button** in the side menu: checks this project's GitHub release for a newer Sunline, downloads it, checks it against the release's `sha256.txt` and puts it in place (settings, saves, shaders and the translation are not touched; on any failure nothing changes). Restart Sunline to use it.
+- **Discord:** while you play, Discord shows "Playing Grand Theft Auto VI" with the engine and the time played (through the Discord app on your PC; a switch in Settings).
+- **The game's cover on Home:** taken from your own game folder (`xbs_splash.png`); nothing of it is in Sunline.
+- **Vodka's resolution now applies:** the size chosen in Sunline is given to Vodka at the start; before, Vodka ignored it and ran at the game's saved size (4K on a 4K screen), which made it far heavier.
+- **Changes made in F10 stay:** they are read back before every Play, so pressing Play again no longer writes the older choice over them.
 - **Game files checked before play:** Sunline names any of the game's files missing beside its EXE (`MicrosoftGame.config` and the 12 `.rpf` archives) instead of letting the engine stop or the game crash.
 - **Three engines, chosen on the home page:** Sunline Vodka Engine (recommended, the most frames so far), Sunline CNF Engine (stable, the most tested) and Sunline Darner Engine (the first one). Vodka is new: built from its source with our fixes, its own F10 menu in Sunline, and the saves of another engine copied at its first start.
 - **Presets reworked:** recommended for your PC, Series S, Series X, Performance and High quality, each setting every option of every engine's menu; frame generation on in all; a ray tracing switch beside them, off with Series S.
