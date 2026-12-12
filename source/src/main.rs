@@ -18,6 +18,7 @@ mod backup;
 mod hardware;
 mod shaders;
 mod update;
+mod discord;
 
 use game_settings::{BUILT_IN, GAME_ITEMS, PATCHES, S_MODES, SECTIONS};
 use navigation::Page;
@@ -85,6 +86,8 @@ struct Settings {
     /// With the translation in, an engine with no player settings starts in Arabic with the
     /// dialogue subtitles and speaker names on ([`run::arabic_profile`]).
     arabic_start: bool,
+    /// "Playing Grand Theft Auto VI" on Discord while the game runs ([`discord`]).
+    discord: bool,
     build: Build,
     series_s: bool,
     output: String,
@@ -157,6 +160,7 @@ impl Default for Settings {
             drain_shader_min: 10,
             arabic_videos: false,
             arabic_start: true,
+            discord: true,
             arabic_english_ui: false,
             build: Build::Vodka,
             series_s: true,
@@ -649,6 +653,10 @@ struct App {
     progress: Arc<Mutex<Progress>>,
     child: Arc<Mutex<Option<Child>>>,
     bg: Option<egui::TextureHandle>,
+    /// The game's own cover (`xbs_splash.png` beside its EXE), shown on Home; read on a thread.
+    cover: Option<egui::TextureHandle>,
+    cover_for: String,
+    cover_read: Arc<Mutex<Option<egui::ColorImage>>>,
     bg_loaded_for: String,
     save_error: Option<String>,
     confirm_reset: bool,
@@ -661,6 +669,8 @@ struct App {
     /// The Arabic installer's work, and whether its status was asked this session.
     arabic: Arc<Mutex<arabic::Job>>,
     update: update::Job,
+    /// The Discord presence's switch while it is shown.
+    presence: Option<Arc<std::sync::atomic::AtomicBool>>,
     arabic_asked: bool,
     /// The open page of the graphics settings (`game_settings::SECTIONS`).
     /// The graphics page shows every F1 page (folded) instead of the quick options.
@@ -702,8 +712,12 @@ impl App {
             s,
             progress: Arc::new(Mutex::new(Progress::default())),
             update: Default::default(),
+            presence: None,
             child: Arc::new(Mutex::new(None)),
             bg: None,
+            cover: None,
+            cover_for: String::new(),
+            cover_read: Default::default(),
             bg_loaded_for: String::new(),
             save_error: None,
             confirm_reset: false,
@@ -750,6 +764,9 @@ impl App {
     /// Runs the steps one after another on a thread: warm --used, the game,
     /// warm --used again. Only VIctory's own files and the logs are written.
     fn start(&mut self, mode: &'static str, ctx: egui::Context) {
+        if self.s.build != Build::Nvidia {
+            self.adopt_f10();
+        }
         if self.s.build == Build::Nvidia && mode == "play" {
             self.s.adopt_menu();
             if let Err(err) = self.s.write_menu() {
@@ -900,16 +917,12 @@ impl App {
         self.s.gpu_confirmed = true;
     }
 
-    /// The game's F1 menu, here: chosen before the game starts, written to the menu's file at PLAY
-    /// (and read back from it at start, so a change made in F1 shows here too).
-    /// The graphics pages for CNF: its F10 menu, and the Darner settings it takes by switches.
-    fn cnf_card(&mut self, ui: &mut egui::Ui, running: bool) {
-        use cnf_settings::CNF_SECTIONS;
-        let l = self.s.lang.clone();
+    /// What CNF's or Vodka's F10 wrote since it was last read: it wins (the player changed it in
+    /// the game). Read on the graphics page and before each Play, so a change made in F10 is never
+    /// written over by the older choice kept here.
+    fn adopt_f10(&mut self) {
         let vodka = self.s.build == Build::Vodka;
-        let name = if vodka { "Sunline Vodka Engine" } else { "Sunline CNF Engine" };
         let items = self.s.f10().0;
-        // What F10 wrote since: it wins (the player changed it in the game).
         let file = cnf_settings::file(if vodka { "vodka" } else { "larp" });
         let modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
         let seen = if vodka { &mut self.vodka_seen } else { &mut self.cnf_seen };
@@ -920,6 +933,18 @@ impl App {
                 self.s.f10_mut().extend(read);
             }
         }
+    }
+
+    /// The game's F1 menu, here: chosen before the game starts, written to the menu's file at PLAY
+    /// (and read back from it at start, so a change made in F1 shows here too).
+    /// The graphics pages for CNF: its F10 menu, and the Darner settings it takes by switches.
+    fn cnf_card(&mut self, ui: &mut egui::Ui, running: bool) {
+        use cnf_settings::CNF_SECTIONS;
+        let l = self.s.lang.clone();
+        let vodka = self.s.build == Build::Vodka;
+        let name = if vodka { "Sunline Vodka Engine" } else { "Sunline CNF Engine" };
+        let items = self.s.f10().0;
+        self.adopt_f10();
         if self.s.f10().1.is_empty() {
             for (k, v) in game_settings::cnf_seed(&self.s.game) {
                 if items.iter().any(|i| i.key == k) {
@@ -1763,6 +1788,16 @@ impl App {
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
             ui.heading(RichText::new(tr(&l, "Home", "الرئيسية")).size(28.0));
             ui.add_space(6.0);
+            // The game's cover as a banner: the middle band of it, the page's width, 200 high.
+            if let Some(cover) = &self.cover {
+                let w = ui.available_width();
+                let full = w * 9.0 / 16.0;
+                let h = full.min(200.0);
+                let f = h / full;
+                let uv = egui::Rect::from_min_max(egui::pos2(0.0, (1.0 - f) / 2.0), egui::pos2(1.0, (1.0 + f) / 2.0));
+                ui.add(egui::Image::new((cover.id(), egui::vec2(w, h))).uv(uv).rounding(12.0));
+                ui.add_space(8.0);
+            }
             egui::Frame::none()
                 .fill(SUNSET_PANEL)
                 .rounding(12.0)
@@ -2072,6 +2107,29 @@ impl App {
             let _ = c.kill();
             let _ = c.wait();
         }
+    }
+
+    /// The cover from the player's own game folder (nothing of it is in Sunline): read again when
+    /// the game EXE changes, decoded and made smaller on a thread so the window never waits.
+    fn load_cover(&mut self, ctx: &egui::Context) {
+        if let Some(img) = self.cover_read.lock().unwrap().take() {
+            self.cover = Some(ctx.load_texture("cover", img, egui::TextureOptions::LINEAR));
+        }
+        if self.cover_for == self.s.game_exe {
+            return;
+        }
+        self.cover_for = self.s.game_exe.clone();
+        self.cover = None;
+        let Some(file) = Path::new(self.s.game_exe.trim()).parent().map(|d| d.join("xbs_splash.png")).filter(|f| f.is_file()) else { return };
+        let (slot, ctx) = (self.cover_read.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            if let Ok(img) = image::open(&file) {
+                let img = img.thumbnail(1280, 720).to_rgba8();
+                let size = [img.width() as usize, img.height() as usize];
+                *slot.lock().unwrap() = Some(egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw()));
+                ctx.request_repaint();
+            }
+        });
     }
 
     fn load_bg(&mut self, ctx: &egui::Context) {
@@ -2667,8 +2725,23 @@ fn pick_file(target: &mut String, what: &str, ext: &[&str]) {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.load_bg(ctx);
+        self.load_cover(ctx);
         self.take_shots(ctx);
         let running = self.progress.lock().unwrap().running;
+        // Discord: shown from the game's start (after the shaders) to its end.
+        let playing = running && self.progress.lock().unwrap().game_started;
+        if playing && self.s.discord && self.presence.is_none() {
+            let engine = match self.s.build {
+                Build::Vodka => "Sunline Vodka Engine",
+                Build::Cnf => "Sunline CNF Engine",
+                Build::Nvidia => "Sunline Darner Engine",
+            };
+            self.presence = Some(discord::start(engine));
+        } else if !playing || !self.s.discord {
+            if let Some(on) = self.presence.take() {
+                on.store(false, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
         // The card is found by itself; choosing it by hand stays as a backup (the setup page).
         if !self.s.gpu_confirmed && !self.gpu_tried && gpu_found().is_some() {
             self.gpu_tried = true;
@@ -2856,6 +2929,16 @@ impl eframe::App for App {
                         }); }
                         self.backups_card(ui);
                         self.shaders_card(ui);
+                        card(ui, &tr(&lang, "Discord", "ديسكورد"), |ui| {
+                            row(ui, &lang, |ui| {
+                                let on = self.s.discord;
+                                let label = tr(&lang, if on { "✔ Show the game on Discord" } else { "Show the game on Discord" }, if on { "إظهار اللعبة في ديسكورد ✔" } else { "إظهار اللعبة في ديسكورد" });
+                                if chip(ui, label, on, 230.0).clicked() {
+                                    self.s.discord = !on;
+                                }
+                            });
+                            desc_label(ui, &lang, tr_wrap(&lang, "While you play, Discord shows \"Playing Grand Theft Auto VI\" with the engine and the time played. Through the Discord app on this PC; nothing happens when it is closed.", "أثناء اللعب يظهر في ديسكورد \"يلعب Grand Theft Auto VI\" مع اسم المحرك ومدة اللعب. عن طريق برنامج ديسكورد على هذا الجهاز، ولا يحدث شيء إذا كان مغلقًا.", 90));
+                        });
                         if self.s.build == Build::Nvidia && Path::new(&self.s.victory_exe()).is_file() {
             card(ui, &tr(&lang, "Performance lab", "مختبر الأداء"), |ui| {
                 ui.label(tr(&lang, "Plays the game by itself from the same save and route once per engine variant (the write-watch switches, split sending, the engine's fast settings) and shows which is fastest on this PC. It takes over the PC: close other programs and leave it. Results: logs\\lab-results.md.", "يشغّل اللعبة تلقائيًا من الحفظ نفسه وعلى المسار نفسه مرةً لكل تركيبة من إعدادات المحرك (مفاتيح استعلام الذاكرة، وتقسيم الإرسال، والإعدادات السريعة للمحرك)، ثم يعرض أسرعها على جهازك. يستحوذ على الجهاز بالكامل، فأغلق البرامج الأخرى واتركه يعمل. النتائج في logs\\lab-results.md."));
