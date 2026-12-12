@@ -429,6 +429,13 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     if let Err(e) = std::fs::write(&ini, cnf_settings::write(&old, &chosen, items)) {
         progress.lock().unwrap().log.push(format!("settings.ini: {e}"));
     }
+    // Vodka takes the output size only at the launch (LARP_RESOLUTION): from its settings.ini it
+    // is ignored, and the game ran at its own saved size (4K on a 4K screen) whatever was chosen.
+    if vodka {
+        if let Some(size) = chosen.get("resolution").filter(|v| v.as_str() != "default") {
+            env.insert("LARP_RESOLUTION".into(), size.clone());
+        }
+    }
     let mfg = PathBuf::from(here("mfg-unlocker")).join("MFGUnlocker.dll");
     // MFG Unlocker: when asked for (On), and by itself (Auto) on an RTX 40 card when more than 2x
     // by DLSS is chosen (NVIDIA stops at 2x there) and on RTX 20/30 with DLSS frame generation.
