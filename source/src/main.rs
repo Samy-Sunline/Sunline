@@ -230,6 +230,12 @@ impl Preset {
         }
     }
 
+    /// [`Preset::for_this_pc`] once the PC's background check is done; `None` before (the
+    /// window never waits for it).
+    fn for_this_pc_ready() -> Option<Preset> {
+        (hardware::peek().is_some() && gpu_found().is_some()).then(Preset::for_this_pc)
+    }
+
     fn lower(self) -> Preset {
         match self {
             Preset::High => Preset::SeriesX,
@@ -961,7 +967,7 @@ impl App {
                         });
                         // What the card allows, under the frame count: NVIDIA stops RTX 40 at 2x by
                         // DLSS; more goes through MFG Unlocker (on by itself) or, in CNF, MVFG.
-                        if item.key == "frame_generation" && detect_gpu().is_some_and(|(_, c)| c.contains("RTX 40")) {
+                        if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
                             let hint = if vodka {
                                 tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself.", "على كروت RTX 40 يوقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا.", 90)
                             } else {
@@ -1032,18 +1038,18 @@ impl App {
     /// first), the ray tracing switch at its end, and what the chosen one changes.
     fn preset_bar(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        let best = Preset::for_this_pc();
+        let best = Preset::for_this_pc_ready();
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
             ui.label(RichText::new(tr(&l, "Presets", "إعدادات جاهزة")).size(18.0).strong());
             let mut chosen = None;
             row_wrap(ui, &l, |ui| {
-                for preset in std::iter::once(best).chain(Preset::ALL.into_iter().filter(|p| *p != best)) {
+                for preset in best.into_iter().chain(Preset::ALL.into_iter().filter(|p| Some(*p) != best)) {
                     let (en, ar, den, dar) = preset.text();
                     let on = self.s.preset == Some(preset);
                     // The marks are added to the plain text, which is then shaped once
                     // (shaping the shaped Arabic again turned the word around).
                     let (mut en_name, mut ar_name) = (en.to_owned(), ar.to_owned());
-                    if preset == best {
+                    if Some(preset) == best {
                         en_name = format!("★ {en_name}");
                         ar_name = format!("{ar_name} ★");
                     }
@@ -1052,7 +1058,7 @@ impl App {
                         ar_name = format!("{ar_name} ✔");
                     }
                     let name = tr(&l, &en_name, &ar_name);
-                    let hover = if preset == best {
+                    let hover = if Some(preset) == best {
                         format!("{}\n\n{}", tr(&l, "Recommended for this PC.", "الموصى به لجهازك."), tr_wrap(&l, den, dar, 46))
                     } else {
                         tr_wrap(&l, den, dar, 46)
@@ -2417,7 +2423,8 @@ fn resize_edges(ctx: &egui::Context) {
     let screen = ctx.screen_rect();
     const EDGE: f32 = 6.0;
     let (l, r) = (pos.x - screen.left() < EDGE, screen.right() - pos.x < EDGE);
-    let (t, b) = (pos.y - screen.top() < EDGE, screen.bottom() - pos.y < EDGE);
+    // The top edge under the window buttons (top right) is theirs, not a resize edge.
+    let (t, b) = (pos.y - screen.top() < EDGE && pos.x < screen.right() - 3.0 * 46.0, screen.bottom() - pos.y < EDGE);
     use egui::viewport::ResizeDirection as D;
     let (dir, cursor) = match (l, r, t, b) {
         (true, _, true, _) => (D::NorthWest, egui::CursorIcon::ResizeNwSe),
@@ -2577,8 +2584,10 @@ impl eframe::App for App {
         }
         // Once: the preset for this PC's card, RAM and screen, for both engines.
         if !running && !self.s.hw_preset_applied && self.s.gpu_confirmed {
-            self.s.apply_preset(Preset::for_this_pc());
-            self.s.hw_preset_applied = true;
+            if let Some(best) = Preset::for_this_pc_ready() {
+                self.s.apply_preset(best);
+                self.s.hw_preset_applied = true;
+            }
         }
         title_bar(ctx, &self.logo);
         resize_edges(ctx);

@@ -431,14 +431,18 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     let mfg = PathBuf::from(here("mfg-unlocker")).join("MFGUnlocker.dll");
     // MFG Unlocker: when asked for (On), and by itself (Auto) on an RTX 40 card when more than 2x
-    // by DLSS is chosen, which NVIDIA stops at 2x there.
+    // by DLSS is chosen (NVIDIA stops at 2x there) and on RTX 20/30 with DLSS frame generation.
     let unlocker = game_settings::value(&s.game, "VICTORY_MFG_UNLOCKER");
     let menu = if vodka { &s.vodka_game } else { &s.cnf_game };
     let fg = menu.get("frame_generation").map(String::as_str).unwrap_or("default");
     let by = menu.get("frame_generator").map(String::as_str).unwrap_or("default");
     let above_2x = matches!(fg, "3x" | "4x" | "5x" | "6x") && matches!(by, "dlss" | "default");
-    let rtx40 = crate::detect_gpu().is_some_and(|(_, card)| card.contains("RTX 40"));
-    if unlocker == "1" || (unlocker != "0" && above_2x && rtx40) {
+    let card = crate::detect_gpu().map(|(_, card)| card).unwrap_or_default();
+    let rtx40 = card.contains("RTX 40");
+    // RTX 20/30 have no DLSS frame generation of their own: with DLSS chosen as the generator
+    // the Unlocker is what makes any of it.
+    let rtx20_30 = (card.contains("RTX 20") || card.contains("RTX 30")) && fg != "off" && matches!(by, "dlss" | "default");
+    if unlocker == "1" || (unlocker != "0" && ((above_2x && rtx40) || rtx20_30)) {
         if vodka {
             // Vodka takes the DLL's path in LARP_MFG_UNLOCKER itself.
             if mfg.is_file() {
