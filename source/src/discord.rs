@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 /// The Discord application ("Grand Theft Auto VI"). Empty: the presence is off.
-pub const APP_ID: &str = "";
+pub const APP_ID: &str = "1581449621752778766";
 
 /// One frame of Discord's pipe: its kind, the JSON's length, the JSON (little-endian numbers).
 fn frame(op: u32, json: &str) -> Vec<u8> {
