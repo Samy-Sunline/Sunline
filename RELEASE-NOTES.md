@@ -1,8 +1,11 @@
-# Sunline v2.1.1 (Vodka v5, CNF c9, Darner p16f)
+# Sunline v2.1.1 (Vodka v6, CNF c10, Darner p16f)
 
 **Download `Sunline-v2.1.1.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in this update
+- **Vodka moved to v0.7.0** (from v0.5.5): smoother aiming zoom, saves written in the background, fixes for blocky ray-traced shadows and striped Ultra reflections, indirect lighting up to native 4K, less memory used while preparing shaders. Part of the shaders is translated again once; the rest of the cache is kept.
+- **First-person field of view** for Vodka in Sunline (70° to 120°, or the game's own).
+- **CNF moved to v1.3.1** (from 2026-12-09's source).
 - **Three engines, chosen on the home page:** Sunline Vodka Engine (recommended, the most frames so far), Sunline CNF Engine (stable, the most tested) and Sunline Darner Engine (the first one). Vodka is new: built from its source with our fixes, its own F10 menu in Sunline, and the saves of another engine copied at its first start.
 - **Presets reworked:** recommended for your PC, Series S, Series X, Performance and High quality, each setting every option of every engine's menu; frame generation on in all; a ray tracing switch beside them, off with Series S.
 - **Graphics and performance page:** presets at the top, **Quick** (the main options) or **All settings** (every section, one under the other).

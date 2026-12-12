@@ -11,7 +11,7 @@ if defined SUNLINE_ARG1 set "REPO=%SUNLINE_ARG1%"
 set "DARNER=%ROOT%\Darner"
 if not "%~2"=="" set "DARNER=%~2"
 if defined SUNLINE_ARG2 set "DARNER=%SUNLINE_ARG2%"
-set "COMMIT=a5d03aaf58fe95ea1b145bee96ac631443ba60b6"
+set "COMMIT=01a5913403c77f5f86823079791e963f92998daf"
 set "PATCH=%ROOT%\patches\cnf-ours.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
@@ -37,7 +37,7 @@ rem Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files, from t
 set "BIN=%REPO%\target\release"
 if exist "%DARNER%\target\release\D3D12" robocopy "%DARNER%\target\release\D3D12" "%BIN%\D3D12" /e /njh /njs /nfl /ndl >nul
 if exist "%DARNER%\nvidia-sdk\Streamline\bin\x64" robocopy "%DARNER%\nvidia-sdk\Streamline\bin\x64" "%BIN%\dlss" /e /njh /njs /nfl /ndl >nul
-echo %COMMIT% c9> sunline-build.txt
+echo %COMMIT% c10> sunline-build.txt
 echo built>> "%OUT%"
 popd
 echo === Done. Press PLAY in Sunline ===

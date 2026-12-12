@@ -1,8 +1,8 @@
 diff --git a/apps/larp/build.rs b/apps/larp/build.rs
-index b391df4..075fb31 100644
+index 598ca83..9f5b16d 100644
 --- a/apps/larp/build.rs
 +++ b/apps/larp/build.rs
-@@ -34,8 +34,88 @@ fn main() {
+@@ -39,8 +39,88 @@ fn main() {
      }
      replacements();
      build_id();
@@ -92,10 +92,10 @@ index b391df4..075fb31 100644
  /// and a per-build nonce; `dev` otherwise) as `BUILD_ID` in `main.rs`. The
  /// release script looks for that exact text in the executable it packages,
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
-index b1bedef..f6bbae2 100644
+index 321a527..f7e3b4a 100644
 --- a/crates/larp-gpu/src/host.rs
 +++ b/crates/larp-gpu/src/host.rs
-@@ -14011,6 +14011,7 @@ impl Meter {
+@@ -15041,6 +15041,7 @@ impl Meter {
              self.copy_stats_frames += 1;
          }
          self.plots.frame();
@@ -103,7 +103,7 @@ index b1bedef..f6bbae2 100644
          crate::list::thin_frame(now);
          crate::overlay::perf::frame();
          crate::cardzones::frame();
-@@ -14319,7 +14320,7 @@ impl Meter {
+@@ -15361,7 +15362,7 @@ impl Meter {
              self.caption = Some(buffer);
          }
          let Some(caption) = &self.caption else { return };
@@ -112,7 +112,7 @@ index b1bedef..f6bbae2 100644
          let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
          text.push(0);
          // Setting the text waits for the window's thread (a title thread,
-@@ -14752,7 +14753,15 @@ impl Host {
+@@ -15840,7 +15841,15 @@ impl Host {
  
  /// A visible top-level window of this process: the one the title made, if
  /// it made one.
@@ -128,7 +128,7 @@ index b1bedef..f6bbae2 100644
      extern "system" fn visit(hwnd: HWND, found: LPARAM) -> windows::core::BOOL {
          let mut process = 0;
          // SAFETY: a window handle from the enumeration; `found` is ours.
-@@ -15406,6 +15415,9 @@ fn window(width: u32, height: u32) -> windows::core::Result<HWND> {
+@@ -16763,6 +16772,9 @@ fn window(width: u32, height: u32) -> windows::core::Result<HWND> {
          .name("larp-window".into())
          .spawn(move || {
              let made = make_window(width, height);
@@ -138,7 +138,7 @@ index b1bedef..f6bbae2 100644
              let ok = made.is_ok();
              let _ = sender.send(made.map(|h| h.0 as usize));
              if ok {
-@@ -16016,6 +16028,34 @@ fn fit_borderless(hwnd: HWND) -> Option<Fit> {
+@@ -17379,6 +17391,34 @@ fn fit_borderless(hwnd: HWND) -> Option<Fit> {
      }
  }
  
@@ -173,7 +173,7 @@ index b1bedef..f6bbae2 100644
  fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
      const CLASS: PCWSTR = w!("larp");
      // SAFETY: registers our class once and creates a window of it.
-@@ -16040,8 +16080,10 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
+@@ -17403,8 +17443,10 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
          CreateWindowExW(
              WINDOW_EX_STYLE(0),
              CLASS,
@@ -187,13 +187,13 @@ index b1bedef..f6bbae2 100644
              CW_USEDEFAULT,
              rect.right - rect.left,
 diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
-index c370428..02e1542 100644
+index cfe2187..b2ba776 100644
 --- a/crates/larp-gpu/src/lib.rs
 +++ b/crates/larp-gpu/src/lib.rs
-@@ -16,6 +16,17 @@
- //! `present` (swap chain).
+@@ -17,6 +17,17 @@
  
  mod submitzones;
+ mod submitahead;
 +#[cfg(windows)]
 +mod ramtrim;
 +
@@ -208,9 +208,9 @@ index c370428..02e1542 100644
  pub mod framewaits;
  #[cfg(feature = "aftermath")]
  mod aftermath;
-@@ -94,6 +105,16 @@ mod loopreport;
- pub mod object;
+@@ -99,6 +110,16 @@ pub mod object;
  pub mod overlay;
+ mod perf_flags;
  pub mod pipeline;
 +
 +/// Sunline: the title's window, kept hidden while the shaders load, is the one to present to.
@@ -218,7 +218,7 @@ index c370428..02e1542 100644
 +    host::SUNLINE_TITLE_WINDOW.store(hwnd, std::sync::atomic::Ordering::Relaxed);
 +}
 +
-+/// Sunline: where the menu hold is (0 not begun, 1 pipelines being made, 2 over).
++/// Sunline: where the startup hold is (0 not begun, 1 pipelines being made, 2 over).
 +pub fn sunline_hold_state() -> u8 {
 +    pipeline::sunline_hold_state()
 +}
@@ -226,10 +226,10 @@ index c370428..02e1542 100644
  pub mod query;
  pub mod queue;
 diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
-index d443a4a..2b40466 100644
+index 7cd6755..c18c8c3 100644
 --- a/crates/larp-gpu/src/pipeline.rs
 +++ b/crates/larp-gpu/src/pipeline.rs
-@@ -713,6 +713,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
+@@ -845,6 +845,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
  }
  
  /// Host pipelines queued and not made yet.
@@ -247,7 +247,7 @@ index d443a4a..2b40466 100644
  pub(crate) fn making() -> u64 {
      make::waiting()
  }
-@@ -1031,6 +1042,7 @@ mod created;
+@@ -1163,6 +1174,7 @@ mod created;
  pub(crate) mod host;
  pub(crate) mod samplers;
  mod make;
@@ -256,22 +256,36 @@ index d443a4a..2b40466 100644
  
  /// Has the blobs' writer append to the lists of the title's creations
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index 219902b..7497c02 100644
+index 11e0c85..d2ec0a8 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
-@@ -1051,6 +1051,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
+@@ -1385,6 +1385,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
+     START.call_once(|| {
+         if lazy {
+             set_worker_phase(&HOLD, true);
++            SUNLINE_HOLD.store(1, Ordering::Relaxed);
+             LISTED_QUEUED.store(true, Ordering::Relaxed);
+             tracing::info!(drawn = prior_draws().len(), "pipelines: selective startup for lazy compilation");
+             progress();
+@@ -1429,6 +1430,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
  /// creations do.
  fn listed() {
-     HOLD.store(true, Ordering::Relaxed);
+     set_worker_phase(&HOLD, true);
 +    SUNLINE_HOLD.store(1, Ordering::Relaxed);
      let spawned = std::thread::Builder::new().name("larp-pipelines-listed".into()).spawn(|| {
          let began = Instant::now();
          // Before any listed pipeline is queued: those it names with a blob on
-@@ -1109,6 +1110,14 @@ static LISTED_QUEUED: AtomicBool = AtomicBool::new(false);
- /// Whether the title is kept at its menu ([`holding_input`]).
- static HOLD: AtomicBool = AtomicBool::new(false);
+@@ -1509,11 +1511,20 @@ pub(super) fn startup_active() -> bool {
  
-+/// Sunline: 0 before the menu hold, 1 during it, 2 after it (the title's window is kept
+ fn end_startup() {
+     set_worker_phase(&HOLD, false);
++    SUNLINE_HOLD.store(2, Ordering::Relaxed);
+     prebind::finish();
+ }
+ 
+ const HOLD_EMPTY: Duration = Duration::from_secs(3);
+ 
++/// Sunline: 0 before the startup hold, 1 during it, 2 after it (the title's window is kept
 +/// hidden until 2 while the launcher shows the progress).
 +static SUNLINE_HOLD: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 +
@@ -279,40 +293,25 @@ index 219902b..7497c02 100644
 +    SUNLINE_HOLD.load(Ordering::Relaxed)
 +}
 +
- /// Whether the title gets no input yet: from its first creation of a
- /// pipeline until the workers' queue has been empty for [`HOLD_EMPTY`]
- /// with the listed pipelines queued. The title's menu shows and its world
-@@ -1205,6 +1214,7 @@ fn progress() {
-                 let since = *empty_since.get_or_insert_with(Instant::now);
-                 if hold && LISTED_QUEUED.load(Ordering::Relaxed) && since.elapsed() >= HOLD_EMPTY {
-                     HOLD.store(false, Ordering::Relaxed);
-+                    SUNLINE_HOLD.store(2, Ordering::Relaxed);
-                     AVAILABLE.notify_all();
-                     sync_driver_compiler_priority(false);
-                     tracing::info!(
-@@ -1226,13 +1236,21 @@ fn progress() {
-             }
-             if !hide_banner && (hold || of >= SHOWN_FROM) && shown != Some((made, of)) {
+ /// Whether the title stands in [`wait_until_all_made`] (its watchdog is
+ /// fed meanwhile, [`feeder`]).
+ static AT_PHASES: AtomicBool = AtomicBool::new(false);
+@@ -1622,7 +1633,14 @@ fn progress() {
+             let visible = !hide_banner && (hold || (!startup_only && of >= SHOWN_FROM));
+             if visible && shown != Some((made, of)) {
                  shown = Some((made, of));
 -                crate::overlay::show_at_top(progress_panel(made, of));
 +                // Sunline: with SUNLINE_QUIET_HOLD the launcher shows the progress while the
-+                // window stays hidden through the menu hold.
++                // window stays hidden through the startup hold.
 +                let quiet = hold && std::env::var_os("SUNLINE_QUIET_HOLD").is_some();
 +                if quiet || std::env::var("LARP_PRELOAD").is_ok_and(|v| v.trim() == "1") {
 +                    println!("{made} of {of}, pipelines");
 +                } else {
 +                    crate::overlay::show_at_top(progress_panel(made, of));
 +                }
+             } else if !visible && shown.take().is_some() {
+                 crate::overlay::hide_top();
              }
-         }
-     });
-     if let Err(e) = spawned {
-         tracing::warn!(error = %e, "pipelines: no thread for their progress, the title is not held at its menu");
-         HOLD.store(false, Ordering::Relaxed);
-+        SUNLINE_HOLD.store(2, Ordering::Relaxed);
-         AVAILABLE.notify_all();
-     }
- }
 diff --git a/crates/larp-gpu/src/ramtrim.rs b/crates/larp-gpu/src/ramtrim.rs
 new file mode 100644
 index 0000000..2e1c74a
@@ -1599,7 +1598,7 @@ index 0000000..2e1c74a
 +    }
 +}
 diff --git a/crates/larp-hle/src/modules/lifecycle.rs b/crates/larp-hle/src/modules/lifecycle.rs
-index d8647e8..2bcb70e 100644
+index 66954e5..ade147f 100644
 --- a/crates/larp-hle/src/modules/lifecycle.rs
 +++ b/crates/larp-hle/src/modules/lifecycle.rs
 @@ -74,6 +74,9 @@ pub extern "system" fn CreateWindowExW(
@@ -1697,7 +1696,7 @@ index d8647e8..2bcb70e 100644
      hwnd
  }
  
-@@ -318,6 +382,7 @@ pub(crate) fn module() -> HleModule {
+@@ -338,6 +402,7 @@ pub(crate) fn module() -> HleModule {
              hle_export!(UnregisterAppStateChangeNotification),
              hle_export!(CreateWindowExW),
              hle_export!(CreateWindowExA),
@@ -1706,7 +1705,7 @@ index d8647e8..2bcb70e 100644
      }
  }
 diff --git a/crates/larp-loader/src/prepare.rs b/crates/larp-loader/src/prepare.rs
-index b6b3868..d99a55b 100644
+index 6fd452f..c03c26d 100644
 --- a/crates/larp-loader/src/prepare.rs
 +++ b/crates/larp-loader/src/prepare.rs
 @@ -20,14 +20,17 @@ pub struct PreparedImage {
@@ -1729,7 +1728,7 @@ index b6b3868..d99a55b 100644
      }
  }
  
-@@ -109,7 +112,8 @@ pub fn prepare(original: &[u8]) -> Result<PreparedImage, PrepareError> {
+@@ -111,7 +114,8 @@ pub fn prepare(original: &[u8]) -> Result<PreparedImage, PrepareError> {
      Ok(PreparedImage {
          info,
          bytes,
@@ -1739,9 +1738,9 @@ index b6b3868..d99a55b 100644
      })
  }
  
-@@ -172,3 +176,26 @@ fn write(bytes: &mut [u8], at: usize, v: &[u8]) -> Result<(), PrepareError> {
-         .copy_from_slice(v);
-     Ok(())
+@@ -261,3 +265,26 @@ mod tests {
+         assert_eq!(u16_at(&prepared.bytes, DATA + 8), 0xa010);
+     }
  }
 +
 +/// The retail Xbox Series build 1.0.2.1.

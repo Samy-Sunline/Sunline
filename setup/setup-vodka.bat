@@ -11,7 +11,7 @@ set "DARNER=%ROOT%\Darner"
 if not exist "%DARNER%\target\release\D3D12" set "DARNER=%ROOT%\VIctory-NVIDIA"
 rem %2: the Darner folder Sunline uses (its D3D12 runtime is shared).
 if not "%~2"=="" set "DARNER=%~2"
-set "COMMIT=8c65543e1b02bdb7c3c84e28a6f285f5685c7121"
+set "COMMIT=ad61e45734ef790fe2de3f16e425eb566e48fc2d"
 set "PATCH=%ROOT%\patches\vodka-ours.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
@@ -43,7 +43,7 @@ rem Taken by Vodka's own script from their publishers, each checked by its hash 
 if exist "%BIN%\D3D12" rmdir /s /q "%BIN%\D3D12"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%REPO%\scripts\get-runtimes.ps1' -Destination '%BIN%' -Components D3D12,DLSS,Streamline" >> "%OUT%" 2>&1 || (echo Runtime download failed& echo runtimes failed>> "%OUT%"& popd& pause& exit /b 1)
 if not exist "%BIN%\vodka.exe" (echo vodka.exe is missing after the build& echo no exe>> "%OUT%"& popd& pause& exit /b 1)
-echo %COMMIT% v5> sunline-build.txt
+echo %COMMIT% v6> sunline-build.txt
 echo built>> "%OUT%"
 popd
 echo === Done. Choose Vodka in Sunline and press PLAY ===

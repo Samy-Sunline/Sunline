@@ -1,4 +1,4 @@
-//! Vodka's in-game menu (F10), as its larp-game settings.rs has them (v0.5.5): the same
+//! Vodka's in-game menu (F10), as its larp-game settings.rs has them (v0.7.0): the same
 //! pages as CNF's, with its own keys and values. Generated from Vodka's source.
 
 use crate::cnf_settings::CnfItem;
@@ -49,6 +49,9 @@ pub const VODKA_ITEMS: &[CnfItem] = &[
     CnfItem { key: "first_person", section: 0, en: "First-person view", ar: "منظور الشخص الأول",
         desc_en: "Switches to the character's view on foot and while driving. F7 also toggles it. Game build 1.0.2.1 only.", desc_ar: "منظور الشخص الأول الخاص باللعبة. يُطبَّق فورًا.",
         values: &[("default", "Game's own", "الافتراضي"), ("off", "off", "إيقاف"), ("on", "on", "تشغيل")] },
+    CnfItem { key: "first_person_fov", section: 0, en: "First-person FOV", ar: "زاوية الرؤية بمنظور الشخص الأول",
+        desc_en: "Base horizontal field of view at 16:9 in first person. Zoom still works. Game build 1.0.2.1 only.", desc_ar: "اتساع الرؤية بمنظور الشخص الأول (بالدرجات على شاشة 16:9). يُطبَّق فورًا.",
+        values: &[("default", "Game's own", "الافتراضي"), ("70", "70°", "70°"), ("75", "75°", "75°"), ("80", "80°", "80°"), ("85", "85°", "85°"), ("90", "90°", "90°"), ("95", "95°", "95°"), ("100", "100°", "100°"), ("105", "105°", "105°"), ("110", "110°", "110°"), ("115", "115°", "115°"), ("120", "120°", "120°")] },
     CnfItem { key: "vignette", section: 2, en: "Vignette", ar: "التعتيم على الأطراف",
         desc_en: "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower).", desc_ar: "تعتيم أطراف الصورة. يُطبَّق في التشغيل التالي.",
         values: &[("default", "Game's own", "الافتراضي"), ("off", "off", "إيقاف"), ("on", "on", "تشغيل")] },
