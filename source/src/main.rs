@@ -17,6 +17,7 @@ mod summary;
 mod backup;
 mod hardware;
 mod shaders;
+mod update;
 
 use game_settings::{BUILT_IN, GAME_ITEMS, PATCHES, S_MODES, SECTIONS};
 use navigation::Page;
@@ -658,6 +659,7 @@ struct App {
     hidden_for_game: bool,
     /// The Arabic installer's work, and whether its status was asked this session.
     arabic: Arc<Mutex<arabic::Job>>,
+    update: update::Job,
     arabic_asked: bool,
     /// The open page of the graphics settings (`game_settings::SECTIONS`).
     /// The graphics page shows every F1 page (folded) instead of the quick options.
@@ -698,6 +700,7 @@ impl App {
             shots: std::env::var("SUNLINE_SHOTS").ok().map(|dir| Shots { dir: dir.into(), step: 0, wait: 0, lang: String::new() }),
             s,
             progress: Arc::new(Mutex::new(Progress::default())),
+            update: Default::default(),
             child: Arc::new(Mutex::new(None)),
             bg: None,
             bg_loaded_for: String::new(),
@@ -1543,8 +1546,57 @@ impl App {
                             }
                         }
                     }
+                    ui.add_space(14.0);
+                    ui.separator();
+                    self.update_box(ui, running);
                 });
             });
+    }
+
+    /// The sidebar's update box: check GitHub, get and put the new release, start it.
+    fn update_box(&mut self, ui: &mut egui::Ui, running: bool) {
+        let l = self.s.lang.clone();
+        let state = self.update.lock().unwrap().clone();
+        let small = |ui: &mut egui::Ui, text: String| {
+            ui.add(egui::Label::new(egui::RichText::new(text).small().color(egui::Color32::from_gray(185))).wrap());
+        };
+        match &state {
+            update::State::Checking => small(ui, tr(&l, "Checking for updates...", "جارٍ التحقق من التحديثات...")),
+            update::State::Found(f) => {
+                small(ui, tr(&l, &format!("Update found: build {} ({} MB)", f.build, f.size >> 20), &format!("يوجد تحديث: البناء {} ({} م.ب)", f.build, f.size >> 20)));
+                if running {
+                    small(ui, tr(&l, "Close the game first.", "أغلق اللعبة أولًا."));
+                }
+                if nav_button(ui, false, tr(&l, "⬇  Update", "تحديث  ⬇")).clicked() && !running {
+                    update::start_install(&self.update, f.clone());
+                }
+            }
+            update::State::Getting { got, of } => {
+                small(ui, tr(&l, "Downloading the update...", "جارٍ تنزيل التحديث..."));
+                ui.add(egui::ProgressBar::new(if *of > 0 { *got as f32 / *of as f32 } else { 0.0 }).desired_height(6.0));
+            }
+            update::State::Installing => small(ui, tr(&l, "Installing the update...", "جارٍ تثبيت التحديث...")),
+            update::State::Ready => {
+                small(ui, tr(&l, "Update installed. Restart Sunline to use it.", "تم تثبيت التحديث. أعد تشغيل Sunline لاستخدامه."));
+                if nav_button(ui, false, tr(&l, "↻  Restart now", "أعد التشغيل الآن  ↻")).clicked() {
+                    update::restart();
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+            update::State::Idle | update::State::Latest(_) | update::State::Failed(_) => {
+                if nav_button(ui, false, tr(&l, "🔄  Check for updates", "التحقق من التحديثات  🔄")).clicked() {
+                    update::start_check(&self.update);
+                }
+                match &state {
+                    update::State::Latest(b) => small(ui, tr(&l, &format!("You have the latest version (build {b})."), &format!("لديك أحدث نسخة (البناء {b})."))),
+                    update::State::Failed(e) => small(ui, tr(&l, &format!("Could not update: {e}"), &format!("تعذّر التحديث: {e}"))),
+                    _ => {}
+                }
+            }
+        }
+        if matches!(state, update::State::Checking | update::State::Getting { .. } | update::State::Installing) {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(300));
+        }
     }
 
     /// The simple view: what is ready, and the one thing to do next.

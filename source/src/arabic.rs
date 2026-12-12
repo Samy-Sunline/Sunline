@@ -76,7 +76,10 @@ pub fn local_installer() -> Option<PathBuf> {
         .map(|e| e.path())
 }
 
-fn hidden(c: &mut Command) -> &mut Command {
+/// Windows' own curl; plain curl elsewhere (the Linux test run).
+const CURL: &str = if cfg!(windows) { "curl.exe" } else { "curl" };
+
+pub(crate) fn hidden(c: &mut Command) -> &mut Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -86,8 +89,8 @@ fn hidden(c: &mut Command) -> &mut Command {
 }
 
 /// Windows' own curl (Windows 10 1803 and later): text, or a file resumed where it stopped.
-fn curl_text(url: &str) -> Result<String, String> {
-    let out = hidden(&mut Command::new("curl.exe")).args(["-sSfL", "--retry", "3", "--max-time", "60", url]).output().map_err(|e| format!("curl: {e}"))?;
+pub(crate) fn curl_text(url: &str) -> Result<String, String> {
+    let out = hidden(&mut Command::new(CURL)).args(["-sSfL", "--retry", "3", "--max-time", "60", url]).output().map_err(|e| format!("curl: {e}"))?;
     if !out.status.success() {
         return Err(format!("{url}: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
@@ -95,8 +98,8 @@ fn curl_text(url: &str) -> Result<String, String> {
 }
 
 /// Downloads `url` to `to`, resumed where it stopped; `tick` gets the file's size as it grows.
-fn curl_file(url: &str, to: &Path, tick: &dyn Fn(u64)) -> Result<(), String> {
-    let mut child = hidden(&mut Command::new("curl.exe"))
+pub(crate) fn curl_file(url: &str, to: &Path, tick: &dyn Fn(u64)) -> Result<(), String> {
+    let mut child = hidden(&mut Command::new(CURL))
         .args(["-sSfL", "--retry", "5", "-C", "-", "-o"])
         .arg(to)
         .arg(url)
@@ -125,10 +128,17 @@ fn curl_file(url: &str, to: &Path, tick: &dyn Fn(u64)) -> Result<(), String> {
     }
 }
 
-fn sha256(path: &Path) -> Result<String, String> {
+pub(crate) fn sha256(path: &Path) -> Result<String, String> {
     // certutil prints a line naming the file, the hash, and a line that it is done.
-    let out = hidden(&mut Command::new("certutil")).arg("-hashfile").arg(path).arg("SHA256").output().map_err(|e| e.to_string())?;
+    let out = if cfg!(windows) {
+        hidden(&mut Command::new("certutil")).arg("-hashfile").arg(path).arg("SHA256").output()
+    } else {
+        hidden(&mut Command::new("sha256sum")).arg(path).output()
+    }
+    .map_err(|e| e.to_string())?;
     let text = String::from_utf8_lossy(&out.stdout);
+    // sha256sum: the hash, then the file's name on the same line.
+    let text = if cfg!(windows) { text.into_owned() } else { text.split_whitespace().next().unwrap_or_default().to_owned() };
     hash_in(&text).ok_or_else(|| format!("certutil: {}", text.trim()))
 }
 
@@ -138,7 +148,7 @@ fn hash_in(text: &str) -> Option<String> {
 }
 
 /// A release's assets: (name, size, link).
-fn assets(json: &str) -> Vec<(String, u64, String)> {
+pub(crate) fn assets(json: &str) -> Vec<(String, u64, String)> {
     let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     v["assets"]
         .as_array()
