@@ -501,6 +501,7 @@ impl Settings {
             && !self.game_dir.trim().is_empty()
             && Path::new(self.game_dir.trim()).is_dir()
             && exe_state(&self.game_exe, &self.game_dir) == ExeState::Ok
+            && missing_game_files(&self.game_exe).is_empty()
             && Path::new(&self.victory_exe()).is_file()
             // CNF or Vodka from an older patch would run without what Sunline asks of it
             // (the shaders before the game among it).
@@ -736,6 +737,10 @@ impl App {
         if !self.s.game_dir.trim().is_empty() && !Path::new(self.s.game_dir.trim()).is_dir() {
             bad.push(tr(l, "Game folder not found", "لم يُعثر على مجلد اللعبة"));
         }
+        let missing = missing_game_files(&self.s.game_exe);
+        if !missing.is_empty() {
+            bad.push(missing_files_text(l, &missing));
+        }
         if !Path::new(&self.s.victory_exe()).is_file() {
             bad.push(tr(l, "VIctory is not built yet", "المحرك غير جاهز بعد"));
         }
@@ -849,6 +854,18 @@ impl App {
                     _ => tr(&l, "Not found automatically", "لم يُعثر على ملف التشغيل تلقائيًا"),
                 };
                 ui.label(RichText::new(message).color(bad_c));
+                let choose = egui::Button::new(RichText::new(tr(&l, "📄  Choose EXE", "اختيار ملف EXE  📄")).strong().color(SUNSET_ACTION))
+                    .fill(Color32::TRANSPARENT).stroke(Stroke::new(1.5_f32, SUNSET_ACTION)).min_size(egui::vec2(150.0, 32.0));
+                if ui.add(choose).clicked() {
+                    self.pick_game_exe();
+                }
+            });
+        }
+
+        let missing = if state == ExeState::Ok { missing_game_files(&self.s.game_exe) } else { Vec::new() };
+        if !missing.is_empty() {
+            step(ui, tr(&l, "Game files", "ملفات اللعبة"), &mut |ui| {
+                ui.add(egui::Label::new(RichText::new(missing_files_text(&l, &missing)).color(bad_c)).wrap());
                 let choose = egui::Button::new(RichText::new(tr(&l, "📄  Choose EXE", "اختيار ملف EXE  📄")).strong().color(SUNSET_ACTION))
                     .fill(Color32::TRANSPARENT).stroke(Stroke::new(1.5_f32, SUNSET_ACTION)).min_size(egui::vec2(150.0, 32.0));
                 if ui.add(choose).clicked() {
@@ -2180,6 +2197,29 @@ fn exe_state(exe: &str, dir: &str) -> ExeState {
     if e.starts_with(&format!("{d}\\")) { ExeState::Ok } else { ExeState::Outside }
 }
 
+/// What the game needs beside its EXE: its package's config and its 12 archives. Without them
+/// the engines stop at the start (Darner says so; CNF and Vodka see title 00000000 and the game
+/// stops itself, 0x80000003).
+const GAME_FILES: [&str; 13] = [
+    "MicrosoftGame.config", "anim.rpf", "appdata0.rpf", "audio.rpf", "common.rpf", "data.rpf", "levels.rpf",
+    "movies.rpf", "navmeshes.rpf", "packs.rpf", "script.rpf", "shaders.rpf", "textures.rpf",
+];
+
+/// The files of [`GAME_FILES`] missing beside the game EXE (none when no EXE is chosen yet).
+fn missing_game_files(exe: &str) -> Vec<&'static str> {
+    let Some(dir) = Path::new(exe.trim()).parent().filter(|_| !exe.trim().is_empty()) else { return Vec::new() };
+    GAME_FILES.into_iter().filter(|f| !dir.join(f).is_file()).collect()
+}
+
+fn missing_files_text(l: &str, missing: &[&str]) -> String {
+    let names = missing.join(", ");
+    tr(
+        l,
+        &format!("The game's files are incomplete: {names} must be in the same folder as the game EXE. Copy the whole game package there, or choose the EXE in the folder that has them."),
+        &format!("ملفات اللعبة ناقصة: يجب أن تكون {names} في نفس مجلد ملف تشغيل اللعبة. انسخ حزمة اللعبة كاملة إليه، أو اختر ملف التشغيل الموجود في المجلد الذي يحتويها."),
+    )
+}
+
 /// The game EXE in a folder, if there is one (the known name first, then any .exe at its top).
 fn find_exe(dir: &Path) -> Option<PathBuf> {
     let known = dir.join("game_scarlett_master.exe");
@@ -3082,3 +3122,25 @@ mod settings_tests {
     }
 }
 
+
+#[cfg(test)]
+mod game_files_tests {
+    #[test]
+    fn missing_archives_are_named_and_a_complete_folder_passes() {
+        let d = std::env::temp_dir().join(format!("sunline-game-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let exe = d.join("game_scarlett_master.exe");
+        std::fs::write(&exe, "").unwrap();
+        let exe = exe.to_string_lossy().into_owned();
+        assert_eq!(super::missing_game_files(&exe).len(), 13);
+        for f in super::GAME_FILES {
+            std::fs::write(d.join(f), "").unwrap();
+        }
+        assert!(super::missing_game_files(&exe).is_empty());
+        std::fs::remove_file(d.join("common.rpf")).unwrap();
+        assert_eq!(super::missing_game_files(&exe), vec!["common.rpf"]);
+        assert!(super::missing_game_files("").is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
