@@ -430,7 +430,15 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         progress.lock().unwrap().log.push(format!("settings.ini: {e}"));
     }
     let mfg = PathBuf::from(here("mfg-unlocker")).join("MFGUnlocker.dll");
-    if game_settings::value(&s.game, "VICTORY_MFG_UNLOCKER") == "1" {
+    // MFG Unlocker: when asked for (On), and by itself (Auto) on an RTX 40 card when more than 2x
+    // by DLSS is chosen, which NVIDIA stops at 2x there.
+    let unlocker = game_settings::value(&s.game, "VICTORY_MFG_UNLOCKER");
+    let menu = if vodka { &s.vodka_game } else { &s.cnf_game };
+    let fg = menu.get("frame_generation").map(String::as_str).unwrap_or("default");
+    let by = menu.get("frame_generator").map(String::as_str).unwrap_or("default");
+    let above_2x = matches!(fg, "3x" | "4x" | "5x" | "6x") && matches!(by, "dlss" | "default");
+    let rtx40 = crate::detect_gpu().is_some_and(|(_, card)| card.contains("RTX 40"));
+    if unlocker == "1" || (unlocker != "0" && above_2x && rtx40) {
         if vodka {
             // Vodka takes the DLL's path in LARP_MFG_UNLOCKER itself.
             if mfg.is_file() {

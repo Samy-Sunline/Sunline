@@ -345,6 +345,22 @@ impl Settings {
         // Frame generation everywhere: DLSS on RTX 40/50, FSR 3 2x on older cards, none on AMD.
         let (fg, fg_type) = if amd { ("0", "auto") } else if fg_dlss { ("2", "dlss") } else { ("2", "fsr") };
         let console = |x: bool| if x && !amd { "series-x" } else { "series-s" };
+        // The player's own frame generation stays as they set it: the number of frames (when it
+        // is on), the generator, Darner's RTX 40 3X mod and the MFG Unlocker. A preset changes
+        // the rest of the picture.
+        let kept_darner: Vec<(&str, String)> = ["VICTORY_MENU_FRAMEGEN", "VICTORY_MENU_FG_TYPE", "VICTORY_FORCE_MFG_RTX40", "VICTORY_MFG_UNLOCKER"]
+            .into_iter()
+            .map(|k| (k, self.game_value(k)))
+            .filter(|(k, v)| if *k == "VICTORY_MENU_FRAMEGEN" { !matches!(v.as_str(), "" | "0") } else { !v.is_empty() })
+            .collect();
+        let kept_f10 = |menu: &BTreeMap<String, String>| -> Vec<(String, String)> {
+            ["frame_generation", "frame_generator"]
+                .into_iter()
+                .filter_map(|k| menu.get(k).map(|v| (k.to_owned(), v.clone())))
+                .filter(|(k, v)| v != "default" && !(k == "frame_generation" && v == "off"))
+                .collect()
+        };
+        let (kept_cnf, kept_vodka) = (kept_f10(&self.cnf_game), kept_f10(&self.vodka_game));
         let dlss = |mode: &'static str| if amd { "off" } else { mode };
         // Darner: its whole menu back to its defaults, then the preset's own values.
         self.game_defaults();
@@ -400,6 +416,11 @@ impl Settings {
                 self.cnf_game = menu;
             }
         }
+        for (key, value) in kept_darner {
+            self.game.insert(key.into(), value);
+        }
+        self.cnf_game.extend(kept_cnf);
+        self.vodka_game.extend(kept_vodka);
         for (key, on) in [("gray_stand_in", preset == Preset::Performance), ("steady_vram", true), ("present_sent", true), ("skip_intro", true), ("ring_guard", true), ("submit_split", false)] {
             self.patches.insert(key.into(), on);
         }
@@ -938,6 +959,16 @@ impl App {
                                 self.s.f10_mut().insert(item.key.into(), selected);
                             }
                         });
+                        // What the card allows, under the frame count: NVIDIA stops RTX 40 at 2x by
+                        // DLSS; more goes through MFG Unlocker (on by itself) or, in CNF, MVFG.
+                        if item.key == "frame_generation" && detect_gpu().is_some_and(|(_, c)| c.contains("RTX 40")) {
+                            let hint = if vodka {
+                                tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself.", "على كروت RTX 40 يوقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا.", 90)
+                            } else {
+                                tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself, or choose MVFG as the generator (up to 6x).", "على كروت RTX 40 يوقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا، أو اختر MVFG كمولّد (لين 6x).", 90)
+                            };
+                            desc_label(ui, &l, hint);
+                        }
                     }
                     ui.add_space(4.0);
                     if ui.button(tr(&l, "Reset this page", "إعادة هذه الصفحة للافتراضي")).clicked() {
