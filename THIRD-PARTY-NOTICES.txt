@@ -13,9 +13,9 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    Their licences are in the same folders (license.txt and the *.license.txt files). Copyright NVIDIA Corporation.
    NVIDIA, DLSS and Reflex are trademarks of NVIDIA Corporation. Sunline is not made or endorsed by NVIDIA.
 
-3. MFG Unlocker 1.7.2 (RTX 20/30 cards only)
-   mfg-unlocker\MFGUnlocker.dll, from https://github.com/dashdogy/MFG-Unlocker (release v1.7.2, SHA-256
-   A9B1C01727FA72763BEF8F604E44EC165CE1C98272DE00719572B766A11CF28F). MIT License, Copyright (c) 2026 Michael Robles:
+3. MFG Unlocker 1.7.3 (DLSS frame generation above 2x on RTX 40, and on RTX 20/30)
+   mfg-unlocker\MFGUnlocker.dll, from https://github.com/dashdogy/MFG-Unlocker (release v1.7.3, the DLL's SHA-256
+   AE31D1D40AD47C017E7A61C94B40EE828475EBC544BF4A84711C70B7FA46DB7C, as published in the release's SHA256SUMS.txt). MIT License, Copyright (c) 2026 Michael Robles:
    LICENSE beside it. It embeds program data derived from Intel's XeSS SDK, which is Intel's work under Intel's
    licence terms, not the MIT License: NOTICE.md beside it. Not made or supported by NVIDIA or Intel.
 
