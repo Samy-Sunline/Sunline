@@ -1,12 +1,13 @@
-# Sunline v2.1.1 (Vodka v6, CNF c10, Darner p16f)
+# Sunline v3.0 (Vodka v6, CNF c10, Darner p16f)
 
-**Download `Sunline-v2.1.1.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
+**Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
-### New in this update
+### New in 3.0
 - **Vodka moved to v0.7.0** (from v0.5.5): smoother aiming zoom, saves written in the background, fixes for blocky ray-traced shadows and striped Ultra reflections, indirect lighting up to native 4K, less memory used while preparing shaders. Part of the shaders is translated again once; the rest of the cache is kept.
 - **First-person field of view** for Vodka in Sunline (70° to 120°, or the game's own).
 - **CNF moved to v1.3.1** (from 2026-12-09's source).
 - **Update button** in the side menu: checks this project's GitHub release for a newer Sunline, downloads it, checks it against the release's `sha256.txt` and puts it in place (settings, saves, shaders and the translation are not touched; on any failure nothing changes). Restart Sunline to use it.
+- **Game files checked before play:** Sunline names any of the game's files missing beside its EXE (`MicrosoftGame.config` and the 12 `.rpf` archives) instead of letting the engine stop or the game crash.
 - **Three engines, chosen on the home page:** Sunline Vodka Engine (recommended, the most frames so far), Sunline CNF Engine (stable, the most tested) and Sunline Darner Engine (the first one). Vodka is new: built from its source with our fixes, its own F10 menu in Sunline, and the saves of another engine copied at its first start.
 - **Presets reworked:** recommended for your PC, Series S, Series X, Performance and High quality, each setting every option of every engine's menu; frame generation on in all; a ray tracing switch beside them, off with Series S.
 - **Graphics and performance page:** presets at the top, **Quick** (the main options) or **All settings** (every section, one under the other).
@@ -16,7 +17,7 @@
 - **Diagnostics page:** what is ready, the last start (when, how long you played, how it ended), each engine's last session, and the logs.
 - **New look:** a dark sunset theme with its own title bar (the same colours whatever Windows' theme), a simpler first-time setup (the game's executable is found by itself), and the graphics card found by itself (manual choice kept).
 - Lighter and quicker: the launcher is smaller (about 10 MB), opens at once (the PC is checked in the background) and uses no CPU while idle.
-- Engines are no longer built from inside Sunline: they come ready in the zip; updates come as a new Sunline download.
+- Engines are no longer built from inside Sunline: they come ready in the zip; updates come as a new Sunline zip, through the update button.
 
 ### Earlier update (two engines)
 - **Two engines, chosen on the home page:** Darner (DLSS, our patches, recommended) or CNF (built from its source, F10 menu in the game). The old engines are gone. CNF gets the Arabic translation, the RAM drain and the patches of ours it supports; its F10 settings are on the graphics pages.
@@ -53,7 +54,7 @@ Experimental. No game files are included: you need your own copy of the game.
 
 ---
 
-**حمّل `Sunline-v2.1.1.zip`، فكّه في أي مكان (الأفضل على SSD)، افتح `Sunline.exe`، اختر مجلد اللعبة والمحرك وإعداد جاهز، واضغط تشغيل.**
+**حمّل `Sunline-v3.0-bN.zip`، فكّه في أي مكان (الأفضل على SSD)، افتح `Sunline.exe`، اختر مجلد اللعبة والمحرك وإعداد جاهز، واضغط تشغيل.**
 
 ### الجديد في هالتحديث
 - **ثلاثة محركات تختارها من الرئيسية:** Sunline Vodka Engine (موصى به، الأعلى في الإطارات)، وSunline CNF Engine (مستقر، الأكثر تجربة)، وSunline Darner Engine (القديم). Vodka جديد: مبني من مصدره مع إصلاحاتنا، وقائمة F10 حقته داخل Sunline، وأول تشغيل ينسخ حفظ المحرك الثاني.
@@ -67,7 +68,7 @@ Experimental. No game files are included: you need your own copy of the game.
 - أخف وأسرع: حجمه حوالي 10 ميغا، ويفتح على طول، وما يستهلك المعالج وهو واقف.
 - المحركات ما تنبني من داخل Sunline: تجي جاهزة في الملف، والتحديث يكون بتنزيل Sunline الجديد.
 
-**حمّل `Sunline-v2.1.1.zip`، فكّه في أي مكان (الأفضل على SSD)، افتح `Sunline.exe`، اختر مجلد اللعبة وإعداد جاهز، واضغط تشغيل.**
+**حمّل `Sunline-v3.0-bN.zip`، فكّه في أي مكان (الأفضل على SSD)، افتح `Sunline.exe`، اختر مجلد اللعبة وإعداد جاهز، واضغط تشغيل.**
 
 ### تحديث سابق (p16e)
 - **التعريب (قسم جديد):** تعريب Kindiboy الكامل (enmaworld.com) يتثبّت من داخل Sunline. Sunline ينزّل المثبّت من إصدارات المشروع نفسه ويتحقق منه ويشغّله، والفيديوهات المترجمة (1.2 جيجا) اختيارية. الواجهة كلها عربي، أو القوائم إنجليزي والحوار والهاتف عربي. وفيه شريط يعرض الوقت المتبقي.

@@ -9,7 +9,7 @@ choose from: **Sunline Vodka Engine**, **Sunline CNF Engine** and **Sunline Darn
 > translation, taken from that project's own releases.
 
 ## How to play
-1. Download `Sunline-v2.1.1.zip` from **[Releases](../../releases/latest)** and extract it anywhere (an SSD is best).
+1. Download `Sunline-v3.0-bN.zip` from **[Releases](../../releases/latest)** and extract it anywhere (an SSD is best).
 2. Open `Sunline.exe`: the first-time setup asks for your game folder and graphics card (found by itself).
 3. On **Home**, pick an engine. On **Graphics and performance**, pick a preset. Press **▶ Play**.
 
@@ -94,7 +94,7 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 **Sunline Vodka Engine** و**Sunline CNF Engine** و**Sunline Darner Engine**.
 
 **طريقة اللعب:**
-1. حمّل `Sunline-v2.1.1.zip` من صفحة **[Releases](../../releases/latest)** وفك الضغط في أي مكان (يفضّل على SSD).
+1. حمّل `Sunline-v3.0-bN.zip` من صفحة **[Releases](../../releases/latest)** وفك الضغط في أي مكان (يفضّل على SSD).
 2. افتح `Sunline.exe`: إعداد أول تشغيل يطلب مجلد اللعبة وكرت الشاشة (يتعرّف عليه لحاله).
 3. من **الرئيسية** اختر المحرك، ومن **الرسوم والأداء** اختر إعداد جاهز، واضغط **▶ تشغيل**.
 

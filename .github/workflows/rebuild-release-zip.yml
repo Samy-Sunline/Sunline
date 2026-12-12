@@ -1,4 +1,4 @@
-name: Rebuild the release zip (Darner p16f, CNF c10, Vodka v6 built)
+name: Build and upload the Sunline v3.0 release (Darner p16f, CNF c10, Vodka v6 built)
 
 on:
   workflow_dispatch:
@@ -11,8 +11,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 150
     env:
-      RELEASE_TAG: v2.1.1
-      ZIP: Sunline-v2.1.1.zip
+      RELEASE_TAG: v3.0.0
+      VERSION: '3.0'
       DARNER_COMMIT: aed329fad64cbb6f27219affd465728a5af74adf
       MARK: p16f
       CNF_COMMIT: 01a5913403c77f5f86823079791e963f92998daf
@@ -24,6 +24,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: The build number (one more than the highest zip on the releases)
+        shell: pwsh
+        run: |
+          $names = gh api "repos/$env:GITHUB_REPOSITORY/releases" --paginate --jq '.[].assets[].name'
+          $last = @($names | ForEach-Object { if ($_ -match '^Sunline-v[\d.]+-b(\d+)\.zip$') { [int]$Matches[1] } } | Sort-Object)[-1]
+          $build = [int]$last + 1
+          "BUILD=$build" | Out-File -Append $env:GITHUB_ENV
+          "ZIP=Sunline-v$env:VERSION-b$build.zip" | Out-File -Append $env:GITHUB_ENV
+          Write-Host "Build $build"
       - name: Build the launcher
         working-directory: source
         shell: pwsh
@@ -147,6 +156,7 @@ jobs:
           Copy-Item patches/vodka-ours.patch "$s/patches/vodka-ours.patch" -Force
           foreach ($f in 'setup-nv.bat', 'setup-cnf.bat', 'setup-vodka.bat', 'build-progress.ps1', 'lab.ps1', 'lab.bat', 'fix-pagefile.ps1') { Copy-Item "setup/$f" "$s/setup/$f" -Force }
           Copy-Item README.md, RELEASE-NOTES.md $s -Force
+          [IO.File]::WriteAllText((Join-Path $PWD "$s/release.txt"), "$env:BUILD`r`n")
           if (Test-Path "$s/launcher.json") { throw 'launcher.json must not be in the zip' }
           Push-Location pkg
           tar -a -c -f "../$env:ZIP" Sunline
@@ -155,21 +165,19 @@ jobs:
           tar -t -f $env:ZIP | Select-String -Pattern 'darner.exe|larp.exe|vodka.exe|shader-replace/[^/]+$|Sunline.exe|D3D12Core|nvngx_dlss.dll|sunline-build|VIctory-NVIDIA'
           (Get-FileHash $env:ZIP -Algorithm SHA256).Hash.ToLowerInvariant() + "  $env:ZIP" | Tee-Object sha256.txt
           (Get-Item $env:ZIP).Length
-      - name: Replace the release asset
+      - name: Upload to the release (made if it is not there yet), title and notes
         shell: pwsh
         run: |
-          $repo = "repos/$env:GITHUB_REPOSITORY"
-          $rel = gh api "$repo/releases/tags/$env:RELEASE_TAG" | ConvertFrom-Json
-          $tmp = "Sunline-v2.1.1-new.zip"
-          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
-          $up = Invoke-RestMethod -Method Post -Uri "https://uploads.github.com/$repo/releases/$($rel.id)/assets?name=$tmp" -Headers $headers -ContentType 'application/zip' -InFile $env:ZIP
-          if ($up.state -ne 'uploaded' -or $up.size -ne (Get-Item $env:ZIP).Length) { throw 'upload not confirmed' }
-          foreach ($a in @($rel.assets | Where-Object name -CEQ $env:ZIP)) { gh api --method DELETE "$repo/releases/assets/$($a.id)" --silent }
-          gh api --method PATCH "$repo/releases/assets/$($up.id)" -f "name=$env:ZIP" --silent
+          $title = ((Get-Content RELEASE-NOTES.md -TotalCount 1) -replace '^#\s*', '').Trim()
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title $title --notes-file RELEASE-NOTES.md --latest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload $env:RELEASE_TAG $env:ZIP sha256.txt --repo $env:GITHUB_REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host "Asset $($up.id) is now $env:ZIP"
-      - name: Put RELEASE-NOTES.md on the release page
-        shell: pwsh
-        run: |
-          gh release edit $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --title "Sunline v2.1.1" --notes-file RELEASE-NOTES.md
+          gh release edit $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --title $title --notes-file RELEASE-NOTES.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The older zips of this release go once the new one is up.
+          $old = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name' | Where-Object { $_ -like 'Sunline-*.zip' -and $_ -ne $env:ZIP }
+          foreach ($name in $old) { gh release delete-asset $env:RELEASE_TAG $name --repo $env:GITHUB_REPOSITORY -y }

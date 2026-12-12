@@ -1,7 +1,7 @@
 //! Sunline's own update, taken only from its GitHub releases (Samy-Sunline/Sunline).
 //!
 //! The release keeps its name; each upload carries its build number in the zip's name
-//! (`Sunline-v2.1.1-b12.zip`) and in `release.txt` inside it, beside Sunline.exe. A larger
+//! (`Sunline-v3.0-b12.zip`) and in `release.txt` inside it, beside Sunline.exe. A larger
 //! number on GitHub than in `release.txt` here is an update. The zip is checked against the
 //! release's `sha256.txt` before anything here changes; then each file of it is copied over
 //! (Sunline.exe as `Sunline-new.exe`, which takes its place at the next start) after the one it
@@ -57,7 +57,7 @@ fn installed_in(dir: &Path) -> u32 {
     std::fs::read_to_string(dir.join("release.txt")).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0)
 }
 
-/// `Sunline-v2.1.1-b12.zip` → 12.
+/// `Sunline-v3.0-b12.zip` → 12.
 fn build_of(name: &str) -> Option<u32> {
     let stem = name.strip_prefix("Sunline-")?.strip_suffix(".zip")?;
     stem.rsplit_once("-b")?.1.parse().ok()
@@ -213,26 +213,26 @@ mod tests {
 
     #[test]
     fn build_numbers_come_from_the_zip_name() {
-        assert_eq!(build_of("Sunline-v2.1.1-b12.zip"), Some(12));
-        assert_eq!(build_of("Sunline-v2.1.1.zip"), None);
+        assert_eq!(build_of("Sunline-v3.0-b12.zip"), Some(12));
+        assert_eq!(build_of("Sunline-v3.0.zip"), None);
         assert_eq!(build_of("sha256.txt"), None);
     }
 
     #[test]
     fn the_newest_numbered_zip_is_picked_and_needs_its_sums() {
-        let list = [a("Sunline-v2.1.1.zip"), a("Sunline-v2.1.1-b3.zip"), a("Sunline-v2.1.1-b12.zip"), a("sha256.txt")];
+        let list = [a("Sunline-v3.0.zip"), a("Sunline-v3.0-b3.zip"), a("Sunline-v3.0-b12.zip"), a("sha256.txt")];
         let f = pick(&list).unwrap();
-        assert_eq!((f.build, f.name.as_str()), (12, "Sunline-v2.1.1-b12.zip"));
+        assert_eq!((f.build, f.name.as_str()), (12, "Sunline-v3.0-b12.zip"));
         assert_eq!(pick(&list[..3]), None);
-        assert_eq!(pick(&[a("Sunline-v2.1.1.zip"), a("sha256.txt")]), None);
+        assert_eq!(pick(&[a("Sunline-v3.0.zip"), a("sha256.txt")]), None);
     }
 
     #[test]
     fn the_sum_is_read_for_the_right_file() {
         let h = "ab".repeat(32);
-        let text = format!("{h}  Sunline-v2.1.1-b12.zip\r\n");
-        assert_eq!(sum_for(&text, "Sunline-v2.1.1-b12.zip"), Some(h));
-        assert_eq!(sum_for(&text, "Sunline-v2.1.1-b11.zip"), None);
+        let text = format!("{h}  Sunline-v3.0-b12.zip\r\n");
+        assert_eq!(sum_for(&text, "Sunline-v3.0-b12.zip"), Some(h));
+        assert_eq!(sum_for(&text, "Sunline-v3.0-b11.zip"), None);
     }
 
     #[test]
