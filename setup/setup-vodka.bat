@@ -48,3 +48,5 @@ echo built>> "%OUT%"
 popd
 echo === Done. Choose Vodka in Sunline and press PLAY ===
 pause
+rem Success: robocopy's 1 (files copied) must not reach the caller as a failure.
+exit /b 0
