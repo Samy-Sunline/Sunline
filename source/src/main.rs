@@ -1371,9 +1371,14 @@ impl App {
             self.arabic_asked = true;
             arabic::run(game.clone(), Action::Status, self.arabic.clone(), ctx.clone());
         }
-        let (busy, status, mut note, failed, bar, done) = {
+        let (busy, status, mut note, failed, bar, done, have, latest) = {
             let j = self.arabic.lock().unwrap();
-            (j.running, j.status.clone(), j.note.clone(), j.failed, j.bar.clone(), j.done.clone())
+            (j.running, j.status.clone(), j.note.clone(), j.failed, j.bar.clone(), j.done.clone(), j.installed_version.clone(), j.latest_version.clone())
+        };
+        // A newer translation than the one in the game (its number, not the installer's).
+        let update = match (&have, &latest) {
+            (Some(h), Some(n)) if status.state == State::Installed && arabic::newer(n, h) => Some((h.clone(), n.clone())),
+            _ => None,
         };
         if note.is_empty() && !busy {
             let (en, ar) = match (&done, failed) {
@@ -1443,6 +1448,20 @@ impl App {
                 if !note.is_empty() {
                     let colour = if failed { Color32::from_rgb(255, 180, 110) } else { Color32::from_rgb(145, 220, 175) };
                     ui.label(RichText::new(&note).color(colour));
+                }
+                // The translation's own update: its newest installer over the one in the game
+                // (it keeps the backups, the videos and the interface language).
+                if let Some((have, new)) = &update {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(tr(&l, &format!("A newer translation is out: {new} (yours: {have})"), &format!("يوجد تحديث للتعريب: {new} (عندك {have})"))).strong().color(SUNSET_PEACH));
+                    if running {
+                        ui.label(RichText::new(tr(&l, "Close the game first.", "أغلق اللعبة أولًا.")).small().color(Color32::GRAY));
+                    }
+                    let go = egui::Button::new(RichText::new(tr(&l, "⬇  Update the translation", "تحديث التعريب  ⬇")).strong().color(SUNSET_BG))
+                        .fill(SUNSET_ACTION).min_size(egui::vec2(180.0, 32.0));
+                    if ui.add_enabled(!busy && !running, go).clicked() {
+                        arabic::run(game.clone(), Action::Install { english_ui: status.english_ui, videos: false }, self.arabic.clone(), ctx.clone());
+                    }
                 }
             });
             // The game's interface language, as two choices like the graphics page's.

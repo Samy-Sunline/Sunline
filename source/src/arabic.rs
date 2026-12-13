@@ -294,6 +294,32 @@ pub struct Job {
     pub failed: bool,
     /// The last action that ended, for Sunline's own words about it.
     pub done: Option<Action>,
+    /// The version in the game (its `arabic-mod-backup\state.json`) and the latest release's,
+    /// asked with the status.
+    pub installed_version: Option<String>,
+    pub latest_version: Option<String>,
+}
+
+/// The installed translation's version: `"version"` in `arabic-mod-backup\state.json`.
+pub fn installed_version(game: &str) -> Option<String> {
+    let text = std::fs::read_to_string(Path::new(game).join("arabic-mod-backup").join("state.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    v.get("version")?.as_str().map(str::to_owned)
+}
+
+/// The latest release's version (its tag without the `v`), or nothing offline.
+fn latest_version() -> Option<String> {
+    let json = curl_text(&format!("{API}/latest")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&json).ok()?;
+    v.get("tag_name")?.as_str().map(|t| t.trim_start_matches('v').to_owned())
+}
+
+/// Whether `latest` is a newer translation than `installed`: by their numbers (1.0.8 > 1.0.3).
+/// A release of the installer alone (`1.0.8-beta-2`) keeps the translation's number, and the
+/// game says `1.0.8-beta` for it: no update.
+pub fn newer(latest: &str, installed: &str) -> bool {
+    let nums = |v: &str| -> Vec<u32> { v.split(|c: char| c == '-').next().unwrap_or("").split('.').map(|n| n.parse().unwrap_or(0)).collect() };
+    nums(latest) > nums(installed)
 }
 
 /// Does `action` on a thread, then asks the status again.
@@ -359,6 +385,7 @@ pub fn run(game: String, action: Action, job: Arc<Mutex<Job>>, ctx: eframe::egui
             }
             Ok((installer, text))
         })();
+        let (installed_version, latest_version) = (installed_version(&game), latest_version());
         let status = match &result {
             Ok((installer, _)) => call(installer, &["--status".into(), game.clone()]).map(|t| parse_status(&t)),
             Err(_) => Ok(Status {
@@ -384,6 +411,10 @@ pub fn run(game: String, action: Action, job: Arc<Mutex<Job>>, ctx: eframe::egui
                 j.failed = true;
             }
         }
+        j.installed_version = installed_version;
+        if latest_version.is_some() {
+            j.latest_version = latest_version;
+        }
         j.running = false;
         j.bar = None;
         j.done = Some(action);
@@ -398,6 +429,15 @@ fn readable(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_newer_translation_is_by_its_numbers() {
+        assert!(super::newer("1.0.8-beta-2", "1.0.3-beta"));
+        assert!(super::newer("1.0.10-beta", "1.0.9-beta"));
+        assert!(!super::newer("1.0.8-beta-2", "1.0.8-beta"));
+        assert!(!super::newer("1.0.3-beta", "1.0.3-beta"));
+        assert!(!super::newer("1.0.7-beta", "1.0.8-beta"));
+    }
+
     use super::*;
 
     #[test]
