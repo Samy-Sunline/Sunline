@@ -925,8 +925,16 @@ impl App {
         let items = self.s.f10().0;
         let file = cnf_settings::file(if vodka { "vodka" } else { "larp" });
         let modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
+        // Only a file newer than Sunline's own settings (saved at each change here) holds choices
+        // made in F10 after them; an older one would put back what a preset or a change here
+        // has since replaced.
+        let ours = std::fs::metadata(Settings::file()).and_then(|m| m.modified()).ok();
+        let newer = match (modified, ours) {
+            (Some(m), Some(o)) => m > o,
+            (m, _) => m.is_some(),
+        };
         let seen = if vodka { &mut self.vodka_seen } else { &mut self.cnf_seen };
-        if modified.is_some() && modified != *seen {
+        if newer && modified != *seen {
             *seen = modified;
             if let Ok(text) = std::fs::read_to_string(&file) {
                 let read = cnf_settings::read(&text, items);
