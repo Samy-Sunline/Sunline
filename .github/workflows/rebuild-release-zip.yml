@@ -1,4 +1,4 @@
-name: Build and upload the Sunline v3.0 release (Darner p16f, CNF c10, Vodka v6 built)
+name: Build and upload the Sunline v3.0 release (Darner p16g, CNF c11, Vodka v7 built)
 
 on:
   workflow_dispatch:
@@ -14,11 +14,11 @@ jobs:
       RELEASE_TAG: v3.0.0
       VERSION: '3.0'
       DARNER_COMMIT: aed329fad64cbb6f27219affd465728a5af74adf
-      MARK: p16f
+      MARK: p16g
       CNF_COMMIT: 01a5913403c77f5f86823079791e963f92998daf
-      CNF_MARK: c10
+      CNF_MARK: c11
       VODKA_COMMIT: ad61e45734ef790fe2de3f16e425eb566e48fc2d
-      VODKA_MARK: v6
+      VODKA_MARK: v7
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

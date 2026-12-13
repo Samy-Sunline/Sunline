@@ -50,7 +50,7 @@ enum Gpu {
 }
 
 /// A named set of graphics choices for both engines.
-#[derive(Clone, Default, Serialize, Deserialize, Debug)]
+#[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq)]
 #[serde(default)]
 struct Profile {
     game: BTreeMap<String, String>,
@@ -126,6 +126,11 @@ struct Settings {
     hw_preset_applied: bool,
     /// The preset last put in (the presets page marks it); none after a change by hand.
     preset: Option<Preset>,
+    /// Every engine's choices as the chosen preset left them: a change from them is the
+    /// player's own ("Custom").
+    preset_values: Option<Profile>,
+    /// The player's own choices, kept while a preset is tried and put back by "Custom".
+    custom: Option<Profile>,
     /// Ray tracing (the presets page's switch), off by default and with Series S.
     rtx: bool,
     nv_cache: String,
@@ -188,6 +193,8 @@ impl Default for Settings {
             shaders_first: true,
             vodka_repo: here("Vodka"),
             vodka_game: BTreeMap::new(),
+            preset_values: None,
+            custom: None,
             profiles: BTreeMap::new(),
             hw_preset_applied: false,
             preset: None,
@@ -249,7 +256,8 @@ impl Preset {
         }
     }
 
-    const ALL: [Preset; 4] = [Preset::SeriesS, Preset::SeriesX, Preset::Performance, Preset::High];
+    /// Lightest to heaviest: the slider's stops.
+    const ALL: [Preset; 4] = [Preset::Performance, Preset::SeriesS, Preset::SeriesX, Preset::High];
 
     /// Name and description (English, Arabic).
     fn text(self) -> (&'static str, &'static str, &'static str, &'static str) {
@@ -288,7 +296,15 @@ fn f10_preset_value(preset: Preset, key: &str, values: &[&str], amd: bool, fg_dl
             }
         }
         "upscaler" => pick(if amd { "fsr" } else { "dlss" }),
-        "upscaler_mode" => pick(if light { "performance" } else { "quality" }),
+        // DLSS's mode by the output size: Quality up to 1440p, Performance at 4K (Quality there
+        // draws 2560x1440 and needs more card than the console's own settings).
+        "upscaler_mode" => {
+            let wide = matches!(preset, Preset::SeriesX | Preset::High) && {
+                let res = if vodka { hardware::vodka_resolution(hardware::get().screen) } else { hardware::cnf_resolution(hardware::get().screen) };
+                res.split('x').next().and_then(|w| w.parse::<u32>().ok()).is_some_and(|w| w >= 3840)
+            };
+            pick(if light || wide { "performance" } else { "quality" })
+        }
         "frame_generation" => pick("2x"),
         "frame_generator" => pick(if amd { "fsr" } else if fg_dlss || vodka { "dlss" } else { "mvfg" }),
         "reflex" => pick(if amd { "default" } else { "on" }),
@@ -439,7 +455,51 @@ impl Settings {
         self.rtx = preset != Preset::SeriesS;
         self.preset = Some(preset);
         self.apply_rtx();
+        // NVIDIA's Ray Reconstruction is not the console's: High only.
+        if preset != Preset::High {
+            self.vodka_game.insert("ray_reconstruction".into(), "off".into());
+        }
         self.sync_game();
+        self.preset_values = Some(self.current_values());
+    }
+
+    fn current_values(&self) -> Profile {
+        Profile { game: self.game.clone(), cnf: self.cnf_game.clone(), vodka: self.vodka_game.clone() }
+    }
+
+    /// A change from the chosen preset makes the choices the player's own ("Custom"); they are
+    /// kept in `custom` as they change.
+    fn track_custom(&mut self) {
+        // Settings from before the slider name a preset without its values: what is there now
+        // may not be it, so it counts as the player's own.
+        if self.preset.is_some() && self.preset_values.is_none() {
+            self.preset = None;
+        }
+        if let Some(v) = &self.preset_values {
+            if v.game != self.game || v.cnf != self.cnf_game || v.vodka != self.vodka_game {
+                self.preset = None;
+                self.preset_values = None;
+            }
+        }
+        if self.preset.is_none() {
+            let same = self.custom.as_ref().is_some_and(|c| c.game == self.game && c.cnf == self.cnf_game && c.vodka == self.vodka_game);
+            if !same {
+                self.custom = Some(self.current_values());
+            }
+        }
+    }
+
+    /// Back to the player's own choices.
+    fn load_custom(&mut self) {
+        if let Some(c) = self.custom.clone() {
+            self.game = c.game;
+            self.cnf_game = c.cnf;
+            self.vodka_game = c.vodka;
+            self.preset = None;
+            self.preset_values = None;
+            self.pending_game.extend(GAME_ITEMS.iter().map(|item| item.var.to_owned()));
+            self.sync_game();
+        }
     }
 
     /// The ray tracing switch, into every engine's menu: Darner's ray tracing (software: the
@@ -1087,40 +1147,27 @@ impl App {
         });
     }
 
-    /// The ready sets at the top of the graphics page: one row of chips (the one for this PC
-    /// first), the ray tracing switch at its end, and what the chosen one changes.
+    /// The ready sets at the top of the graphics page: a slider from the lightest to the
+    /// heaviest (★ over the one for this PC), "Custom" beside it for the player's own choices,
+    /// the ray tracing switch, and one line on the chosen set.
     fn preset_bar(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
+        self.s.track_custom();
         let best = Preset::for_this_pc_ready();
+        let mut chosen = None;
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
             ui.label(RichText::new(tr(&l, "Presets", "إعدادات جاهزة")).size(18.0).strong());
-            let mut chosen = None;
             row_wrap(ui, &l, |ui| {
-                for preset in best.into_iter().chain(Preset::ALL.into_iter().filter(|p| Some(*p) != best)) {
-                    let (en, ar, den, dar) = preset.text();
-                    let on = self.s.preset == Some(preset);
-                    // The marks are added to the plain text, which is then shaped once
-                    // (shaping the shaped Arabic again turned the word around).
-                    let (mut en_name, mut ar_name) = (en.to_owned(), ar.to_owned());
-                    if Some(preset) == best {
-                        en_name = format!("★ {en_name}");
-                        ar_name = format!("{ar_name} ★");
-                    }
-                    if on {
-                        en_name = format!("✔ {en_name}");
-                        ar_name = format!("{ar_name} ✔");
-                    }
-                    let name = tr(&l, &en_name, &ar_name);
-                    let hover = if Some(preset) == best {
-                        format!("{}\n\n{}", tr(&l, "Recommended for this PC.", "الموصى به لجهازك."), tr_wrap(&l, den, dar, 46))
-                    } else {
-                        tr_wrap(&l, den, dar, 46)
-                    };
-                    if chip(ui, name, on, 92.0).on_hover_text(hover).clicked() {
-                        chosen = Some(preset);
-                    }
+                if let Some(p) = preset_slider(ui, &l, self.s.preset, best) {
+                    chosen = Some(p);
                 }
-                ui.separator();
+                ui.add_space(8.0);
+                let custom = self.s.preset.is_none();
+                let label = tr(&l, if custom { "✔ Custom" } else { "Custom" }, if custom { "مخصص ✔" } else { "مخصص" });
+                let hover = tr(&l, "Your own choices: kept as you change them, and put back here after trying a preset.", "إعداداتك أنت: تنحفظ وأنت تعدّل، وترجع لها من هنا بعد ما تجرّب إعدادًا جاهزًا.");
+                if ui.add_enabled(custom || self.s.custom.is_some(), |ui: &mut egui::Ui| chip(ui, label, custom, 92.0)).on_hover_text(hover).clicked() && !custom {
+                    self.s.load_custom();
+                }
                 let rtx = self.s.rtx;
                 let label = tr(&l, if rtx { "RTX On" } else { "RTX Off" }, if rtx { "تتبع الأشعة ✔" } else { "تتبع الأشعة" });
                 if chip(ui, label, rtx, 92.0)
@@ -1130,23 +1177,26 @@ impl App {
                     self.s.rtx = !rtx;
                     self.s.apply_rtx();
                     self.s.sync_game();
+                    // The switch is part of the preset, not a change of the player's own.
+                    if self.s.preset.is_some() {
+                        self.s.preset_values = Some(self.s.current_values());
+                    }
                 }
             });
-            if let Some(p) = chosen {
-                self.s.apply_preset(p);
-            }
-            // What the chosen set changes, on the same page.
-            match self.s.preset {
+            // One line on the chosen set.
+            let line = match self.s.preset {
                 Some(p) => {
                     let (_, _, den, dar) = p.text();
-                    desc_label(ui, &l, tr_wrap(&l, den, dar, 90));
+                    tr_wrap(&l, den, dar, 90)
                 }
-                None => {
-                    desc_label(ui, &l, tr_wrap(&l, "Each preset sets every option of every engine's menu at once; change any of them below afterwards.", "كل إعداد جاهز يضبط كل خيارات قوائم المحركات دفعة واحدة، ثم تقدر تعدّل أي خيار تحت.", 90));
-                }
-            }
+                None => tr_wrap(&l, "Custom: your own choices. Move the slider to try a preset; \"Custom\" brings yours back.", "مخصص: إعداداتك أنت. حرّك المؤشر لتجرّب إعدادًا جاهزًا، وزر \"مخصص\" يرجّع إعداداتك.", 90),
+            };
+            desc_label(ui, &l, line);
             ui.label(RichText::new(hardware_line(&l)).small().color(Color32::GRAY));
         });
+        if let Some(p) = chosen {
+            self.s.apply_preset(p);
+        }
         ui.add_space(6.0);
     }
 
@@ -2619,6 +2669,52 @@ fn nav_button(ui: &mut egui::Ui, selected: bool, text: String) -> egui::Response
 }
 
 /// A choice shown as a button: filled when chosen, outlined when not.
+/// The presets as a slider: four stops, lightest to heaviest (mirrored in Arabic), the chosen
+/// one lit (none while the choices are the player's own), ★ over the one for this PC.
+/// Returns the stop clicked or dragged to.
+fn preset_slider(ui: &mut egui::Ui, l: &str, on: Option<Preset>, best: Option<Preset>) -> Option<Preset> {
+    let rtl = l == "ar";
+    let width = ui.available_width().clamp(260.0, 420.0);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 62.0), egui::Sense::click_and_drag());
+    let n = Preset::ALL.len();
+    let x_of = |i: usize| {
+        let f = i as f32 / (n - 1) as f32;
+        let f = if rtl { 1.0 - f } else { f };
+        rect.left() + 44.0 + f * (rect.width() - 88.0)
+    };
+    let y = rect.top() + 24.0;
+    let p = ui.painter();
+    let dim = on.is_none();
+    let track = if dim { Color32::from_rgb(58, 46, 81) } else { Color32::from_rgb(78, 60, 102) };
+    p.line_segment([egui::pos2(x_of(0), y), egui::pos2(x_of(n - 1), y)], Stroke::new(4.0_f32, track));
+    let mut picked = None;
+    for (i, preset) in Preset::ALL.into_iter().enumerate() {
+        let x = x_of(i);
+        let lit = on == Some(preset);
+        let fill = if lit { SUNSET_ACTION } else if dim { Color32::from_rgb(70, 58, 92) } else { Color32::from_rgb(120, 98, 150) };
+        p.circle(egui::pos2(x, y), if lit { 9.0 } else { 6.0 }, fill, Stroke::new(if lit { 2.0_f32 } else { 0.0 }, SUNSET_BG));
+        if Some(preset) == best {
+            p.text(egui::pos2(x, y - 17.0), egui::Align2::CENTER_CENTER, "★", egui::FontId::proportional(13.0), SUNSET_PEACH);
+        }
+        let (en, ar, _, _) = preset.text();
+        let color = if lit { SUNSET_ACTION } else if dim { Color32::from_gray(140) } else { Color32::from_gray(205) };
+        p.text(egui::pos2(x, y + 22.0), egui::Align2::CENTER_CENTER, tr(l, en, ar), egui::FontId::proportional(13.0), color);
+    }
+    if response.clicked() || response.drag_stopped() {
+        if let Some(pos) = response.interact_pointer_pos() {
+            let i = (0..n).min_by(|a, b| (x_of(*a) - pos.x).abs().total_cmp(&(x_of(*b) - pos.x).abs())).unwrap_or(0);
+            if on != Some(Preset::ALL[i]) {
+                picked = Some(Preset::ALL[i]);
+            }
+        }
+    }
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let _ = response.on_hover_text(tr(l, "Lightest on the left, heaviest on the right. ★: the one for this PC.", "الأخف على اليمين والأثقل على اليسار. ★: المناسب لجهازك."));
+    picked
+}
+
 fn chip(ui: &mut egui::Ui, text: String, on: bool, width: f32) -> egui::Response {
     let text = RichText::new(text).strong().color(if on { SUNSET_BG } else { Color32::from_rgb(232, 222, 240) });
     let button = egui::Button::new(text)

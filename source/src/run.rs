@@ -143,6 +143,11 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
     if s.arabic_start && arabic_profile(&darner_home().join("data").join("7952987A"), &game_dir) {
         progress.lock().unwrap().log.push(tr(&l, "Sunline Darner Engine: the game starts in Arabic, with subtitles and speaker names", "Sunline Darner Engine: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث"));
     }
+    // The translation's EXE is the retail build: the engine is told so, whatever the
+    // translation's version (each one changes the EXE's hash).
+    if arabic_installed(&game_dir) {
+        env.insert("SUNLINE_ARABIC_EXE".into(), "1".into());
+    }
     env.insert("DARNER_GAME_DIR".into(), game_dir);
     // The shaders in Darner's own folder (one an earlier Sunline put beside it is moved back);
     // a folder of the player's own stays theirs.
@@ -363,6 +368,9 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the game starts in Arabic, with subtitles and speaker names"), &format!("{name}: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث")));
     }
     let mut env: BTreeMap<String, String> = BTreeMap::new();
+    if arabic_installed(&game_dir) {
+        env.insert("SUNLINE_ARABIC_EXE".into(), "1".into());
+    }
     env.insert("LARP_GAME_DIR".into(), game_dir);
     // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
     let engine = if vodka { "vodka" } else { "cnf" };
@@ -501,9 +509,14 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
 /// with Arabic chosen, the dialogue subtitles on and the speaker's name shown: the game's own
 /// settings file as it saves them (assets\arabic-profile), so the player does not pick them
 /// in the game. Settings already there are the player's and stay as they are.
-pub(crate) fn arabic_profile(title: &Path, game_dir: &str) -> bool {
+/// Whether the Arabic translation is in the game folder (its `arabic-mod-backup\state.json`).
+pub(crate) fn arabic_installed(game_dir: &str) -> bool {
     let state = std::fs::read_to_string(Path::new(game_dir).join("arabic-mod-backup").join("state.json")).unwrap_or_default();
-    if !state.replace(' ', "").contains("\"core\":true") {
+    state.replace(' ', "").contains("\"core\":true")
+}
+
+pub(crate) fn arabic_profile(title: &Path, game_dir: &str) -> bool {
+    if !arabic_installed(game_dir) {
         return false;
     }
     let user = title.join("saves").join("0009000000000001").join("00000000-0000-0000-0000-00007952987a");
@@ -609,11 +622,11 @@ pub(crate) fn darner_key(k: &str) -> String {
 }
 
 /// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
-pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16f";
+pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
-pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c10";
+pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
 /// Vodka v0.5.5 with our patch v1.
-pub(crate) const VODKA_COMMIT: &str = "ad61e45734ef790fe2de3f16e425eb566e48fc2d v6";
+pub(crate) const VODKA_COMMIT: &str = "ad61e45734ef790fe2de3f16e425eb566e48fc2d v7";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";

@@ -2534,7 +2534,7 @@ index 0b618761..cc0c4afc 100644
          patched: None,
      })
  }
-@@ -461,3 +465,27 @@ mod tests {
+@@ -461,3 +465,32 @@ mod tests {
          assert!(patched.starts_with(plain.trim_end_matches(".dll")));
      }
  }
@@ -2549,7 +2549,12 @@ index 0b618761..cc0c4afc 100644
 +
 +/// The build a hash stands for: the Arabic executable is the retail build.
 +pub fn same_build(hash: blake3::Hash) -> blake3::Hash {
-+    if hash.to_hex().as_str() == ARABIC { blake3::Hash::from_hex(RETAIL).unwrap_or(hash) } else { hash }
++    let hex = hash.to_hex();
++    // Sunline: the translation installed beside this EXE (its arabic-mod-backup) says the
++    // same of any EXE it made, whatever its version: each one changes the hash again.
++    let installed = std::env::var("SUNLINE_ARABIC_EXE").is_ok_and(|v| v.trim() == "1");
++    let arabic = hex.as_str() == ARABIC || (installed && hex.as_str() != RETAIL);
++    if arabic { blake3::Hash::from_hex(RETAIL).unwrap_or(hash) } else { hash }
 +}
 +
 +#[cfg(test)]
