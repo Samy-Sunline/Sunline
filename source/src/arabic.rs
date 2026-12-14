@@ -148,13 +148,28 @@ fn hash_in(text: &str) -> Option<String> {
 }
 
 /// A release's assets: (name, size, link).
+/// A release file's address. On the translation's forge (Forgejo: its files have a `uuid`) the
+/// file itself, `<host>/attachments/<uuid>`: its download address now sends to another host
+/// (lucia.best) that does not exist, so every download failed with "Could not resolve host".
+/// Elsewhere (GitHub) the download address as given.
+fn download_url(x: &serde_json::Value) -> Option<String> {
+    let given = x["browser_download_url"].as_str()?;
+    if let Some(uuid) = x["uuid"].as_str().filter(|u| !u.is_empty()) {
+        let host: Vec<&str> = given.splitn(4, '/').take(3).collect();
+        if host.len() == 3 && host[0].starts_with("http") {
+            return Some(format!("{}//{}/attachments/{uuid}", host[0], host[2]));
+        }
+    }
+    Some(given.to_owned())
+}
+
 pub(crate) fn assets(json: &str) -> Vec<(String, u64, String)> {
     let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     v["assets"]
         .as_array()
         .map(|a| {
             a.iter()
-                .filter_map(|x| Some((x["name"].as_str()?.to_owned(), x["size"].as_u64()?, x["browser_download_url"].as_str()?.to_owned())))
+                .filter_map(|x| Some((x["name"].as_str()?.to_owned(), x["size"].as_u64()?, download_url(x)?)))
                 .collect()
         })
         .unwrap_or_default()
@@ -485,5 +500,7 @@ mod tests {
     fn assets_are_read() {
         let j = r#"{"assets":[{"name":"a.exe","size":5,"browser_download_url":"https://x/a.exe"}]}"#;
         assert_eq!(assets(j), vec![("a.exe".to_owned(), 5, "https://x/a.exe".to_owned())]);
+        let j = r#"{"assets":[{"name":"b.exe","size":7,"uuid":"0f71","browser_download_url":"https://git.gtahub.st/enma/gta6-arabic/releases/download/v1/b.exe"}]}"#;
+        assert_eq!(assets(j), vec![("b.exe".to_owned(), 7, "https://git.gtahub.st/attachments/0f71".to_owned())]);
     }
 }

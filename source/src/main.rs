@@ -1453,7 +1453,7 @@ impl App {
                     State::Broken => tr(&l, "A past install stopped halfway: remove it first.", "لم يكتمل تثبيت سابق: أزل التعريب أولًا."),
                     State::Unsupported => tr(&l, "These game files are not the original 1.0.2.1.", "ملفات اللعبة ليست النسخة الأصلية 1.0.2.1."),
                     State::Unknown => tr(&l, "Press Check again.", "اضغط «تحديث الحالة»."),
-                    State::NotInstalled => tr(&l, "Works with all three engines.", "يعمل مع المحركات الثلاثة."),
+                    State::NotInstalled => tr(&l, "Works with every engine.", "يعمل مع كل المحركات."),
                 };
                 ui.label(RichText::new(detail).color(Color32::GRAY));
                 if let Some(b) = bar.filter(|_| busy) {
