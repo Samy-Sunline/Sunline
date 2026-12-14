@@ -140,8 +140,12 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
     } else {
         Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
     };
-    if s.arabic_start && arabic_profile(&darner_home().join("data").join("7952987A"), &game_dir) {
-        progress.lock().unwrap().log.push(tr(&l, "Sunline Darner Engine: the game starts in Arabic, with subtitles and speaker names", "Sunline Darner Engine: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث"));
+    if s.arabic_start {
+        match arabic_profile(&darner_home().join("data").join("7952987A"), &game_dir) {
+            ArabicProfile::Put => progress.lock().unwrap().log.push(tr(&l, "Sunline Darner Engine: the game starts in Arabic, with subtitles and speaker names", "Sunline Darner Engine: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث")),
+            ArabicProfile::NewPlayer => progress.lock().unwrap().log.push(new_player_line(&l, "Sunline Darner Engine")),
+            ArabicProfile::No => {}
+        }
     }
     // The translation's EXE is the retail build: the engine is told so, whatever the
     // translation's version (each one changes the EXE's hash).
@@ -365,8 +369,12 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     } else {
         Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
     };
-    if s.arabic_start && arabic_profile(&theirs, &game_dir) {
-        progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the game starts in Arabic, with subtitles and speaker names"), &format!("{name}: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث")));
+    if s.arabic_start {
+        match arabic_profile(&theirs, &game_dir) {
+            ArabicProfile::Put => progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the game starts in Arabic, with subtitles and speaker names"), &format!("{name}: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث"))),
+            ArabicProfile::NewPlayer => progress.lock().unwrap().log.push(new_player_line(&l, name)),
+            ArabicProfile::No => {}
+        }
     }
     let mut env: BTreeMap<String, String> = BTreeMap::new();
     if arabic_installed(&game_dir) {
@@ -527,16 +535,31 @@ pub(crate) fn arabic_installed(game_dir: &str) -> bool {
     state.replace(' ', "").contains("\"core\":true")
 }
 
-pub(crate) fn arabic_profile(title: &Path, game_dir: &str) -> bool {
+/// What [`arabic_profile`] did.
+#[derive(PartialEq)]
+pub(crate) enum ArabicProfile {
+    /// The settings in Arabic were put in.
+    Put,
+    /// A new player (no saves yet): nothing put in. In an empty save the settings alone hold the
+    /// game on an empty screen at its first start; the player picks Arabic in the game once.
+    NewPlayer,
+    /// Nothing to do (no translation, or settings already there).
+    No,
+}
+
+pub(crate) fn arabic_profile(title: &Path, game_dir: &str) -> ArabicProfile {
     if !arabic_installed(game_dir) {
-        return false;
+        return ArabicProfile::No;
     }
     let user = title.join("saves").join("0009000000000001").join("00000000-0000-0000-0000-00007952987a");
-    let has = std::fs::read_dir(&user)
-        .map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("SettingsProfileSettings")))
-        .unwrap_or(false);
-    if has {
-        return false;
+    let names: Vec<String> = std::fs::read_dir(&user)
+        .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    if names.is_empty() {
+        return ArabicProfile::NewPlayer;
+    }
+    if names.iter().any(|n| n.starts_with("SettingsProfileSettings")) {
+        return ArabicProfile::No;
     }
     let dir = user.join("SettingsProfileSettings~0b4e25fca06268d0").join("v23");
     let files: [(&str, &[u8]); 3] = [
@@ -544,7 +567,16 @@ pub(crate) fn arabic_profile(title: &Path, game_dir: &str) -> bool {
         ("1", include_bytes!("../assets/arabic-profile/1")),
         ("manifest", include_bytes!("../assets/arabic-profile/manifest")),
     ];
-    std::fs::create_dir_all(&dir).is_ok() && files.iter().all(|(name, bytes)| std::fs::write(dir.join(name), bytes).is_ok())
+    if std::fs::create_dir_all(&dir).is_ok() && files.iter().all(|(name, bytes)| std::fs::write(dir.join(name), bytes).is_ok()) {
+        ArabicProfile::Put
+    } else {
+        ArabicProfile::No
+    }
+}
+
+/// The line for a new player: Arabic is picked once in the game.
+pub(crate) fn new_player_line(l: &str, name: &str) -> String {
+    tr(l, &format!("{name}: first start: pick Arabic once in the game (Settings, Language)"), &format!("{name}: أول تشغيل: اختر العربي مرة وحدة من إعدادات اللعبة ← اللغة"))
 }
 
 pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {

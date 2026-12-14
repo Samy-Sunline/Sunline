@@ -5,6 +5,7 @@
 ### New in 3.0
 - **Vodka 2.0, a fourth engine:** Vodka v0.7.2 with our fixes, for NVIDIA cards and, as the one engine that plays on them, **AMD Radeon** cards (RX 6000 and newer, experimental) with AMD's FSR for upscaling and frame generation (2x). Vodka stays v0.7.0. Ray tracing starts off on RX 6000.
 - **Shaders follow the card:** each engine keeps them in its usual folder; after a change of graphics card make, the old ones are deleted and built again for the new card.
+- **First start with the translation fixed:** a new player (no saves yet) stayed on an empty screen, as Sunline put the Arabic settings into an empty save. Now a new player picks Arabic once in the game (Settings, Language); Sunline says so when the game starts.
 - **Translation download fixed:** its forge's download links now send to a host that does not exist ("Could not resolve host: lucia.best"); Sunline takes the files from the forge directly.
 - **Translation update from Sunline:** the Arabic page says when a newer translation is out and updates it in place (its backups, videos and interface language stay).
 - **Arabic translation of any version:** the engines take the game EXE made by any version of the Arabic translation as the retail build (before, only 1.0.3's: a newer translation stopped Vodka with "unknown build").

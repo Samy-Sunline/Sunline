@@ -1528,7 +1528,7 @@ impl App {
                         self.s.arabic_start = !on;
                     }
                 });
-                desc_label(ui, &l, tr_wrap(&l, "The game's language set to Arabic, the dialogue subtitles on and the speaker's name shown, without choosing them in the game. Only for an engine that has no game settings saved yet (the first start); settings you already chose in the game stay as they are. The three go together: the game keeps them in one file.", "تُضبط لغة اللعبة على العربي، وتتفعّل ترجمة الحوارات ويظهر اسم المتحدث بدون ما تختارها داخل اللعبة. هذا للمحرك اللي ما عنده إعدادات لعبة محفوظة بعد (أول تشغيل)، والإعدادات اللي اخترتها في اللعبة تبقى زي ما هي. الثلاثة تمشي مع بعض لأن اللعبة تحفظها في ملف واحد.", 90));
+                desc_label(ui, &l, tr_wrap(&l, "The game's language set to Arabic, the dialogue subtitles on and the speaker's name shown, without choosing them in the game. Only when the game has saves but no settings yet; settings you already chose in the game stay as they are. A new player (no saves yet) picks Arabic once in the game: put in an empty save, the settings hold the game on an empty screen. The three go together: the game keeps them in one file.", "تُضبط لغة اللعبة على العربي، وتتفعّل ترجمة الحوارات ويظهر اسم المتحدث بدون ما تختارها داخل اللعبة. هذا لما يكون فيه حفظ بدون إعدادات، والإعدادات اللي اخترتها في اللعبة تبقى زي ما هي. اللاعب الجديد (بدون حفظ) يختار العربي مرة وحدة من اللعبة، لأن الإعدادات في حفظ فاضي تعلّق اللعبة على شاشة فاضية. الثلاثة تمشي مع بعض لأن اللعبة تحفظها في ملف واحد.", 90));
             });
             card(ui, &tr(&l, "Translated videos", "الفيديوهات المترجمة"), |ui| {
                 row(ui, &l, |ui| {
