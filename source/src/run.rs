@@ -280,7 +280,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     let vodka = s.build == Build::Vodka;
     let name = if vodka { "Sunline Vodka Engine" } else { "Sunline CNF Engine" };
     let root = if vodka { "vodka" } else { "larp" };
-    let repo = PathBuf::from(if vodka { s.vodka_repo.trim() } else { s.cnf_repo.trim() });
+    let repo = if vodka { s.vodka_dir() } else { PathBuf::from(s.cnf_repo.trim()) };
     let exe = PathBuf::from(s.victory_exe());
     if !exe.is_file() {
         progress.lock().unwrap().log.push(tr(&l, &format!("{name} is missing from this Sunline folder: download Sunline again and extract all of it."), &format!("{name} غير موجود في مجلد Sunline: نزّل Sunline من جديد وفك الملف كاملًا.")));
@@ -373,7 +373,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     env.insert("LARP_GAME_DIR".into(), game_dir);
     // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
-    let engine = if vodka { "vodka" } else { "cnf" };
+    let engine = if vodka { s.vodka_cache() } else { "cnf" };
     if shaders::adopt(engine) == Some(true) {
         progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "رجعت الشيدرز لمجلد المحرك نفسه"));
     }
@@ -391,24 +391,32 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         // Vodka's replacement shaders: a build from source leaves them in target\shader-replace,
         // which it does not look in by itself (only beside vodka.exe, as its release zip has them).
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
-        let built = Path::new(s.vodka_repo.trim()).join("target").join("shader-replace");
+        let built = s.vodka_dir().join("target").join("shader-replace");
         if !exe_dir.join("shader-replace").is_dir() && built.is_dir() {
             env.insert("LARP_SHADER_REPLACE".into(), built.to_string_lossy().into_owned());
         }
-        // NVIDIA's Streamline and DLSS: Vodka's own versions beside vodka.exe (streamline\, dlss\:
-        // Streamline 2.14.16 and DLSS 310.9.16, which it is made for; Darner's older ones made the
-        // card stop once DLSS started). Darner's only when Vodka's are not there.
-        let own_sl = exe_dir.join("streamline");
-        if own_sl.join("sl.interposer.dll").is_file() {
-            env.insert("LARP_STREAMLINE_DIR".into(), own_sl.to_string_lossy().into_owned());
-            if exe_dir.join("dlss").join("nvngx_dlss.dll").is_file() {
-                env.insert("LARP_DLSS_PATH".into(), exe_dir.join("dlss").to_string_lossy().into_owned());
+        let fsr = exe_dir.join("fsr");
+        if s.gpu == Gpu::Amd {
+            // AMD's FSR on a Radeon: Vodka for AMD has it in fsr\ (and no NVIDIA files).
+            if fsr.join("amd_fidelityfx_loader_dx12.dll").is_file() {
+                env.insert("LARP_FSR_PATH".into(), fsr.to_string_lossy().into_owned());
             }
         } else {
-            let sl = Path::new(s.nv_repo.trim()).join("nvidia-sdk").join("Streamline").join("bin").join("x64");
-            if sl.join("sl.interposer.dll").is_file() {
-                env.insert("LARP_STREAMLINE_DIR".into(), sl.to_string_lossy().into_owned());
-                env.insert("LARP_DLSS_PATH".into(), sl.to_string_lossy().into_owned());
+            // NVIDIA's Streamline and DLSS: Vodka's own versions beside vodka.exe (streamline\,
+            // dlss\: Streamline 2.14.16 and DLSS 310.9.16, which it is made for; Darner's older
+            // ones made the card stop once DLSS started). Darner's only when Vodka's are not there.
+            let own_sl = exe_dir.join("streamline");
+            if own_sl.join("sl.interposer.dll").is_file() {
+                env.insert("LARP_STREAMLINE_DIR".into(), own_sl.to_string_lossy().into_owned());
+                if exe_dir.join("dlss").join("nvngx_dlss.dll").is_file() {
+                    env.insert("LARP_DLSS_PATH".into(), exe_dir.join("dlss").to_string_lossy().into_owned());
+                }
+            } else {
+                let sl = Path::new(s.nv_repo.trim()).join("nvidia-sdk").join("Streamline").join("bin").join("x64");
+                if sl.join("sl.interposer.dll").is_file() {
+                    env.insert("LARP_STREAMLINE_DIR".into(), sl.to_string_lossy().into_owned());
+                    env.insert("LARP_DLSS_PATH".into(), sl.to_string_lossy().into_owned());
+                }
             }
         }
     }
@@ -457,7 +465,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // RTX 20/30 have no DLSS frame generation of their own: with DLSS chosen as the generator
     // the Unlocker is what makes any of it.
     let rtx20_30 = (card.contains("RTX 20") || card.contains("RTX 30")) && fg != "off" && matches!(by, "dlss" | "default");
-    if unlocker == "1" || (unlocker != "0" && ((above_2x && rtx40) || rtx20_30)) {
+    if s.gpu != Gpu::Amd && (unlocker == "1" || (unlocker != "0" && ((above_2x && rtx40) || rtx20_30))) {
         if vodka {
             // Vodka takes the DLL's path in LARP_MFG_UNLOCKER itself.
             if mfg.is_file() {
@@ -625,7 +633,9 @@ pub(crate) fn darner_key(k: &str) -> String {
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
-/// Vodka v0.5.5 with our patch v1.
+/// Vodka v0.7.2 with our patch, for AMD Radeon cards (setup-vodka-amd.bat, in Vodka-AMD).
+pub(crate) const VODKA_AMD_COMMIT: &str = "eeb86aeed707beb080e1be68b2aec411ac8d9cbd a1";
+/// Vodka v0.7.0 with our patch, for NVIDIA cards (setup-vodka.bat, in Vodka).
 pub(crate) const VODKA_COMMIT: &str = "ad61e45734ef790fe2de3f16e425eb566e48fc2d v7";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).

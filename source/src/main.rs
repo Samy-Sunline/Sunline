@@ -451,8 +451,9 @@ impl Settings {
         for (key, on) in [("gray_stand_in", preset == Preset::Performance), ("steady_vram", true), ("present_sent", true), ("skip_intro", true), ("ring_guard", true), ("submit_split", false)] {
             self.patches.insert(key.into(), on);
         }
-        // Ray tracing off with Series S only: every other preset turns it on.
-        self.rtx = preset != Preset::SeriesS;
+        // Ray tracing off with Series S only: every other preset turns it on. A Radeon RX 6000
+        // (RDNA 2) keeps it off too: its ray tracing is too slow for this game.
+        self.rtx = preset != Preset::SeriesS && !(amd && card.contains("RX 6"));
         self.preset = Some(preset);
         self.apply_rtx();
         // NVIDIA's Ray Reconstruction is not the console's: High only.
@@ -554,8 +555,8 @@ impl Settings {
             Build::Cnf => std::fs::read_to_string(Path::new(self.cnf_repo.trim()).join("sunline-build.txt"))
                 .map(|t| t.trim() == CNF_COMMIT)
                 .unwrap_or(false),
-            Build::Vodka => std::fs::read_to_string(Path::new(self.vodka_repo.trim()).join("sunline-build.txt"))
-                .map(|t| t.trim() == VODKA_COMMIT)
+            Build::Vodka => std::fs::read_to_string(self.vodka_dir().join("sunline-build.txt"))
+                .map(|t| t.trim() == if self.gpu == Gpu::Amd { run::VODKA_AMD_COMMIT } else { VODKA_COMMIT })
                 .unwrap_or(false),
         }
     }
@@ -576,8 +577,29 @@ impl Settings {
         match self.build {
             Build::Nvidia => Path::new(self.nv_repo.trim()).join("target").join("release").join("darner.exe").to_string_lossy().into_owned(),
             Build::Cnf => Path::new(self.cnf_repo.trim()).join("target").join("release").join("larp.exe").to_string_lossy().into_owned(),
-            Build::Vodka => Path::new(self.vodka_repo.trim()).join("target").join("release").join("vodka.exe").to_string_lossy().into_owned(),
+            Build::Vodka => self.vodka_dir().join("target").join("release").join("vodka.exe").to_string_lossy().into_owned(),
         }
+    }
+
+    /// Vodka's folder for this card: `Vodka` (v0.7.0) on NVIDIA, `Vodka-AMD` (v0.7.2, FSR) beside
+    /// it on a Radeon.
+    fn vodka_dir(&self) -> PathBuf {
+        let nv = PathBuf::from(self.vodka_repo.trim());
+        if self.gpu == Gpu::Amd {
+            nv.parent().map(|p| p.join("Vodka-AMD")).unwrap_or_else(|| PathBuf::from(here("Vodka-AMD")))
+        } else {
+            nv
+        }
+    }
+
+    /// The shader cache folder's name for Vodka on this card ([`shaders::dir`]).
+    fn vodka_cache(&self) -> &'static str {
+        if self.gpu == Gpu::Amd { "vodka-amd" } else { "vodka" }
+    }
+
+    /// CNF and Darner are built for NVIDIA: a Radeon plays with Vodka.
+    fn engine_on_this_card(&self, build: Build) -> bool {
+        self.gpu != Gpu::Amd || build == Build::Vodka
     }
 
     /// The F10 options of CNF or Vodka, and the player's choices for them.
@@ -1722,7 +1744,7 @@ impl App {
     /// Each engine's shaders folder (its own): size, open and delete.
     fn shaders_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        let engines = [("vodka", "Sunline Vodka Engine"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
+        let engines = [(self.s.vodka_cache(), "Sunline Vodka Engine"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
         if self.shader_sizes.is_none() {
             self.shader_sizes = Some(engines.map(|(e, _)| shaders::size_mb(&shaders::dir(e))));
         }
@@ -1856,7 +1878,11 @@ impl App {
         let ready = self.s.ready_to_play();
         let was = self.s.build;
         // Each engine with its standing: Vodka gives the most frames, CNF is the most tested, Darner is the first one.
-        let engines = [(Build::Vodka, "vodka", "Sunline Vodka Engine  ·  Recommended"), (Build::Cnf, "cnf", "Sunline CNF Engine  ·  Stable"), (Build::Nvidia, "darner", "Sunline Darner Engine  ·  Old")];
+        let engines = [(Build::Vodka, self.s.vodka_cache(), "Sunline Vodka Engine  ·  Recommended"), (Build::Cnf, "cnf", "Sunline CNF Engine  ·  Stable"), (Build::Nvidia, "darner", "Sunline Darner Engine  ·  Old")];
+        // On a Radeon only Vodka plays: an engine chosen before falls back to it.
+        if !self.s.engine_on_this_card(self.s.build) {
+            self.s.build = Build::Vodka;
+        }
         if self.shader_sizes.is_none() {
             self.shader_sizes = Some(engines.map(|(_, e, _)| shaders::size_mb(&shaders::dir(e))));
         }
@@ -1909,7 +1935,11 @@ impl App {
                                     .selected_text(RichText::new(engines[current].2).size(17.0))
                                     .show_ui(ui, |ui| {
                                         for (build, _, name) in engines {
-                                            ui.selectable_value(&mut self.s.build, build, name);
+                                            if self.s.engine_on_this_card(build) {
+                                                ui.selectable_value(&mut self.s.build, build, name);
+                                            } else {
+                                                ui.add_enabled(false, egui::SelectableLabel::new(false, format!("{name}  ·  {}", tr(&l, "NVIDIA only", "NVIDIA فقط"))));
+                                            }
                                         }
                                     });
                             });

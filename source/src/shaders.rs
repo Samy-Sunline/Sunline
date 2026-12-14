@@ -3,12 +3,14 @@
 
 use std::path::{Path, PathBuf};
 
-/// The engine's own cache folder: `darner`, `cnf` or `vodka`.
+/// The engine's own cache folder: `darner`, `cnf`, `vodka` or `vodka-amd`.
 pub fn dir(engine: &str) -> PathBuf {
     let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
     match engine {
         "darner" => local.join("darner").join("cache-sunline"),
         "cnf" => local.join("larp").join("cache"),
+        // Vodka for AMD (another version than NVIDIA's): its own, so the two never mix.
+        "vodka-amd" => local.join("vodka-amd").join("cache"),
         _ => local.join("vodka").join("cache"),
     }
 }
