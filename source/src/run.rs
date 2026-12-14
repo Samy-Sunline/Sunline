@@ -156,6 +156,7 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
         if shaders::adopt("darner") == Some(true) {
             progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "رجعت الشيدرز لمجلد المحرك نفسه"));
         }
+        shaders::fit_card("darner", if s.gpu == Gpu::Amd { "amd" } else { "nvidia" });
         shaders::dir("darner").to_string_lossy().into_owned()
     } else {
         own.to_owned()
@@ -277,8 +278,8 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
 /// settings.ini and data (Vodka's under %LOCALAPPDATA%\\vodka through LARP_DATA_DIR).
 pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &Arc<Mutex<Option<Child>>>, ctx: &egui::Context) -> bool {
     let l = s.lang.clone();
-    let vodka = s.build == Build::Vodka;
-    let name = if vodka { "Sunline Vodka Engine" } else { "Sunline CNF Engine" };
+    let vodka = s.build.is_vodka();
+    let name = s.build.name();
     let root = if vodka { "vodka" } else { "larp" };
     let repo = if vodka { s.vodka_dir() } else { PathBuf::from(s.cnf_repo.trim()) };
     let exe = PathBuf::from(s.victory_exe());
@@ -373,9 +374,12 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     env.insert("LARP_GAME_DIR".into(), game_dir);
     // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
-    let engine = if vodka { s.vodka_cache() } else { "cnf" };
+    let engine = if vodka { "vodka" } else { "cnf" };
     if shaders::adopt(engine) == Some(true) {
         progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "رجعت الشيدرز لمجلد المحرك نفسه"));
+    }
+    if shaders::fit_card(engine, if s.gpu == Gpu::Amd { "amd" } else { "nvidia" }) {
+        progress.lock().unwrap().log.push(tr(&l, "Another graphics card than last time: its old shaders were deleted and are built again for this one", "كرت شاشة غير السابق: حُذفت الشيدرز القديمة وتُبنى من جديد لهذا الكرت"));
     }
     env.insert("LARP_CACHE_DIR".into(), shaders::dir(engine).to_string_lossy().into_owned());
     if vodka && !s.rtx {
@@ -633,8 +637,8 @@ pub(crate) fn darner_key(k: &str) -> String {
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
-/// Vodka v0.7.2 with our patch, for AMD Radeon cards (setup-vodka-amd.bat, in Vodka-AMD).
-pub(crate) const VODKA_AMD_COMMIT: &str = "eeb86aeed707beb080e1be68b2aec411ac8d9cbd a1";
+/// Vodka 2.0: Vodka v0.7.2 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
+pub(crate) const VODKA2_COMMIT: &str = "eeb86aeed707beb080e1be68b2aec411ac8d9cbd v2a";
 /// Vodka v0.7.0 with our patch, for NVIDIA cards (setup-vodka.bat, in Vodka).
 pub(crate) const VODKA_COMMIT: &str = "ad61e45734ef790fe2de3f16e425eb566e48fc2d v7";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the

@@ -3,14 +3,12 @@
 
 use std::path::{Path, PathBuf};
 
-/// The engine's own cache folder: `darner`, `cnf`, `vodka` or `vodka-amd`.
+/// The engine's own cache folder: `darner`, `cnf` or `vodka` (Vodka and Vodka 2.0 alike).
 pub fn dir(engine: &str) -> PathBuf {
     let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
     match engine {
         "darner" => local.join("darner").join("cache-sunline"),
         "cnf" => local.join("larp").join("cache"),
-        // Vodka for AMD (another version than NVIDIA's): its own, so the two never mix.
-        "vodka-amd" => local.join("vodka-amd").join("cache"),
         _ => local.join("vodka").join("cache"),
     }
 }
@@ -71,4 +69,21 @@ pub fn size_mb(path: &Path) -> u64 {
             .sum()
     }
     walk(path) >> 20
+}
+
+/// The shaders are the card's: built on another make of card than this one (a mark in the cache
+/// folder says which), they are deleted, once, and built again for this card. `true` when deleted.
+pub fn fit_card(engine: &str, card: &str) -> bool {
+    let dir = dir(engine);
+    let mark = dir.join("sunline-card.txt");
+    let before = std::fs::read_to_string(&mark).unwrap_or_default();
+    let other = !before.trim().is_empty() && before.trim() != card;
+    if other {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    if before.trim() != card {
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(&mark, card);
+    }
+    other
 }

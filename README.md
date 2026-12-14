@@ -21,7 +21,7 @@ warns about the app, click **More info → Run anyway** (it isn't signed).
 | Engine | Based on | In-game menu | Notes |
 |---|---|---|---|
 | Sunline Vodka Engine · Recommended | Vodka `ad61e45` (v0.7.0) + `patches/vodka-ours.patch` (v7) | F10 | the most frames so far |
-| Sunline Vodka Engine on AMD Radeon (experimental) | Vodka `eeb86ae` (v0.7.2) + `patches/vodka-amd-ours.patch` (a1), with AMD's FSR |
+| Sunline Vodka 2.0 Engine · New (NVIDIA, and AMD Radeon: experimental) | Vodka `eeb86ae` (v0.7.2) + `patches/vodka2-ours.patch` (v2a), with AMD's FSR |
 | Sunline CNF Engine · Stable | CNF (larp) `01a5913` (v1.3.1) + `patches/cnf-ours.patch` (c11) | F10 | the most tested |
 | Sunline Darner Engine · Old | Darner `aed329f` + `patches/darner-ours.patch` (p16g) | F1 | the first engine |
 

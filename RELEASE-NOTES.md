@@ -1,9 +1,10 @@
-# Sunline v3.0 (Vodka v7, Vodka for AMD a1, CNF c11, Darner p16g)
+# Sunline v3.0 (Vodka v7, Vodka 2.0 v2a, CNF c11, Darner p16g)
 
 **Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in 3.0
-- **AMD Radeon support (experimental):** on a Radeon (RX 6000 and newer) Sunline plays with its own Vodka for AMD, Vodka v0.7.2 with AMD's FSR for upscaling and frame generation (2x), in its own `Vodka-AMD` folder and shader cache. NVIDIA cards keep Vodka v0.7.0 as before. CNF and Darner are NVIDIA only. Ray tracing starts off on RX 6000.
+- **Vodka 2.0, a fourth engine:** Vodka v0.7.2 with our fixes, for NVIDIA cards and, as the one engine that plays on them, **AMD Radeon** cards (RX 6000 and newer, experimental) with AMD's FSR for upscaling and frame generation (2x). Vodka stays v0.7.0. Ray tracing starts off on RX 6000.
+- **Shaders follow the card:** each engine keeps them in its usual folder; after a change of graphics card make, the old ones are deleted and built again for the new card.
 - **Translation update from Sunline:** the Arabic page says when a newer translation is out and updates it in place (its backups, videos and interface language stay).
 - **Arabic translation of any version:** the engines take the game EXE made by any version of the Arabic translation as the retail build (before, only 1.0.3's: a newer translation stopped Vodka with "unknown build").
 - **Presets as a slider** (Performance, Series S, Series X, High; ★ over the one for this PC) and a **Custom** button: changing anything makes the choices your own, kept while you try a preset and brought back by Custom. Series X is the console's own settings; Ray Reconstruction is in High only. DLSS takes Performance at 4K.
