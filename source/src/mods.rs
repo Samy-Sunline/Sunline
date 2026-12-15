@@ -13,6 +13,31 @@ use std::path::{Path, PathBuf};
 /// Protagonist Swap's folder name, and its settings file.
 pub const SWAP: &str = "protagonist-swap";
 const SWAP_INI: &str = "protagonist-swap.ini";
+/// Third-person FOV (Sunline's, after first_person_native's method, MIT): its folder name, its
+/// settings file, and the widths offered (the lens scale; 1.0 is the game's own).
+pub const TPFOV: &str = "third-person-fov";
+const TPFOV_INI: &str = "third-person-fov.ini";
+pub const TPFOV_SCALES: [(&str, &str, &str); 8] = [
+    ("0.9", "Narrower (x0.9)", "أضيق (x0.9)"),
+    ("1.0", "The game's own", "حق اللعبة نفسها"),
+    ("1.1", "Wider (x1.1)", "أوسع (x1.1)"),
+    ("1.2", "Wider (x1.2)", "أوسع (x1.2)"),
+    ("1.3", "Wider (x1.3)", "أوسع (x1.3)"),
+    ("1.4", "Wider (x1.4)", "أوسع (x1.4)"),
+    ("1.5", "Much wider (x1.5)", "أوسع بكثير (x1.5)"),
+    ("1.7", "Widest (x1.7)", "الأوسع (x1.7)"),
+];
+
+/// The third-person width chosen (its settings file), "1.2" when none is.
+pub fn tpfov_scale() -> String {
+    let text = std::fs::read_to_string(home().join(TPFOV).join(TPFOV_INI)).unwrap_or_default();
+    text.lines().find_map(|l| l.trim().strip_prefix("scale").map(|v| v.trim_start_matches([' ', '=']).trim().to_owned())).unwrap_or_else(|| "1.2".into())
+}
+
+pub fn set_tpfov_scale(v: &str) {
+    let _ = std::fs::write(home().join(TPFOV).join(TPFOV_INI), format!("[fov]\r\nscale={v}\r\n"));
+}
+
 /// The list of the files Sunline put into an engine's mods folder.
 const PLACED: &str = "sunline-mods.txt";
 
@@ -48,7 +73,7 @@ pub fn list() -> Vec<Mod> {
             files.iter().any(|p| is_code(p)).then(|| Mod { id: e.file_name().to_string_lossy().into_owned(), files })
         })
         .collect();
-    mods.sort_by_key(|m| (m.id != SWAP, m.id.to_lowercase()));
+    mods.sort_by_key(|m| (m.id != SWAP, m.id != TPFOV, m.id.to_lowercase()));
     mods
 }
 

@@ -968,7 +968,8 @@ impl App {
             let mut remove: Option<String> = None;
             for m in &mods {
                 let swap = m.id == mods::SWAP;
-                let title = if swap { tr(&l, "Protagonist Swap", "تبديل الشخصية") } else { m.id.clone() };
+                let tpfov = m.id == mods::TPFOV;
+                let title = if swap { tr(&l, "Protagonist Swap", "تبديل الشخصية") } else if tpfov { tr(&l, "Third-person view width (FOV)", "زاوية الرؤية بالمنظور الثالث (FOV)") } else { m.id.clone() };
                 card(ui, &title, |ui| {
                     let mut on = self.s.mods_on.get(&m.id).copied().unwrap_or(false);
                     row(ui, &l, |ui| {
@@ -997,6 +998,21 @@ impl App {
                         ui.add_space(6.0);
                         ui.separator();
                         self.voice_section(ui, ctx);
+                    } else if tpfov {
+                        desc_label(ui, &l, tr_wrap(&l, "A wider or narrower view in third person, on foot and in cars, as a lens does it (the picture is not stretched). First person keeps its own FOV (Graphics page). Vodka 2.0. After first_person_native's method (gta6-fov-wheel, MIT).", "توسيع أو تضييق الرؤية بالمنظور الثالث، مشي وبالسيارات، مثل العدسة (الصورة ما تتمطط). منظور الشخص الأول له زاويته الخاصة (صفحة الرسوم). على Vodka 2.0. مبني على طريقة first_person_native (من gta6-fov-wheel، رخصة MIT).", 80));
+                        let now = mods::tpfov_scale();
+                        let shown = mods::TPFOV_SCALES.iter().find(|c| c.0 == now).map(|c| tr(&l, c.1, c.2)).unwrap_or_else(|| now.clone());
+                        row(ui, &l, |ui| {
+                            opt_label(ui, tr(&l, "Width", "الاتساع"));
+                            egui::ComboBox::from_id_salt("tpfov").selected_text(shown).width(200.0).show_ui(ui, |ui| {
+                                for c in mods::TPFOV_SCALES {
+                                    if ui.selectable_label(now == c.0, tr(&l, c.1, c.2)).clicked() {
+                                        mods::set_tpfov_scale(c.0);
+                                    }
+                                }
+                            });
+                        });
+                        desc_label(ui, &l, tr(&l, "Changes apply in the game within a few seconds.", "التغيير يتطبق داخل اللعبة خلال ثواني."));
                     } else {
                         let names: Vec<String> = m.files.iter().filter_map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
                         desc_label(ui, &l, format!("{}: {}", tr(&l, "Files", "الملفات"), names.join(", ")));
