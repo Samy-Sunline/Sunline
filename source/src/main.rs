@@ -39,10 +39,11 @@ enum Build {
     Nvidia,
     /// CNF (larp, gamingwithhomie) + our fixes: the graphics heap fed to the card.
     Cnf,
-    /// Vodka (skuza-oss, a CNF fork with a lighter CPU path) v0.7.0 + our fixes, NVIDIA.
+    /// The first Vodka (v0.7.0, NVIDIA only), no longer shipped: kept so that settings that chose
+    /// it still read; they move to Vodka 2.0 as they load.
     Vodka,
-    /// Vodka 2.0: Vodka v0.7.2 + our fixes, for NVIDIA and AMD Radeon cards (its own folder,
-    /// Vodka2; the same settings, saves and shader folder as Vodka).
+    /// Vodka 2.0: Vodka (skuza-oss, a CNF fork with a lighter CPU path) v0.7.5 + our fixes, for
+    /// NVIDIA and AMD Radeon cards, in Vodka2 (the settings, saves and shaders the first one had).
     Vodka2,
 }
 
@@ -186,7 +187,7 @@ impl Default for Settings {
             arabic_start: true,
             discord: true,
             arabic_english_ui: false,
-            build: Build::Vodka,
+            build: Build::Vodka2,
             series_s: true,
             output: "1920x1080".into(),
             render_scale: 67,
@@ -575,7 +576,7 @@ impl Settings {
                 .map(|t| t.trim() == CNF_COMMIT)
                 .unwrap_or(false),
             Build::Vodka | Build::Vodka2 => std::fs::read_to_string(self.vodka_dir().join("sunline-build.txt"))
-                .map(|t| t.trim() == if self.build == Build::Vodka2 { run::VODKA2_COMMIT } else { VODKA_COMMIT })
+                .map(|t| t.trim() == run::VODKA2_COMMIT)
                 .unwrap_or(false),
         }
     }
@@ -600,14 +601,10 @@ impl Settings {
         }
     }
 
-    /// The chosen Vodka's folder: `Vodka` (v0.7.0), or `Vodka2` (Vodka 2.0, v0.7.2) beside it.
+    /// Vodka 2.0's folder: `Vodka2`, beside the first Vodka's (`vodka_repo`).
     fn vodka_dir(&self) -> PathBuf {
         let v1 = PathBuf::from(self.vodka_repo.trim());
-        if self.build == Build::Vodka2 {
-            v1.parent().map(|p| p.join("Vodka2")).unwrap_or_else(|| PathBuf::from(here("Vodka2")))
-        } else {
-            v1
-        }
+        v1.parent().map(|p| p.join("Vodka2")).unwrap_or_else(|| PathBuf::from(here("Vodka2")))
     }
 
     /// Vodka 2.0 plays on NVIDIA and AMD Radeon cards; the others are built for NVIDIA.
@@ -647,6 +644,10 @@ impl Settings {
         let mut s: Settings = std::fs::read_to_string(Self::file()).map(|t| settings_from(&t)).unwrap_or_default();
         s.drain_warn_min = s.drain_warn_min.clamp(5, 120);
         s.drain_shader_min = s.drain_shader_min.clamp(1, 60);
+        // The first Vodka is no longer shipped: who chose it plays Vodka 2.0 (same saves and shaders).
+        if s.build == Build::Vodka {
+            s.build = Build::Vodka2;
+        }
         // Old defaults (empty, or VIctory's own folders) move to the Sunline folder.
         if s.game.is_empty() {
             s.game_defaults();
@@ -1045,7 +1046,7 @@ impl App {
         use cnf_settings::CNF_SECTIONS;
         let l = self.s.lang.clone();
         let vodka = self.s.build.is_vodka();
-        let name = if vodka { "Sunline Vodka Engine" } else { "Sunline CNF Engine" };
+        let name = if vodka { "Sunline Vodka 2.0 Engine" } else { "Sunline CNF Engine" };
         let items = self.s.f10().0;
         self.adopt_f10();
         if self.s.f10().1.is_empty() {
@@ -1757,7 +1758,7 @@ impl App {
     /// Each engine's shaders folder (its own): size, open and delete.
     fn shaders_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        let engines = [("vodka", "Sunline Vodka · Vodka 2.0"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
+        let engines = [("vodka", "Sunline Vodka 2.0 Engine"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
         if self.shader_sizes.as_ref().is_none_or(|s| s.len() != engines.len()) {
             self.shader_sizes = Some(engines.iter().map(|(e, _)| shaders::size_mb(&shaders::dir(e))).collect());
         }
@@ -1859,7 +1860,7 @@ impl App {
                     ("Errors", "الأخطاء", |s| if s.crashed { format!("{} ⚠", s.errors) } else { s.errors.to_string() }),
                 ];
                 let rtl = l == "ar";
-                let mut head = vec!["", "Vodka", "CNF", "Darner"];
+                let mut head = vec!["", "Vodka 2.0", "CNF", "Darner"];
                 if rtl {
                     head.reverse();
                 }
@@ -1892,8 +1893,7 @@ impl App {
         let was = self.s.build;
         // Each engine with its standing: Vodka gives the most frames, CNF is the most tested, Darner is the first one.
         let engines = [
-            (Build::Vodka, "vodka", "Sunline Vodka Engine  ·  Recommended"),
-            (Build::Vodka2, "vodka", "Sunline Vodka 2.0 Engine  ·  New"),
+            (Build::Vodka2, "vodka", "Sunline Vodka 2.0 Engine  ·  Recommended"),
             (Build::Cnf, "cnf", "Sunline CNF Engine  ·  Stable"),
             (Build::Nvidia, "darner", "Sunline Darner Engine  ·  Old"),
         ];
@@ -2108,7 +2108,7 @@ impl App {
     fn last_play_card(&mut self, ui: &mut egui::Ui, running: bool, failed: bool, message: &str, phase: &str) {
         let l = self.s.lang.clone();
         let logs = Path::new(&self.s.logs_dir);
-        let names = ["Sunline Vodka Engine", "Sunline CNF Engine", "Sunline Darner Engine"];
+        let names = ["Sunline Vodka 2.0 Engine", "Sunline CNF Engine", "Sunline Darner Engine"];
         let newest = ["vodka-run.log", "cnf-run.log", "nvidia-run.log"]
             .iter()
             .enumerate()

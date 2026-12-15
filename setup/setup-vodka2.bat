@@ -2,8 +2,8 @@
 setlocal
 chcp 65001 >nul
 title Sunline - build Vodka 2.0 (for the Sunline release)
-rem Builds Vodka 2.0: Vodka (skuza-oss/vodka) v0.7.2 with our fixes, beside Sunline in Vodka2, for
-rem NVIDIA and AMD Radeon cards alike (Sunline's fourth engine; "Vodka" stays v0.7.0). Sunline itself
+rem Builds Vodka 2.0: Vodka (skuza-oss/vodka) v0.7.5 with our fixes, beside Sunline in Vodka2, for
+rem NVIDIA and AMD Radeon cards alike (Sunline's only Vodka). Sunline itself
 rem never runs this: the engines come built inside the Sunline download. Git and Rust are needed here.
 set "ROOT=%~dp0.."
 set "REPO=%ROOT%\Vodka2"
@@ -12,7 +12,7 @@ set "DARNER=%ROOT%\Darner"
 if not exist "%DARNER%\target\release\D3D12" set "DARNER=%ROOT%\VIctory-NVIDIA"
 rem %2: the Darner folder Sunline uses (its D3D12 runtime is shared).
 if not "%~2"=="" set "DARNER=%~2"
-set "COMMIT=eeb86aeed707beb080e1be68b2aec411ac8d9cbd"
+set "COMMIT=926b76cb0a931daeb6f8bf04cd99907f4ff2f1cf"
 set "PATCH=%ROOT%\patches\vodka2-ours.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
@@ -38,12 +38,13 @@ rem The replacement shaders beside vodka.exe, where it looks for them (as in its
 rem every file of each (v0.7.2's .cbvs, .srvs, .tsrvs and .tuavs binding files among them).
 if exist "%REPO%\target\shader-replace" robocopy "%REPO%\target\shader-replace" "%BIN%\shader-replace" /mir /njh /njs /nfl /ndl >nul
 rem Its runtimes for both makes of card: Microsoft's D3D12 1.620, NVIDIA's Streamline and DLSS (in
-rem streamline\ and dlss\) and AMD's FidelityFX SDK 2.4.0 (FSR upscaling and frame generation, in fsr\).
+rem streamline\ and dlss\), AMD's FidelityFX SDK (FSR upscaling and frame generation, in fsr\) and
+rem SDL3.dll (DualSense and DualShock 4 pads).
 rem Taken by Vodka's own script from their publishers, each checked by its hash and signature.
 if exist "%BIN%\D3D12" rmdir /s /q "%BIN%\D3D12"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%REPO%\scripts\get-runtimes.ps1' -Destination '%BIN%' -Components D3D12,DLSS,Streamline,FSR" >> "%OUT%" 2>&1 || (echo Runtime download failed& echo runtimes failed>> "%OUT%"& popd& pause& exit /b 1)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%REPO%\scripts\get-runtimes.ps1' -Destination '%BIN%' -Components D3D12,DLSS,Streamline,FSR,SDL3" >> "%OUT%" 2>&1 || (echo Runtime download failed& echo runtimes failed>> "%OUT%"& popd& pause& exit /b 1)
 if not exist "%BIN%\vodka.exe" (echo vodka.exe is missing after the build& echo no exe>> "%OUT%"& popd& pause& exit /b 1)
-echo %COMMIT% v2a> sunline-build.txt
+echo %COMMIT% v2b> sunline-build.txt
 echo built>> "%OUT%"
 popd
 echo === Done. Choose Vodka 2.0 in Sunline and press PLAY ===

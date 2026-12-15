@@ -1,7 +1,7 @@
 # Sunline
 
 A simple Windows launcher for running your own Xbox Series copy of the game on PC, with three engines to
-choose from: **Sunline Vodka Engine**, **Sunline CNF Engine** and **Sunline Darner Engine**.
+choose from: **Sunline Vodka 2.0 Engine**, **Sunline CNF Engine** and **Sunline Darner Engine**.
 **Download → choose your game folder → PLAY.**
 
 > ⚠️ Experimental. No game files are included: you need your own legally obtained copy of the game
@@ -20,8 +20,7 @@ warns about the app, click **More info → Run anyway** (it isn't signed).
 ## The engines
 | Engine | Based on | In-game menu | Notes |
 |---|---|---|---|
-| Sunline Vodka Engine · Recommended | Vodka `ad61e45` (v0.7.0) + `patches/vodka-ours.patch` (v7) | F10 | the most frames so far |
-| Sunline Vodka 2.0 Engine · New (NVIDIA, and AMD Radeon: experimental) | Vodka `eeb86ae` (v0.7.2) + `patches/vodka2-ours.patch` (v2a), with AMD's FSR |
+| Sunline Vodka 2.0 Engine · Recommended (NVIDIA, and AMD Radeon: experimental) | Vodka `926b76c` (v0.7.5) + `patches/vodka2-ours.patch` (v2b), with AMD's FSR | F10 | the most frames so far |
 | Sunline CNF Engine · Stable | CNF (larp) `01a5913` (v1.3.1) + `patches/cnf-ours.patch` (c11) | F10 | the most tested |
 | Sunline Darner Engine · Old | Darner `aed329f` + `patches/darner-ours.patch` (p16g) | F1 | the first engine |
 
@@ -64,7 +63,7 @@ logs. Shaders can be deleted per engine from **Home** or **Settings → Files**.
 | Path | What it is |
 |---|---|
 | `Sunline.exe` | the launcher |
-| `Vodka\target\release\vodka.exe` | Vodka with our patch, its replacement shaders, Microsoft's D3D12 1.620 and NVIDIA's Streamline 2.14.16 / DLSS 310.9.16 |
+| `Vodka2\target\release\vodka.exe` | Vodka 2.0: Vodka with our patch, its replacement shaders, Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS, AMD's FSR and SDL3 (PlayStation pads) |
 | `CNF\target\release\larp.exe` | CNF with our patch, the D3D12 runtime and NVIDIA's files |
 | `Darner\target\release\darner.exe` | Darner with our patch |
 | `Darner\target\release\D3D12\` | Microsoft's D3D12 runtime 1.614 (signed by Microsoft) and its licence |
@@ -76,14 +75,14 @@ Sunline never writes into the game folder (the Arabic translation's installer do
 
 ## Building from source
 - Launcher: install Rust, then `source\build.bat`.
-- Engines (Git, Rust and the Visual Studio C++ build tools): `setup\setup-vodka.bat`, `setup\setup-cnf.bat` and
+- Engines (Git, Rust and the Visual Studio C++ build tools): `setup\setup-vodka2.bat`, `setup\setup-cnf.bat` and
   `setup\setup-nv.bat` clone each engine at its pinned commit, apply our patch and build it.
 
 ## License and credits
 GPL-3.0-or-later. Vodka by skuza-oss and its contributors, CNF (larp) by gamingwithhomie and its contributors,
 Darner (formerly VIctory-NVIDIA) by its authors, VIctory-Hydra by ToLIManl (engine quality patches), Whiplash,
 foxhound, VIctory and its forks by their authors; each engine's licence is in its folder. The Arabic translation is
-Kindiboy's (enmaworld.com). Microsoft's D3D12 runtime and NVIDIA's Streamline / DLSS files are bundled unchanged with
+Kindiboy's (enmaworld.com). Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS files, AMD's FSR and SDL3 are bundled unchanged with
 their licences and remain theirs (`THIRD-PARTY-NOTICES.txt`). NVIDIA, DLSS and Reflex are trademarks of NVIDIA
 Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's publisher.
 
@@ -92,7 +91,7 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 ## بالعربي
 
 **Sunline** مشغّل بسيط لتشغيل نسختك من اللعبة (Xbox Series) على الكمبيوتر، وفيه ثلاثة محركات تختار بينها:
-**Sunline Vodka Engine** و**Sunline CNF Engine** و**Sunline Darner Engine**.
+**Sunline Vodka 2.0 Engine** و**Sunline CNF Engine** و**Sunline Darner Engine**.
 
 **طريقة اللعب:**
 1. حمّل `Sunline-v3.0-bN.zip` من صفحة **[Releases](../../releases/latest)** وفك الضغط في أي مكان (يفضّل على SSD).
@@ -102,7 +101,7 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 المحركات تجي مبنية داخل الملف. أول تشغيل لكل محرك يجهّز الشيدرز قبل ما تظهر نافذة اللعبة (فيه شريط تقدّم وكفر
 يلف يوضّح إن البرنامج شغّال)، والتشغيلات بعدها سريعة.
 
-**المحركات:** Vodka (موصى به، الأعلى في الإطارات)، وCNF (مستقر، الأكثر تجربة)، وDarner (القديم، المحرك الأول).
+**المحركات:** Vodka 2.0 (موصى به، الأعلى في الإطارات، ويشتغل على NVIDIA وAMD)، وCNF (مستقر، الأكثر تجربة)، وDarner (القديم، المحرك الأول).
 كل محرك يحفظ ملفات الحفظ والشيدرز في مجلده داخل `%LOCALAPPDATA%`، وأول تشغيل لمحرك جديد ينسخ حفظ المحرك الثاني.
 
 **الرسوم والأداء:** الإعدادات الجاهزة فوق الصفحة تضبط كل خيارات قوائم المحركات دفعة وحدة: الموصى به لجهازك،
