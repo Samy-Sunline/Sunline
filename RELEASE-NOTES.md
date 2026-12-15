@@ -3,6 +3,7 @@
 **Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in 3.0
+- **Online page:** play with friends through VI:MP (the GTA VI multiplayer, built from its source). One hosts: Sunline runs the server hidden while it is open, asks the router to open the port by itself (UPnP) and shows the address to send; the others type it and press Join and play. Through Vodka 2.0 in free roam, on a copy of your saves (the story saves do not change), with an optional password. Sunline says when the router cannot open the port (UPnP off, or an address shared by the internet provider): then a friend hosts, or friends on the same Wi-Fi join.
 - **A changed game EXE is caught before Play:** when game_scarlett_master.exe is not the original 1.0.2.1 (nor Sunline's Arabic translation of it), Sunline says so plainly and does not start, instead of Vodka stopping with "unknown build" or Darner staying on the loading screen.
 - **Page file fix on several drives:** when the system drive has not room for all of it, the rest goes on the other drives, and Sunline says if it is still short.
 - **Update button in a folder with an Arabic name fixed:** Windows' tar could not open the downloaded zip there ("Error opening archive").

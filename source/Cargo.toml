@@ -13,6 +13,7 @@ sha2 = "0.10"
 blake3 = "1"
 ar-reshaper = "1.5"
 unicode-bidi = "0.3"
+igd-next = { version = "0.18.0", default-features = false, features = ["io_sync"] }
 
 [profile.release]
 opt-level = 2

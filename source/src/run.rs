@@ -537,6 +537,28 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     if vodka && crate::voice::place(&mods_dir, s.voice_on) {
         on.push(tr(&l, "Mandy's voice", "صوت ماندي"));
     }
+    // Online (the Online page): VI:MP's client in, its variables, and the game on a copy of the
+    // saves, so the online game's saves stay out of the story's.
+    let online = vodka && !s.online_server.is_empty();
+    if online {
+        match crate::online::saves_copy(&data) {
+            Ok(copy) => {
+                env.insert("LARP_DATA_DIR".into(), copy.to_string_lossy().into_owned());
+            }
+            Err(e) => {
+                progress.lock().unwrap().log.push(tr(&l, &format!("Online: the copy of the saves failed ({e})"), &format!("أونلاين: تعذّر نسخ ملفات الحفظ ({e})")));
+                return false;
+            }
+        }
+        if !crate::online::place(&mods_dir) {
+            progress.lock().unwrap().log.push(tr(&l, "Online: VI:MP's files could not go into Vodka 2.0's mods folder", "أونلاين: تعذّر وضع ملفات VI:MP في مجلد مودات Vodka 2.0"));
+            return false;
+        }
+        for (k, v) in crate::online::env(&s.online_server, &s.online_name, &s.online_password) {
+            env.insert(k, v);
+        }
+        on.push(tr(&l, &format!("Online: {}", s.online_server), &format!("أونلاين: {}", s.online_server)));
+    }
     if !on.is_empty() {
         progress.lock().unwrap().log.push(tr(&l, &format!("Mods: {}", on.join(", ")), &format!("المودات: {}", on.join("، "))));
     }

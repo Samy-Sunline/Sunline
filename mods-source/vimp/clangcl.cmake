@@ -1,0 +1,27 @@
+# clang-cl for Windows x64 with the MSVC runtime and the Windows SDK, from Linux (how Sunline builds
+# ViceHook and vimp.asi; their own releases use Visual Studio).
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR AMD64)
+set(CMAKE_C_COMPILER clang-cl-18)
+set(CMAKE_CXX_COMPILER clang-cl-18)
+set(CMAKE_RC_COMPILER llvm-rc)
+set(CMAKE_LINKER lld-link)
+set(CMAKE_AR llvm-lib)
+set(CMAKE_MT llvm-mt)
+# The MSVC runtime and Windows SDK, as `xwin splat` puts them (-DXWIN=... for another folder).
+if(NOT DEFINED XWIN)
+  set(XWIN /tmp/xwin)
+endif()
+set(X ${XWIN})
+set(INC "/imsvc${X}/crt/include /imsvc${X}/sdk/include/ucrt /imsvc${X}/sdk/include/um /imsvc${X}/sdk/include/shared /imsvc${X}/sdk/include/winrt")
+set(CMAKE_C_FLAGS_INIT "--target=x86_64-pc-windows-msvc -fms-compatibility-version=19.40 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH ${INC}")
+set(CMAKE_CXX_FLAGS_INIT "--target=x86_64-pc-windows-msvc -fms-compatibility-version=19.40 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH ${INC}")
+set(CMAKE_RC_FLAGS_INIT "-I${X}/sdk/include/um -I${X}/sdk/include/shared")
+set(LIBS "/libpath:${X}/crt/lib/x86_64 /libpath:${X}/sdk/lib/um/x86_64 /libpath:${X}/sdk/lib/ucrt/x86_64")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${LIBS}")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "${LIBS} ${CMAKE_CURRENT_LIST_DIR}/shim.obj")
+set(CMAKE_MODULE_LINKER_FLAGS_INIT "${LIBS}")
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+# /O1: clang 18 at /O2 does not finish some of ViceHook's files.
+set(CMAKE_C_FLAGS_RELEASE "/O1 /DNDEBUG" CACHE STRING "" FORCE)
+set(CMAKE_CXX_FLAGS_RELEASE "/O1 /DNDEBUG" CACHE STRING "" FORCE)

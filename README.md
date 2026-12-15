@@ -48,6 +48,15 @@ optional. Menus all in Arabic, or in English with dialogue and phone in Arabic. 
 with no game settings saved yet starts with Arabic chosen, dialogue subtitles on and speaker names shown (a switch
 on the same page). All three engines run the translated game.
 
+## Online
+The **Online** page plays with friends through VI:MP (the GTA VI multiplayer, built from its source). One of you
+hosts: Sunline starts the server hidden on that PC while it is open, asks the router to open port 7788 (UPnP) and
+shows the address to send. The others type that address and press **Join and play**. The game plays through Vodka
+2.0 in free roam, on a copy of the saves (the story saves do not change). A password is optional. When the router
+does not open the port by itself (UPnP off, or an internet provider that shares one address between homes), Sunline
+says so: then a friend hosts, or friends on the same Wi-Fi join at the PC's home address. The first time, Windows
+asks whether vimp-server may use the network: choose Allow.
+
 ## Diagnostics
 The **Diagnostics** page shows whether the game folder, its executable, the card and the engine are ready, the last
 start (engine, when it ended, how long you played, how it ended), each engine's last session side by side, and the
@@ -63,6 +72,7 @@ logs. Shaders can be deleted per engine from **Home** or **Settings → Files**.
 | Path | What it is |
 |---|---|
 | `mods\` | the mods for the Mods page (Protagonist Swap comes with Sunline; mods you add go here too) |
+| `online\` | the Online page: VI:MP's server and client (built from source), the server's resources and licences |
 | `Sunline.exe` | the launcher |
 | `Vodka2\target\release\vodka.exe` | Vodka 2.0: Vodka with our patch, its replacement shaders, Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS, AMD's FSR and SDL3 (PlayStation pads) |
 | `CNF\target\release\larp.exe` | CNF with our patch, the D3D12 runtime and NVIDIA's files |
@@ -114,6 +124,13 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 **التعريب:** صفحة **التعريب** تثبّت تعريب Kindiboy الكامل (enmaworld.com) من مصدر المشروع نفسه بعد التحقق منه،
 والفيديوهات المترجمة اختيارية. ومع التعريب، المحرك اللي ما عنده إعدادات محفوظة يبدأ بالعربي مع ترجمة الحوارات
 واسم المتحدث. يعمل مع المحركات الثلاثة.
+
+**أونلاين:** صفحة **أونلاين** تلعب فيها مع ربعك عن طريق VI:MP (مود اللعب الجماعي، مبني من مصدره). واحد يستضيف:
+Sunline يشغّل السيرفر مخفي على جهازه طول ما هو مفتوح، ويطلب من الراوتر يفتح المنفذ 7788 (UPnP)، ويعرض العنوان اللي
+ترسله لربعك. والباقي يكتبون العنوان ويضغطون **ادخل والعب**. اللعب يكون على Vodka 2.0 بوضع التجول الحر، وعلى نسخة
+من ملفات الحفظ (حفظ القصة ما يتغير). كلمة السر اختيارية. لو الراوتر ما فتح المنفذ (UPnP مطفي، أو مزود الإنترنت
+يعطي عنوان مشترك)، Sunline يقول لك: وقتها واحد من ربعك يستضيف، أو اللي على نفس الواي فاي يدخلون على عنوان جهازك
+في البيت. أول مرة، ويندوز يسألك إذا vimp-server يقدر يستخدم الشبكة: اختر السماح.
 
 **التشخيص:** يعرض جاهزية مجلد اللعبة وملف التشغيل والكرت والمحرك، وآخر تشغيل ومدة اللعب ونتيجته، وآخر جلسة لكل
 محرك، والسجلات.

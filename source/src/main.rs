@@ -13,6 +13,7 @@ mod vodka_settings;
 mod run;
 mod mods;
 mod voice;
+mod online;
 use run::*;
 mod single;
 mod summary;
@@ -145,6 +146,14 @@ struct Settings {
     mods_on: BTreeMap<String, bool>,
     /// Mandy's voice ([`voice`]) at Play, when it is ready.
     voice_on: bool,
+    /// The Online page ([`online`]): the name over the player, the server's password, the last
+    /// host's address.
+    online_name: String,
+    online_password: String,
+    online_join: String,
+    /// The server this Play joins (set by the Online page for that start only).
+    #[serde(skip)]
+    online_server: String,
     /// Vodka's folder (it comes built in the Sunline zip).
     vodka_repo: String,
     /// Vodka's F10 menu choices (`vodka_settings`), written into its own settings.ini.
@@ -224,6 +233,10 @@ impl Default for Settings {
             shaders_first_set: false,
             mods_on: BTreeMap::new(),
             voice_on: false,
+            online_name: String::new(),
+            online_password: String::new(),
+            online_join: String::new(),
+            online_server: String::new(),
             vodka_repo: here("Vodka"),
             vodka_game: BTreeMap::new(),
             preset_values: None,
@@ -785,6 +798,9 @@ struct App {
     arabic: Arc<Mutex<arabic::Job>>,
     /// Mandy's voice: its download and preparing.
     voice: Arc<Mutex<voice::Job>>,
+    /// The Online page's server, while this Sunline hosts.
+    online: Arc<Mutex<online::Host>>,
+    online_note: String,
     voice_looked: bool,
     update: update::Job,
     /// The Discord presence's switch while it is shown.
@@ -846,6 +862,8 @@ impl App {
             hidden_for_game: false,
             arabic: Arc::new(Mutex::new(arabic::Job::default())),
             voice: Arc::new(Mutex::new(voice::Job::default())),
+            online: Arc::new(Mutex::new(online::Host::default())),
+            online_note: String::new(),
             voice_looked: false,
             arabic_asked: false,
             all_graphics: false,
@@ -1077,6 +1095,140 @@ impl App {
             let c = if failed { Color32::from_rgb(255, 150, 120) } else { Color32::GRAY };
             ui.label(RichText::new(note).color(c));
         }
+    }
+
+    /// The Online page: play with friends through VI:MP. One hosts (the server on this PC, the
+    /// router asked to open its port), the others join at the host's address.
+    fn online_card(&mut self, ui: &mut egui::Ui, running: bool, ctx: &egui::Context) {
+        let l = self.s.lang.clone();
+        let side = text_align(&l);
+        let warn = Color32::from_rgb(255, 150, 120);
+        ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
+            ui.heading(RichText::new(tr(&l, "Online", "أونلاين")).size(28.0));
+            desc_label(ui, &l, tr_wrap(&l, "Play with friends (VI:MP): one of you hosts, the others join at the host's address. The game plays through Vodka 2.0 in free roam, on a copy of your saves: your story saves do not change.", "العب مع ربعك (VI:MP): واحد منكم يستضيف، والباقي يدخلون على عنوانه. اللعب يكون على Vodka 2.0 بوضع التجول الحر، وعلى نسخة من ملفات حفظك: حفظ القصة حقك ما يتغير.", 90));
+            ui.add_space(8.0);
+            if !online::ready() {
+                ui.label(RichText::new(tr(&l, "VI:MP's files are not in Sunline's online folder: download Sunline again and extract all of it.", "ملفات VI:MP مو موجودة في مجلد online حق Sunline: نزّل Sunline من جديد وفك الملف كامل.")).color(warn));
+                return;
+            }
+            card(ui, &tr(&l, "You", "أنت"), |ui| {
+                row(ui, &l, |ui| {
+                    opt_label(ui, tr(&l, "Your name (English letters)", "اسمك (بالإنجليزي)"));
+                    let mut n = self.s.online_name.clone();
+                    if ui.add(egui::TextEdit::singleline(&mut n).desired_width(200.0)).changed() {
+                        self.s.online_name = online::name_chars(&n);
+                    }
+                });
+                row(ui, &l, |ui| {
+                    opt_label(ui, tr(&l, "Server password (optional)", "كلمة سر السيرفر (اختياري)"));
+                    let mut p = self.s.online_password.clone();
+                    if ui.add(egui::TextEdit::singleline(&mut p).desired_width(200.0)).changed() {
+                        self.s.online_password = online::password_chars(&p);
+                    }
+                });
+                desc_label(ui, &l, tr_wrap(&l, "The host's password, the same for everyone who joins. Empty: anyone with the address can join.", "كلمة سر المستضيف، ونفسها لكل اللي يدخلون. لو فاضية: أي أحد عنده العنوان يقدر يدخل.", 80));
+            });
+            ui.add_space(6.0);
+            let (hosting, router, lan, ended) = {
+                let mut h = self.online.lock().unwrap();
+                let on = h.running();
+                (on, h.router.clone(), h.lan, h.ended.clone())
+            };
+            let (mut start_host, mut stop_host, mut play_here, mut join) = (false, false, false, false);
+            card(ui, &tr(&l, "Host", "استضافة"), |ui| {
+                if !hosting {
+                    desc_label(ui, &l, tr_wrap(&l, "This PC runs the server while Sunline is open (it takes very little). The first time, Windows asks whether vimp-server may use the network: choose Allow, or friends cannot reach it.", "جهازك يشغّل السيرفر طول ما Sunline مفتوح (ما ياخذ شي يذكر). أول مرة، ويندوز يسألك إذا vimp-server يقدر يستخدم الشبكة: اختر السماح، وإلا ربعك ما يقدرون يوصلون.", 80));
+                    if !ended.is_empty() {
+                        ui.label(RichText::new(format!("{} {ended}", tr(&l, "The server stopped:", "السيرفر وقف:"))).color(warn));
+                    }
+                    if ui.button(tr(&l, "▶ Start hosting", "▶ ابدأ الاستضافة")).clicked() {
+                        start_host = true;
+                    }
+                } else {
+                    let lan_text = lan.map(|ip| format!("{ip}:{}", online::PORT)).unwrap_or_default();
+                    match &router {
+                        online::Router::Idle | online::Router::Asking => {
+                            row(ui, &l, |ui| {
+                                ui.spinner();
+                                ui.label(tr(&l, "Asking the router to open the port…", "نطلب من الراوتر يفتح المنفذ…"));
+                            });
+                        }
+                        online::Router::Open(ip) => {
+                            let addr = format!("{ip}:{}", online::PORT);
+                            ui.label(tr(&l, "Send your friends this address:", "أرسل لربعك هذا العنوان:"));
+                            row(ui, &l, |ui| {
+                                ui.label(RichText::new(&addr).strong().size(20.0).color(SUNSET_PEACH));
+                                if ui.button(tr(&l, "📋 Copy", "📋 نسخ")).clicked() {
+                                    ui.ctx().copy_text(addr.clone());
+                                }
+                            });
+                        }
+                        online::Router::Shared(ip) => {
+                            ui.label(RichText::new(tr_wrap(&l, &format!("Your router's address ({ip}) is shared by your internet provider with other homes: friends outside your home cannot reach this PC. Let a friend host, or play with friends on your Wi-Fi at {lan_text}."), &format!("عنوان الراوتر حقك ({ip}) مشترك من مزود الإنترنت مع بيوت ثانية: ربعك اللي برا بيتك ما يقدرون يوصلون لجهازك. خل واحد منهم يستضيف، أو العبوا مع اللي على نفس الواي فاي على {lan_text}."), 80)).color(warn));
+                        }
+                        online::Router::Closed(why) => {
+                            ui.label(RichText::new(tr_wrap(&l, &format!("The router did not open the port by itself ({why}). Turn on UPnP in the router's settings and host again, or let a friend host. Friends on your Wi-Fi can join now at {lan_text}."), &format!("الراوتر ما فتح المنفذ تلقائيًا ({why}). فعّل UPnP من إعدادات الراوتر واستضف من جديد، أو خل واحد من ربعك يستضيف. اللي على نفس الواي فاي يقدرون يدخلون الحين على {lan_text}."), 80)).color(warn));
+                        }
+                    }
+                    let players = online::players();
+                    ui.label(if players.is_empty() { tr(&l, "No one has joined yet", "ما دخل أحد للحين") } else { format!("{} {}", tr(&l, "Playing:", "يلعبون:"), players.join(", ")) });
+                    row(ui, &l, |ui| {
+                        if ui.button(tr(&l, "▶ Play on my server", "▶ العب على سيرفري")).clicked() {
+                            play_here = true;
+                        }
+                        if ui.button(tr(&l, "■ Stop hosting", "■ أوقف الاستضافة")).clicked() {
+                            stop_host = true;
+                        }
+                    });
+                    ctx.request_repaint_after(std::time::Duration::from_secs(2));
+                }
+            });
+            ui.add_space(6.0);
+            card(ui, &tr(&l, "Join a friend", "ادخل عند صديق"), |ui| {
+                row(ui, &l, |ui| {
+                    opt_label(ui, tr(&l, "The host's address", "عنوان المستضيف"));
+                    ui.add(egui::TextEdit::singleline(&mut self.s.online_join).hint_text("1.2.3.4:7788").desired_width(200.0));
+                });
+                if ui.add_enabled(!self.s.online_join.trim().is_empty(), egui::Button::new(tr(&l, "▶ Join and play", "▶ ادخل والعب"))).clicked() {
+                    join = true;
+                }
+            });
+            if !self.online_note.is_empty() {
+                ui.label(RichText::new(&self.online_note).color(warn));
+            }
+            if start_host {
+                self.online_note = match online::start(&self.online, &self.s.online_name, &self.s.online_password, ctx) {
+                    Ok(()) => String::new(),
+                    Err(e) => format!("{} {e}", tr(&l, "The server did not start:", "السيرفر ما اشتغل:")),
+                };
+            }
+            if stop_host {
+                online::stop(&self.online);
+            }
+            if play_here {
+                self.play_online(format!("127.0.0.1:{}", online::PORT), ctx);
+            }
+            if join {
+                let to = self.s.online_join.clone();
+                self.play_online(to, ctx);
+            }
+        }));
+    }
+
+    /// Plays through Vodka 2.0 joined to `server`; the engine chosen for playing alone stays.
+    fn play_online(&mut self, server: String, ctx: &egui::Context) {
+        let build = self.s.build;
+        self.s.build = Build::Vodka2;
+        let bad = self.checks();
+        if bad.is_empty() {
+            self.online_note.clear();
+            self.s.online_server = online::address(&server);
+            self.start("play", ctx.clone());
+            self.s.online_server.clear();
+        } else {
+            self.online_note = bad.join(" · ");
+        }
+        self.s.build = build;
     }
 
     fn startup(&mut self, ui: &mut egui::Ui) {
@@ -1850,6 +2002,7 @@ impl App {
                         (Page::Game, "🖥", "Graphics", "الرسوم والأداء"),
                         (Page::Arabic, "🌐", "Arabic translation", "التعريب"),
                         (Page::Mods, "🧩", "Mods", "المودات"),
+                        (Page::Online, "🎮", "Online", "أونلاين"),
                         (Page::Advanced, "⚙", "Settings", "الإعدادات"),
                         (Page::Diagnostics, "🔍", "Diagnostics", "التشخيص"),
                     ] {
@@ -3277,6 +3430,8 @@ impl eframe::App for App {
                 self.arabic_card(ui, running, ctx);
             } else if self.page == Page::Mods {
                 self.mods_card(ui, running, ctx);
+            } else if self.page == Page::Online {
+                self.online_card(ui, running, ctx);
             } else {
             {
                 let lang = self.s.lang.clone();
@@ -3492,6 +3647,7 @@ impl eframe::App for App {
 
     fn on_exit(&mut self) {
         let _ = self.s.save();
+        online::stop(&self.online);
         // A game still loading its shaders has no window yet: closing Sunline ends it too,
         // instead of leaving it to show up later on its own.
         let (running, started) = {
