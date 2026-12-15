@@ -127,7 +127,8 @@ fn list() -> Result<Vec<(String, String)>, String> {
 
 /// Runs curl, stopping it when asked to; true when it ended by itself.
 fn run_curl(job: &Arc<Mutex<Job>>, args: &[String]) -> Result<std::process::ExitStatus, ()> {
-    let child = hidden(&mut Command::new(CURL)).args(args).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|_| ())?;
+    let _ = std::fs::create_dir_all(audio());
+    let child = hidden(&mut Command::new(CURL)).args(args).current_dir(audio()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|_| ())?;
     job.lock().unwrap().child = Some(child);
     loop {
         std::thread::sleep(std::time::Duration::from_millis(250));
@@ -190,8 +191,9 @@ pub fn download(job: Arc<Mutex<Job>>, game_exe: String, ctx: eframe::egui::Conte
                 let cfg = home().join("batch.txt");
                 let mut text = String::new();
                 for (path, _) in chunk {
-                    let out = audio().join(path.trim_start_matches("audio/").replace('/', "\\"));
-                    text.push_str(&format!("url = \"{RAW}/{path}\"\noutput = \"{}\"\n", out.display().to_string().replace('\\', "/")));
+                    // Relative to the audio folder (curl runs there): a full path with letters
+                    // outside the system's code page (an Arabic folder name) would not open.
+                    text.push_str(&format!("url = \"{RAW}/{path}\"\noutput = \"{}\"\n", path.trim_start_matches("audio/")));
                 }
                 if std::fs::write(&cfg, text).is_err() {
                     return end(&job, "could not write the download list".into(), true);
@@ -199,12 +201,12 @@ pub fn download(job: Arc<Mutex<Job>>, game_exe: String, ctx: eframe::egui::Conte
                 let started = std::time::Instant::now();
                 let base = ["-sSL", "--retry", "3", "--create-dirs", "--fail", "-K"];
                 let mut args: Vec<String> = ["-Z", "--parallel-max", "12"].iter().chain(base.iter()).map(|s| s.to_string()).collect();
-                args.push(cfg.to_string_lossy().into_owned());
+                args.push("../batch.txt".into());
                 match run_curl(&job, &args) {
                     // 2: this curl has no --parallel (an old Windows): one at a time.
                     Ok(s) if s.code() == Some(2) => {
                         let mut one: Vec<String> = base.iter().map(|s| s.to_string()).collect();
-                        one.push(cfg.to_string_lossy().into_owned());
+                        one.push("../batch.txt".into());
                         if run_curl(&job, &one).is_err() {
                             return end(&job, String::new(), false);
                         }

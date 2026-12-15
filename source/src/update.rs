@@ -127,7 +127,9 @@ fn get_and_put(dir: &Path, work: &Path, f: &Found, tick: &dyn Fn(u64), installin
     installing();
     let unpacked = work.join("unpacked");
     std::fs::create_dir_all(&unpacked).map_err(|e| e.to_string())?;
-    let out = hidden(&mut Command::new("tar")).arg("-xf").arg(&zip).arg("-C").arg(&unpacked).output().map_err(|e| format!("tar: {e}"))?;
+    // Names relative to the update folder: Windows' tar turns letters outside the system's code
+    // page (an Arabic folder name on the way) into "?" and then cannot open the zip.
+    let out = hidden(&mut Command::new("tar")).arg("-xf").arg(&f.name).args(["-C", "unpacked"]).current_dir(work).output().map_err(|e| format!("tar: {e}"))?;
     if !out.status.success() {
         return Err(format!("tar: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
@@ -198,7 +200,9 @@ pub fn restart() {
     let dir = here();
     let new = dir.join("Sunline-new.exe");
     if cfg!(windows) {
-        let line = format!("ping -n 3 127.0.0.1 >nul & start \"\" \"{}\"", new.display());
+        // By its name in Sunline's folder (the current one): no full path for cmd to read.
+        let _ = &new;
+        let line = "ping -n 3 127.0.0.1 >nul & start \"\" \"Sunline-new.exe\"".to_string();
         let _ = hidden(&mut Command::new("cmd")).args(["/c", &line]).current_dir(&dir).spawn();
     }
 }
