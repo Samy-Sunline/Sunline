@@ -6,10 +6,13 @@ Its source is not copied here: it is the commit below of its repository, with on
 (the wordmark at the bottom left and on its panels, its console, its interface size setting, its network
 error), and the server program is `sunline-server.exe`, "Sunline online server" in its file details.
 VI:MP's copyright line in those details is kept.
+And `sunline-lobby.patch`: the server's `/vimp/sunline-lobby` (behind its password, like the rest of
+`/vimp/`): a Sunline says its player is there every few seconds, before and while they play, and it
+answers who is in the lobby, who is in the game, and the host's choices (`sets sunline_*`).
 
 | What | Source | Commit |
 |---|---|---|
-| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` | `01821579a4fb61062acefdc7f89b37e78bf31b30` (0.3.2) |
+| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `01821579a4fb61062acefdc7f89b37e78bf31b30` (0.3.2) |
 | `online\client\vimp.asi` | VI:MP, `client` (C++), with `sunline-brand.patch` | the same |
 | `online\client\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), with VI:MP's `third_party/vicehook-patches` | `a204bbbc2bf056a11dd3f5813e0d8736288297d9` (the one VI:MP's `release.yml` pins) |
 | `online\server\resources\` | VI:MP's `testdata/example/resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | the same |

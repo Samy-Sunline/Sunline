@@ -1,0 +1,56 @@
+diff --git a/server/src/http.rs b/server/src/http.rs
+index a9e6b29..d9b8b54 100644
+--- a/server/src/http.rs
++++ b/server/src/http.rs
+@@ -66,13 +66,51 @@ pub(crate) fn esc(s: &str) -> String {
+     o
+ }
+ 
++/// Sunline's lobby: the players whose Sunline is at the host's address, before and while they play
++/// (`/vimp/sunline-lobby?name=<name>` says one is there, every few seconds; without `name` it only lists).
++/// A name not said again for 15 seconds leaves it. Under `/vimp/`: the server's password guards it.
++static LOBBY: std::sync::Mutex<Vec<(String, Instant)>> = std::sync::Mutex::new(Vec::new());
++const LOBBY_STAYS: Duration = Duration::from_secs(15);
++
++/// A lobby name from the request's query: Latin letters, digits, space, - and _, at most 20.
++fn lobby_name(path: &str) -> Option<String> {
++    let query = path.split_once('?')?.1;
++    let raw = query.split('&').find_map(|kv| kv.strip_prefix("name="))?;
++    let name: String = raw.replace('+', " ").replace("%20", " ").chars().filter(|c| c.is_ascii_alphanumeric() || " -_".contains(*c)).take(20).collect();
++    let name = name.trim().to_owned();
++    (!name.is_empty()).then_some(name)
++}
++
+ impl Info {
++    /// The lobby (after `name`, if one, is said to be there), the players in the game, and the host's
++    /// Sunline choices (`sets sunline_*`).
++    fn lobby(&self, path: &str) -> String {
++        let now = Instant::now();
++        let mut lobby = LOBBY.lock().unwrap_or_else(|e| e.into_inner());
++        lobby.retain(|(_, at)| now.duration_since(*at) < LOBBY_STAYS);
++        if let Some(name) = lobby_name(path) {
++            if let Some(entry) = lobby.iter_mut().find(|(n, _)| *n == name) {
++                entry.1 = now;
++            } else if lobby.len() < 64 {
++                lobby.push((name, now));
++            }
++        }
++        let names: Vec<String> = lobby.iter().map(|(n, _)| esc(n)).collect();
++        let playing: Vec<String> = self.players.iter().map(|(_, n)| esc(n)).collect();
++        let vars: Vec<String> =
++            self.vars.iter().filter(|(k, _)| k.starts_with("sunline_") || k == "sv_hostname").map(|(k, v)| format!("{}:{}", esc(k), esc(v))).collect();
++        format!("{{\"lobby\":[{}],\"playing\":[{}],\"vars\":{{{}}},\"max\":{}}}", names.join(","), playing.join(","), vars.join(","), self.max)
++    }
++
+     fn var(&self, name: &str) -> Option<&str> {
+         self.vars.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+     }
+ 
+     /// The JSON for a request path, or None (404).
+     pub fn respond(&self, path: &str) -> Option<String> {
++        if path.split('?').next() == Some("/vimp/sunline-lobby") {
++            return Some(self.lobby(path));
++        }
+         let path = path.split('?').next().unwrap_or("");
+         match path {
+             "/info.json" => {

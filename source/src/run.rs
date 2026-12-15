@@ -552,7 +552,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // saves, so the online game's saves stay out of the story's.
     let online = vodka && !s.online_server.is_empty();
     if online {
-        match crate::online::saves_copy(&data) {
+        match crate::online::saves_for_play(&data, &s.online_save) {
             Ok(copy) => {
                 env.insert("LARP_DATA_DIR".into(), copy.to_string_lossy().into_owned());
             }
@@ -565,7 +565,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             progress.lock().unwrap().log.push(tr(&l, "Online: the online files could not go into Vodka 2.0's mods folder", "أونلاين: تعذّر وضع ملفات الأونلاين في مجلد مودات Vodka 2.0"));
             return false;
         }
-        for (k, v) in crate::online::env(&s.online_server, &s.online_name, &s.online_password) {
+        for (k, v) in crate::online::env(&s.online_server, &s.online_name, &s.online_password, s.online_story_now, s.online_police_now) {
             env.insert(k, v);
         }
         on.push(tr(&l, &format!("Online: {}", s.online_server), &format!("أونلاين: {}", s.online_server)));
