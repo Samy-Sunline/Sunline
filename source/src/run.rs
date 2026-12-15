@@ -122,6 +122,13 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
     // darner.exe itself: Task Manager shows "Sunline Engine" from its version resource (our patch), and the
     // display driver keeps its shader cache, which it keys on the program's path. An earlier copy goes.
     let _ = std::fs::remove_file(exe.with_file_name("Sunline Engine.exe"));
+    if mode == "play" {
+        let game_dir = if !s.game_dir.trim().is_empty() { s.game_dir.trim().to_string() } else { Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default() };
+        if let Some(problem) = exe_problem(&l, &s.game_exe, &game_dir) {
+            progress.lock().unwrap().log.push(problem);
+            return false;
+        }
+    }
     if let Some(warning) = (mode == "play" && !s.memory_ack).then(|| memory_guard(&l)).flatten() {
         let mut p = progress.lock().unwrap();
         p.log.push(warning.clone());
@@ -301,6 +308,13 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     if mode != "play" {
         // CNF builds its shaders at the first start itself, while the game waits.
         return true;
+    }
+    {
+        let game_dir = if !s.game_dir.trim().is_empty() { s.game_dir.trim().to_string() } else { Path::new(&s.game_exe).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default() };
+        if let Some(problem) = exe_problem(&l, &s.game_exe, &game_dir) {
+            progress.lock().unwrap().log.push(problem);
+            return false;
+        }
     }
     if let Some(warning) = (!s.memory_ack).then(|| memory_guard(&l)).flatten() {
         let mut p = progress.lock().unwrap();
@@ -554,6 +568,27 @@ pub(crate) fn arabic_installed(game_dir: &str) -> bool {
     let state = std::fs::read_to_string(backup.join("state.json")).unwrap_or_default();
     let state: String = state.chars().filter(|c| !c.is_whitespace()).collect();
     state.contains("\"core\":true") || backup.join("game_scarlett_master.exe.journal").is_file()
+}
+
+/// The game's EXE as the engines take it: Xbox Series 1.0.2.1 as sold (its BLAKE3, as Vodka knows
+/// it), the 1.0.3 Arabic translation's, or one the Arabic translation installed by Sunline changed.
+/// Any other (a patch or another translation changed it) stops every engine: Vodka at once with
+/// "unknown build", Darner on the first loading screen. `None`: fine; else the words to show.
+pub(crate) fn exe_problem(l: &str, game_exe: &str, game_dir: &str) -> Option<String> {
+    const RETAIL: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
+    const ARABIC_103: &str = "809f1192863fbcc1045da1b013b753cf2306bdb01a39c55b06c505d44a9b7169";
+    let mut hasher = blake3::Hasher::new();
+    let file = std::fs::File::open(game_exe).ok()?;
+    hasher.update_reader(file).ok()?;
+    let hex = hasher.finalize().to_hex();
+    if hex.as_str() == RETAIL || hex.as_str() == ARABIC_103 || arabic_installed(game_dir) {
+        return None;
+    }
+    Some(tr(
+        l,
+        "The game's EXE (game_scarlett_master.exe) is not the original 1.0.2.1: a patch, a mod or another translation changed it, and no engine can run it (Vodka stops, Darner stays on the loading screen). Put back the original from your own copy of the game, or remove what changed it; Sunline's Arabic translation can then be installed on it.",
+        "ملف تشغيل اللعبة (game_scarlett_master.exe) مو الأصلي 1.0.2.1: باتش أو مود أو تعريب ثاني عدّله، وما فيه محرك يقدر يشغّله (فودكا يوقف، وDarner يعلق على شاشة التحميل). رجّع الملف الأصلي من نسختك من اللعبة، أو أزل اللي عدّله، وبعدها تقدر تركّب تعريب Sunline عليه.",
+    ))
 }
 
 /// What [`arabic_profile`] did.
