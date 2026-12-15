@@ -518,6 +518,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     if vodka && s.vsync {
         env.insert("LARP_VSYNC".into(), "1".into());
     }
+    if vodka && s.gpu == Gpu::Amd && s.amd_water_fix {
+        // The sea's black or pixelated blocks on AMD (Vodka issues #2516, #2783).
+        env.insert("LARP_PROMOTE_BINDINGS".into(), "0".into());
+    }
     for pair in s.extra.split_whitespace() {
         if let Some((k, v)) = pair.split_once('=') {
             if k.starts_with("LARP_") {

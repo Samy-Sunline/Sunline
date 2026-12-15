@@ -149,6 +149,9 @@ struct Settings {
     /// VSync for the engines that have it: Vodka 2.0 (LARP_VSYNC) and, as frames that wait for the
     /// screen's refresh (no tearing), Darner (DARNER_TEARING=0). CNF has none.
     vsync: bool,
+    /// AMD cards in Vodka 2.0: the sea's black or pixelated blocks (Vodka issues #2516, #2783) gone with
+    /// its promoted bindings off (LARP_PROMOTE_BINDINGS=0).
+    amd_water_fix: bool,
     /// The Online page ([`online`]): the name over the player, the server's password, the last
     /// host's address.
     online_name: String,
@@ -237,6 +240,7 @@ impl Default for Settings {
             mods_on: BTreeMap::new(),
             voice_on: false,
             vsync: false,
+            amd_water_fix: true,
             online_name: String::new(),
             online_password: String::new(),
             online_join: String::new(),
@@ -1413,6 +1417,9 @@ impl App {
         ui.add_space(6.0);
         ui.add_enabled_ui(!running, |ui| self.preset_bar(ui));
         ui.add_enabled_ui(!running, |ui| self.vsync_card(ui));
+        if vodka && self.s.gpu == Gpu::Amd {
+            ui.add_enabled_ui(!running, |ui| self.amd_water_card(ui));
+        }
         let all = self.all_graphics;
         // Quick: one card of the options most players change (those this engine has).
         const QUICK: usize = usize::MAX;
@@ -1516,6 +1523,23 @@ impl App {
     /// The ready sets at the top of the graphics page: a slider from the lightest to the
     /// heaviest (★ over the one for this PC), "Custom" beside it for the player's own choices,
     /// the ray tracing switch, and one line on the chosen set.
+    /// AMD in Vodka 2.0: the sea's black or pixelated blocks.
+    fn amd_water_card(&mut self, ui: &mut egui::Ui) {
+        let l = self.s.lang.clone();
+        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
+            card(ui, &tr(&l, "Sea fix (AMD)", "إصلاح البحر (AMD)"), |ui| {
+                row(ui, &l, |ui| {
+                    let mut on = self.s.amd_water_fix;
+                    if toggle(ui, &mut on).changed() {
+                        self.s.amd_water_fix = on;
+                    }
+                    ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
+                });
+                desc_label(ui, &l, tr_wrap(&l, "On AMD cards (RX 9000 most of all) the sea showed black or pixelated blocks around the player in Vodka 2.0. On: the shaders are made without Vodka's promoted bindings, which brings the water back. A change makes the shaders be built again once (with Shaders before the game, before the window shows); frames may be a little lower.", "على كروت AMD (خصوصًا RX 9000) كان البحر يطلع فيه مربعات سودا أو بكسلات حول اللاعب في Vodka 2.0. مفعّل: تنبني الشيدرز بدون الربط المختصر حق Vodka، ويرجع الماء طبيعي. أي تغيير فيه يعيد بناء الشيدرز مرة وحدة (قبل ما تطلع النافذة)، والفريمات ممكن تنزل شوي.", 80));
+            });
+        });
+    }
+
     /// VSync: one switch, for the engine chosen.
     fn vsync_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();

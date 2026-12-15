@@ -3,6 +3,7 @@
 **Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in 3.0
+- **Sea fix for AMD cards (Vodka 2.0):** the sea showed black or pixelated blocks around the player on AMD cards, RX 9000 most of all (Vodka issues #2516 and #2783). A switch on the Graphics page, on by default on AMD: the shaders are made without Vodka's promoted bindings (`LARP_PROMOTE_BINDINGS=0`), which brings the water back. The shaders are built again once.
 - **VSync:** a switch on the Graphics page. In Vodka 2.0 the screen's refresh paces the frames; in Darner each frame waits for the refresh (no tearing). CNF has none.
 - **First-person FOV** is now among the common settings of the Graphics page (Vodka 2.0), not only under All settings.
 - **Protagonist Swap with the Arabic translation fixed:** the translation adds a section to the game's EXE, and the mod did not find the game then and stayed off. It finds it now (the places it hooks are not touched by the translation).
