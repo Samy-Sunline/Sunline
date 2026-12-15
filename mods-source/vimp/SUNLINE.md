@@ -1,12 +1,16 @@
 # VI:MP in Sunline (the Online page)
 
 VI:MP, the GTA VI multiplayer (https://github.com/VI-MP/VI-MP, GPL-3.0-or-later), built from its source.
-Its source is not copied here: it is the commit below of its repository, unchanged.
+Its source is not copied here: it is the commit below of its repository, with one change,
+`sunline-brand.patch` (this folder): the game shows the name Sunline where VI:MP's own build shows VI:MP
+(the wordmark at the bottom left and on its panels, its console, its interface size setting, its network
+error), and the server program is `sunline-server.exe`, "Sunline online server" in its file details.
+VI:MP's copyright line in those details is kept.
 
 | What | Source | Commit |
 |---|---|---|
-| `online\vimp-server.exe` | VI:MP, `server` (Rust) | `01821579a4fb61062acefdc7f89b37e78bf31b30` (0.3.2) |
-| `online\client\vimp.asi` | VI:MP, `client` (C++) | the same |
+| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` | `01821579a4fb61062acefdc7f89b37e78bf31b30` (0.3.2) |
+| `online\client\vimp.asi` | VI:MP, `client` (C++), with `sunline-brand.patch` | the same |
 | `online\client\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), with VI:MP's `third_party/vicehook-patches` | `a204bbbc2bf056a11dd3f5813e0d8736288297d9` (the one VI:MP's `release.yml` pins) |
 | `online\server\resources\` | VI:MP's `testdata/example/resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | the same |
 | `online\client\vimp.ini` | VI:MP's `client/vimp.ini.example` with `log_upload=0` and `log_upload_previous=0` (no log is sent to a server) | the same |

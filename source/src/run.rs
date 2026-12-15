@@ -558,7 +558,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             }
         }
         if !crate::online::place(&mods_dir) {
-            progress.lock().unwrap().log.push(tr(&l, "Online: VI:MP's files could not go into Vodka 2.0's mods folder", "أونلاين: تعذّر وضع ملفات VI:MP في مجلد مودات Vodka 2.0"));
+            progress.lock().unwrap().log.push(tr(&l, "Online: the online files could not go into Vodka 2.0's mods folder", "أونلاين: تعذّر وضع ملفات الأونلاين في مجلد مودات Vodka 2.0"));
             return false;
         }
         for (k, v) in crate::online::env(&s.online_server, &s.online_name, &s.online_password) {

@@ -1,0 +1,154 @@
+diff --git a/client/console.h b/client/console.h
+index f09a85c..8df657a 100644
+--- a/client/console.h
++++ b/client/console.h
+@@ -56,7 +56,7 @@ std::vector<Setting>& settingsList() {
+         {"prompt_debug", "the game prompts' state and labels in vimp.log", &g_cfg.promptDebug},
+         {"fps", "a frames-a-second counter", &ui::g_fpsShown},
+         {"tag_range", "no name tag past this many metres", nullptr, &ui::s.tagRange, 10, 2000},
+-        {"ui_scale", "everything of VI:MP bigger or smaller", nullptr, &ui::s.scale, 0.5f, 3},
++        {"ui_scale", "everything of Sunline online bigger or smaller", nullptr, &ui::s.scale, 0.5f, 3},
+     };
+     return s;
+ }
+@@ -423,7 +423,7 @@ void load() {
+     // F8 is VODKA's vehicle camera (and F5-F10 the layer's): the layer must not see the console's key.
+     if (g_enabled && g_key >= VK_F1 && g_key <= VK_F24) keyfilter::g_extra.push_back(g_key);
+     logf("console: %s on %s (console=0: none)", g_enabled ? "on" : "off", k.c_str());
+-    reply("VI:MP console. help: the commands. resmon: what each resource takes.");
++    reply("Sunline online console. help: the commands. resmon: what each resource takes.");
+ }
+ 
+ // ---- every tick: the lines typed (natives work here) ----------------------------------------------------------
+diff --git a/client/settings.h b/client/settings.h
+index adbdbf6..b967f20 100644
+--- a/client/settings.h
++++ b/client/settings.h
+@@ -315,7 +315,7 @@ std::vector<Opt>& opts() {
+     o.push_back(toggle("disable_phone", "Interface", "Game phone off",
+                        "On: the game's phone does not open (INPUT_PHONE disabled, and the T key kept from the game).",
+                        &g_phoneOff));
+-    o.push_back(number("ui_scale", "Interface", "Interface size", "Everything VI:MP draws, bigger or smaller.", &ui::s.scale,
++    o.push_back(number("ui_scale", "Interface", "Interface size", "Everything Sunline online draws, bigger or smaller.", &ui::s.scale,
+                        numbers({0.75f, 0.9f, 1, 1.1f, 1.25f, 1.5f}, percent)));
+     o.push_back(toggle("voice", "Voice", "Voice chat", "Off: you neither hear nor are heard.", &g_cfg.voice, [](bool on) {
+         if (on && !g_voiceOn) voiceStart();
+diff --git a/client/ui_kit.h b/client/ui_kit.h
+index b4e21c6..683aa42 100644
+--- a/client/ui_kit.h
++++ b/client/ui_kit.h
+@@ -355,57 +355,17 @@ inline void dot(float cx, float cy, float d, uint32_t rgb, float a = 1.0f) {
+     slant(cx - d / 2 - lean(d) / 2, cy - d / 2, d + lean(d), d, rgb, a);
+ }
+ 
+-// ---- the wordmark: VI:MP ----------------------------------------------------------------------------------
++// ---- the wordmark: SUNLINE (Sunline's build; VI:MP's own draws VI:MP) ----------------------------------------------------------------------------------
+ inline std::map<uint64_t, Tex> g_logos;
+ 
+ // `size` is the type size; returns the width drawn. The colon is flamingo over aqua unless `mono`.
+ inline float logo(float x, float y, float size, uint32_t rgb, bool mono, float a = 1.0f) {
+-    int px = std::max(8, static_cast<int>(size + 0.5f));
+-    if (!init()) return text("VI:MP", x, y, size, BLACK_IT, rgb, a, 0, false);
+-    uint64_t k = (static_cast<uint64_t>(px) << 32) | (rgb << 1) | (mono ? 1 : 0);
+-    auto it = g_logos.find(k);
+-    if (it == g_logos.end()) {
+-        if (!mayRender()) return px * 1.9f;
+-        float vi = layout(L"VI", BLACK_IT, px, 0, nullptr), mp = layout(L"MP", BLACK_IT, px, 0, nullptr);
+-        float d = std::round(px * 0.17f), gapL = px * 0.07f, gapR = px * 0.09f, sk = lean(d);
+-        Tex t;
+-        t.pad = px / 4 + 2;
+-        t.adv = std::ceil(vi + gapL + d + sk + gapR + mp);
+-        t.w = static_cast<int>(t.adv) + 2 * t.pad;
+-        t.h = static_cast<int>(std::ceil(px * 1.2f)) + 2;
+-        Gdiplus::Bitmap bmp(t.w, t.h, PixelFormat32bppARGB);
+-        Gdiplus::Graphics g(&bmp);
+-        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+-        g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+-        Gdiplus::StringFormat fmt(Gdiplus::StringFormat::GenericTypographic());
+-        Gdiplus::GraphicsPath path;
+-        auto em = static_cast<Gdiplus::REAL>(px);
+-        float ox = static_cast<float>(t.pad);
+-        path.AddString(L"VI", 2, g_family[BLACK_IT], g_style[BLACK_IT], em, Gdiplus::PointF(ox, 0), &fmt);
+-        float dx = ox + vi + gapL;
+-        path.AddString(L"MP", 2, g_family[BLACK_IT], g_style[BLACK_IT], em, Gdiplus::PointF(dx + d + sk + gapR, 0), &fmt);
+-        auto col = [](uint32_t c) { return Gdiplus::Color(255, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF); };
+-        Gdiplus::SolidBrush ink(col(rgb)), top(col(mono ? rgb : kFlamingo)), low(col(mono ? rgb : kAqua));
+-        g.FillPath(&ink, &path);
+-        // The capitals sit between about 0.26 and 0.96 of the size; the two squares are centred there.
+-        float mid = px * 0.61f, gap = px * 0.15f;
+-        float y1 = std::round(mid - gap / 2 - d), y2 = std::round(mid + gap / 2);
+-        Gdiplus::PointF a1[4] = {{dx + sk + sk * 0.6f, y1}, {dx + sk + sk * 0.6f + d, y1}, {dx + sk * 0.6f + d, y1 + d}, {dx + sk * 0.6f, y1 + d}};
+-        Gdiplus::PointF a2[4] = {{dx + sk, y2}, {dx + sk + d, y2}, {dx + d, y2 + d}, {dx, y2 + d}};
+-        g.FillPolygon(&top, a1, 4);
+-        g.FillPolygon(&low, a2, 4);
+-        t.id = publish(bmp);
+-        it = g_logos.emplace(k, t).first;
+-    }
+-    const Tex& t = it->second;
+-    if (t.id >= 0) drawImage(t.id, (std::round(x) - t.pad) / W, std::round(y) / H, static_cast<float>(t.w) / W, static_cast<float>(t.h) / H, a);
+-    return t.adv;
++    (void)mono;  // Sunline: the wordmark is SUNLINE, in one colour
++    return text("SUNLINE", x, y, size, BLACK_IT, rgb, a, 0, false);
+ }
+ 
+ inline float logoWidth(float size) {
+-    int px = std::max(8, static_cast<int>(size + 0.5f));
+-    if (!init()) return measure("VI:MP", size, BLACK_IT);
+-    return std::ceil(measure("VI", static_cast<float>(px), BLACK_IT) + measure("MP", static_cast<float>(px), BLACK_IT) + px * 0.37f);
++    return measure("SUNLINE", size, BLACK_IT);
+ }
+ 
+ // ---- what the interface shows -------------------------------------------------------------------------------
+diff --git a/client/vimp.cpp b/client/vimp.cpp
+index c5f54d3..3fec062 100644
+--- a/client/vimp.cpp
++++ b/client/vimp.cpp
+@@ -5252,7 +5252,7 @@ void drawDebug(Ped me, uint64_t now) {
+     drawRect(0.005f, 0.04f, 0.50f, 0.021f * rows + 0.01f, 0x000000A8u);
+     float y = 0.045f;
+     char b[320];
+-    snprintf(b, sizeof b, "VI:MP debug  | %s #%d on %s | ping %d ms | clock %s | move: %s", g_cfg.name.c_str(), g_myId,
++    snprintf(b, sizeof b, "Sunline online debug  | %s #%d on %s | ping %d ms | clock %s | move: %s", g_cfg.name.c_str(), g_myId,
+              g_cfg.server.c_str(), g_clock.rttMs, g_clock.have ? "ok" : "not synced", follow::name(g_cfg.move));
+     line(y, b, 0x80FFFFFFu);
+     snprintf(b, sizeof b, "reliable lane: %zu unacked, %u received | last data from the server %llu ms ago",
+@@ -8084,7 +8084,7 @@ void scriptMain() {
+                          g_cfg.promptDebug);
+     if (!openSocket()) {
+         while (true) {
+-            drawText("VI:MP: could not open the network (see vimp.log)", 0.01f, 0.965f, 0.02f, 0xFF6060FFu, 0);
++            drawText("Sunline online: could not open the network (see vimp.log)", 0.01f, 0.965f, 0.02f, 0xFF6060FFu, 0);
+             WAIT(0);
+         }
+     }
+diff --git a/packaging/winres.rs b/packaging/winres.rs
+index eaba490..1b19b3e 100644
+--- a/packaging/winres.rs
++++ b/packaging/winres.rs
+@@ -89,13 +89,13 @@ BEGIN
+   BEGIN
+     BLOCK "040904b0"
+     BEGIN
+-      VALUE "CompanyName", "VI:MP"
++      VALUE "CompanyName", "Sunline"
+       VALUE "FileDescription", "{desc}"
+       VALUE "FileVersion", "{v}"
+       VALUE "InternalName", "{internal}"
+       VALUE "LegalCopyright", "{COPYRIGHT}"
+       VALUE "OriginalFilename", "{file}"
+-      VALUE "ProductName", "VI:MP"
++      VALUE "ProductName", "Sunline online"
+       VALUE "ProductVersion", "{v}"
+       VALUE "Comments", "Open source: https://github.com/VI-MP/VI-MP"
+     END
+diff --git a/server/build.rs b/server/build.rs
+index 2c5453c..8018771 100644
+--- a/server/build.rs
++++ b/server/build.rs
+@@ -3,5 +3,5 @@
+ include!("../packaging/winres.rs");
+ 
+ fn main() {
+-    winres::embed(winres::Exe { file: "vimp-server.exe", description: "VI:MP dedicated server", icon: None, gui: false });
++    winres::embed(winres::Exe { file: "sunline-server.exe", description: "Sunline online server", icon: None, gui: false });
+ }

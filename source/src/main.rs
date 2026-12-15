@@ -1109,10 +1109,10 @@ impl App {
         let warn = Color32::from_rgb(255, 150, 120);
         ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
             ui.heading(RichText::new(tr(&l, "Online", "أونلاين")).size(28.0));
-            desc_label(ui, &l, tr_wrap(&l, "Play with friends (VI:MP): one of you hosts, the others join at the host's address. The game plays through Vodka 2.0 in free roam, on a copy of your saves: your story saves do not change.", "العب مع ربعك (VI:MP): واحد منكم يستضيف، والباقي يدخلون على عنوانه. اللعب يكون على Vodka 2.0 بوضع التجول الحر، وعلى نسخة من ملفات حفظك: حفظ القصة حقك ما يتغير.", 90));
+            desc_label(ui, &l, tr_wrap(&l, "Play with friends: one of you hosts, the others join at the host's address. The game plays through Vodka 2.0 in free roam, on a copy of your saves: your story saves do not change.", "العب مع ربعك: واحد منكم يستضيف، والباقي يدخلون على عنوانه. اللعب يكون على Vodka 2.0 بوضع التجول الحر، وعلى نسخة من ملفات حفظك: حفظ القصة حقك ما يتغير.", 90));
             ui.add_space(8.0);
             if !online::ready() {
-                ui.label(RichText::new(tr(&l, "VI:MP's files are not in Sunline's online folder: download Sunline again and extract all of it.", "ملفات VI:MP مو موجودة في مجلد online حق Sunline: نزّل Sunline من جديد وفك الملف كامل.")).color(warn));
+                ui.label(RichText::new(tr(&l, "The online files are not in Sunline's online folder: download Sunline again and extract all of it.", "ملفات الأونلاين مو موجودة في مجلد online حق Sunline: نزّل Sunline من جديد وفك الملف كامل.")).color(warn));
                 return;
             }
             card(ui, &tr(&l, "You", "أنت"), |ui| {
@@ -1141,7 +1141,7 @@ impl App {
             let (mut start_host, mut stop_host, mut play_here, mut join) = (false, false, false, false);
             card(ui, &tr(&l, "Host", "استضافة"), |ui| {
                 if !hosting {
-                    desc_label(ui, &l, tr_wrap(&l, "This PC runs the server while Sunline is open (it takes very little). The first time, Windows asks whether vimp-server may use the network: choose Allow, or friends cannot reach it.", "جهازك يشغّل السيرفر طول ما Sunline مفتوح (ما ياخذ شي يذكر). أول مرة، ويندوز يسألك إذا vimp-server يقدر يستخدم الشبكة: اختر السماح، وإلا ربعك ما يقدرون يوصلون.", 80));
+                    desc_label(ui, &l, tr_wrap(&l, "This PC runs the server while Sunline is open (it takes very little). The first time, Windows asks whether sunline-server may use the network: choose Allow, or friends cannot reach it.", "جهازك يشغّل السيرفر طول ما Sunline مفتوح (ما ياخذ شي يذكر). أول مرة، ويندوز يسألك إذا sunline-server يقدر يستخدم الشبكة: اختر السماح، وإلا ربعك ما يقدرون يوصلون.", 80));
                     if !ended.is_empty() {
                         ui.label(RichText::new(format!("{} {ended}", tr(&l, "The server stopped:", "السيرفر وقف:"))).color(warn));
                     }

@@ -31,7 +31,7 @@ pub fn home() -> PathBuf {
 
 /// The server and the client are in Sunline's folder.
 pub fn ready() -> bool {
-    home().join("vimp-server.exe").is_file() && CLIENT.iter().all(|f| home().join("client").join(f).is_file())
+    home().join("sunline-server.exe").is_file() && CLIENT.iter().all(|f| home().join("client").join(f).is_file())
 }
 
 /// What the name field keeps: Latin letters, digits, space, - and _ (VI:MP reads the name as
@@ -130,7 +130,7 @@ fn stop_stray() {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase())
         .unwrap_or_default();
-    if listed.contains("vimp-server.exe") {
+    if listed.contains("sunline-server.exe") {
         let _ = hidden(&mut Command::new("taskkill")).args(["/PID", &pid, "/F"]).output();
     }
     let _ = std::fs::remove_file(pid_file);
@@ -145,7 +145,7 @@ pub fn start(host: &Arc<Mutex<Host>>, name: &str, password: &str, ctx: &eframe::
     std::fs::write(dir.join("server.cfg"), config(name, password)).map_err(|e| e.to_string())?;
     let log = std::fs::File::create(dir.join("server.log")).map_err(|e| e.to_string())?;
     let err = log.try_clone().map_err(|e| e.to_string())?;
-    let child = hidden(&mut Command::new(home().join("vimp-server.exe")))
+    let child = hidden(&mut Command::new(home().join("sunline-server.exe")))
         .args(["--cfg", "server.cfg"])
         .current_dir(&dir)
         .stdout(log)
