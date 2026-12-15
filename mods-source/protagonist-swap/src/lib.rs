@@ -258,5 +258,7 @@ unsafe fn is_game_header(process: *mut c_void, base: usize) -> bool {
     let u32_at = |o: usize| u32::from_le_bytes([h[o], h[o + 1], h[o + 2], h[o + 3]]);
     u16_at(pe + 4) == GAME_MACHINE
         && u32_at(pe + 8) == GAME_TIMESTAMP
-        && u32_at(pe + 24 + 56) == GAME_SIZE_OF_IMAGE
+        // At least the game's size: a section added at the end (the Arabic translation's `.arabic`)
+        // makes it bigger and moves nothing; the code at the hooks' places is checked anyway.
+        && u32_at(pe + 24 + 56) >= GAME_SIZE_OF_IMAGE
 }

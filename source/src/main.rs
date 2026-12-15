@@ -146,6 +146,9 @@ struct Settings {
     mods_on: BTreeMap<String, bool>,
     /// Mandy's voice ([`voice`]) at Play, when it is ready.
     voice_on: bool,
+    /// VSync for the engines that have it: Vodka 2.0 (LARP_VSYNC) and, as frames that wait for the
+    /// screen's refresh (no tearing), Darner (DARNER_TEARING=0). CNF has none.
+    vsync: bool,
     /// The Online page ([`online`]): the name over the player, the server's password, the last
     /// host's address.
     online_name: String,
@@ -233,6 +236,7 @@ impl Default for Settings {
             shaders_first_set: false,
             mods_on: BTreeMap::new(),
             voice_on: false,
+            vsync: false,
             online_name: String::new(),
             online_password: String::new(),
             online_join: String::new(),
@@ -1408,10 +1412,11 @@ impl App {
         });
         ui.add_space(6.0);
         ui.add_enabled_ui(!running, |ui| self.preset_bar(ui));
+        ui.add_enabled_ui(!running, |ui| self.vsync_card(ui));
         let all = self.all_graphics;
         // Quick: one card of the options most players change (those this engine has).
         const QUICK: usize = usize::MAX;
-        const QUICK_KEYS: [&str; 5] = ["resolution", "upscaler", "upscaler_mode", "frame_generation", "frame_generator"];
+        const QUICK_KEYS: [&str; 6] = ["resolution", "upscaler", "upscaler_mode", "frame_generation", "frame_generator", "first_person_fov"];
         let in_page = |item: &cnf_settings::CnfItem, open: usize| if open == QUICK { QUICK_KEYS.contains(&item.key) } else { item.section as usize == open };
         let shown: Vec<usize> = if all { (0..pages.len()).collect() } else { vec![QUICK] };
         for open in shown {
@@ -1511,6 +1516,33 @@ impl App {
     /// The ready sets at the top of the graphics page: a slider from the lightest to the
     /// heaviest (★ over the one for this PC), "Custom" beside it for the player's own choices,
     /// the ray tracing switch, and one line on the chosen set.
+    /// VSync: one switch, for the engine chosen.
+    fn vsync_card(&mut self, ui: &mut egui::Ui) {
+        let l = self.s.lang.clone();
+        let build = self.s.build;
+        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
+            card(ui, &tr(&l, "VSync", "المزامنة الرأسية (VSync)"), |ui| {
+                if build == Build::Cnf {
+                    desc_label(ui, &l, tr_wrap(&l, "Sunline CNF Engine has no VSync. Vodka 2.0 and Darner have it.", "محرك CNF ما فيه VSync. موجود في Vodka 2.0 وDarner.", 80));
+                    return;
+                }
+                row(ui, &l, |ui| {
+                    let mut on = self.s.vsync;
+                    if toggle(ui, &mut on).changed() {
+                        self.s.vsync = on;
+                    }
+                    ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
+                });
+                let (en, ar) = if build == Build::Nvidia {
+                    ("Darner: each frame waits for the screen's refresh, so the picture does not tear. Off: frames show as soon as they are made (on a G-SYNC or FreeSync screen nothing tears anyway).", "Darner: كل إطار ينتظر تحديث الشاشة، فما تتقطع الصورة. مطفي: الإطار يظهر أول ما يجهز (وعلى شاشات G-SYNC وFreeSync ما فيه تقطيع أصلًا).")
+                } else {
+                    ("The screen's refresh paces the frames: no tearing, a little more delay on the controls. Off: frames show as soon as they are made (on a G-SYNC or FreeSync screen nothing tears anyway). Applies at the next Play.", "تحديث الشاشة ينظّم الإطارات: ما فيه تقطيع بالصورة، مع تأخير بسيط في التحكم. مطفي: الإطار يظهر أول ما يجهز (وعلى شاشات G-SYNC وFreeSync ما فيه تقطيع أصلًا). يُطبَّق في التشغيل الجاي.")
+                };
+                desc_label(ui, &l, tr_wrap(&l, en, ar, 80));
+            });
+        });
+    }
+
     fn preset_bar(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
         self.s.track_custom();
@@ -1633,6 +1665,7 @@ impl App {
         });
         ui.add_space(6.0);
         ui.add_enabled_ui(!running, |ui| self.preset_bar(ui));
+        ui.add_enabled_ui(!running, |ui| self.vsync_card(ui));
         let sections: Vec<(&str, &str, Vec<&game_settings::GameItem>)> = if self.all_graphics {
             sections
         } else {

@@ -37,6 +37,9 @@ Inside the engines' own menus they are named Sunline; their licences and credits
   shows every section of the engine's menu, one under the other.
 - Saved profiles of your own are in **Settings → Graphics**.
 
+**VSync** (a switch on the same page): in Vodka 2.0 the screen's refresh paces the frames; in Darner each frame waits
+for the refresh (no tearing); CNF has none.
+
 ## Fixes
 **Settings → Fixes** lists each of our fixes with an on/off switch, marked when an engine does not support it:
 RAM drain, shaders before the game, the Arabic game executable recognised, and the engine fixes.

@@ -156,8 +156,12 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
     }
     // The translation's EXE is the retail build: the engine is told so, whatever the
     // translation's version (each one changes the EXE's hash).
-    if arabic_installed(&game_dir) {
+    if arabic_exe(&s.game_exe, &game_dir) {
         env.insert("SUNLINE_ARABIC_EXE".into(), "1".into());
+    }
+    if s.vsync {
+        // Darner's nearest to VSync: no tearing, each frame waits for the screen's refresh.
+        env.insert("DARNER_TEARING".into(), "0".into());
     }
     env.insert("DARNER_GAME_DIR".into(), game_dir);
     // The shaders in Darner's own folder (one an earlier Sunline put beside it is moved back);
@@ -398,7 +402,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         }
     }
     let mut env: BTreeMap<String, String> = BTreeMap::new();
-    if arabic_installed(&game_dir) {
+    if arabic_exe(&s.game_exe, &game_dir) {
         env.insert("SUNLINE_ARABIC_EXE".into(), "1".into());
     }
     env.insert("LARP_GAME_DIR".into(), game_dir);
@@ -511,6 +515,9 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             }
         }
     }
+    if vodka && s.vsync {
+        env.insert("LARP_VSYNC".into(), "1".into());
+    }
     for pair in s.extra.split_whitespace() {
         if let Some((k, v)) = pair.split_once('=') {
             if k.starts_with("LARP_") {
@@ -592,18 +599,35 @@ pub(crate) fn arabic_installed(game_dir: &str) -> bool {
     state.contains("\"core\":true") || backup.join("game_scarlett_master.exe.journal").is_file()
 }
 
-/// The game's EXE as the engines take it: Xbox Series 1.0.2.1 as sold (its BLAKE3, as Vodka knows
-/// it), the 1.0.3 Arabic translation's, or one the Arabic translation installed by Sunline changed.
-/// Any other (a patch or another translation changed it) stops every engine: Vodka at once with
-/// "unknown build", Darner on the first loading screen. `None`: fine; else the words to show.
-pub(crate) fn exe_problem(l: &str, game_exe: &str, game_dir: &str) -> Option<String> {
-    const RETAIL: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
-    const ARABIC_103: &str = "809f1192863fbcc1045da1b013b753cf2306bdb01a39c55b06c505d44a9b7169";
+/// The game EXE's BLAKE3 as Vodka knows it: Xbox Series 1.0.2.1 as sold.
+const RETAIL: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
+/// The EXE as the Arabic translation leaves it, by its version: 1.0.3 and 1.0.8-beta (which adds its
+/// `.arabic` section to it). Known by itself, also when the translation's backup folder is not there
+/// (a game copied with the translation in).
+const ARABIC: [&str; 2] = [
+    "809f1192863fbcc1045da1b013b753cf2306bdb01a39c55b06c505d44a9b7169",
+    "72cf8b80c3ac2303d3ea191511c5b8bb90b4b185bac79ed435104fb68560a382",
+];
+
+fn exe_hash(game_exe: &str) -> Option<String> {
     let mut hasher = blake3::Hasher::new();
-    let file = std::fs::File::open(game_exe).ok()?;
-    hasher.update_reader(file).ok()?;
-    let hex = hasher.finalize().to_hex();
-    if hex.as_str() == RETAIL || hex.as_str() == ARABIC_103 || arabic_installed(game_dir) {
+    hasher.update_reader(std::fs::File::open(game_exe).ok()?).ok()?;
+    Some(hasher.finalize().to_hex().to_string())
+}
+
+/// The game's EXE is one the Arabic translation made: the engines take it as the retail build
+/// (SUNLINE_ARABIC_EXE).
+pub(crate) fn arabic_exe(game_exe: &str, game_dir: &str) -> bool {
+    arabic_installed(game_dir) || exe_hash(game_exe).is_some_and(|h| ARABIC.contains(&h.as_str()))
+}
+
+/// The game's EXE as the engines take it: Xbox Series 1.0.2.1 as sold, an Arabic translation's, or
+/// one the Arabic translation installed by Sunline changed. Any other (a patch or another
+/// translation changed it) stops every engine: Vodka at once with "unknown build", Darner on the
+/// first loading screen. `None`: fine; else the words to show.
+pub(crate) fn exe_problem(l: &str, game_exe: &str, game_dir: &str) -> Option<String> {
+    let hex = exe_hash(game_exe)?;
+    if hex == RETAIL || ARABIC.contains(&hex.as_str()) || arabic_installed(game_dir) {
         return None;
     }
     Some(tr(
