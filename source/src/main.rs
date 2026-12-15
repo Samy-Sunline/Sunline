@@ -12,6 +12,7 @@ mod cnf_settings;
 mod vodka_settings;
 mod run;
 mod mods;
+mod voice;
 use run::*;
 mod single;
 mod summary;
@@ -142,6 +143,8 @@ struct Settings {
     shaders_first_set: bool,
     /// The Mods page: each mod's folder name, on or off ([`mods`]).
     mods_on: BTreeMap<String, bool>,
+    /// Mandy's voice ([`voice`]) at Play, when it is ready.
+    voice_on: bool,
     /// Vodka's folder (it comes built in the Sunline zip).
     vodka_repo: String,
     /// Vodka's F10 menu choices (`vodka_settings`), written into its own settings.ini.
@@ -220,6 +223,7 @@ impl Default for Settings {
             // false: a settings file from before b7 lacks the key and takes this, so load() turns it on.
             shaders_first_set: false,
             mods_on: BTreeMap::new(),
+            voice_on: false,
             vodka_repo: here("Vodka"),
             vodka_game: BTreeMap::new(),
             preset_values: None,
@@ -779,6 +783,9 @@ struct App {
     hidden_for_game: bool,
     /// The Arabic installer's work, and whether its status was asked this session.
     arabic: Arc<Mutex<arabic::Job>>,
+    /// Mandy's voice: its download and preparing.
+    voice: Arc<Mutex<voice::Job>>,
+    voice_looked: bool,
     update: update::Job,
     /// The Discord presence's switch while it is shown.
     presence: Option<Arc<std::sync::atomic::AtomicBool>>,
@@ -838,6 +845,8 @@ impl App {
             saved: String::new(),
             hidden_for_game: false,
             arabic: Arc::new(Mutex::new(arabic::Job::default())),
+            voice: Arc::new(Mutex::new(voice::Job::default())),
+            voice_looked: false,
             arabic_asked: false,
             all_graphics: false,
             cnf_seen: None,
@@ -922,7 +931,7 @@ impl App {
     }
 
     /// The Mods page: a card for each mod with its switch, and its options when it has some.
-    fn mods_card(&mut self, ui: &mut egui::Ui, running: bool) {
+    fn mods_card(&mut self, ui: &mut egui::Ui, running: bool, ctx: &egui::Context) {
         let l = self.s.lang.clone();
         let side = text_align(&l);
         ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
@@ -959,6 +968,9 @@ impl App {
                                 });
                             });
                         }
+                        ui.add_space(6.0);
+                        ui.separator();
+                        self.voice_section(ui, ctx);
                     } else {
                         let names: Vec<String> = m.files.iter().filter_map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
                         desc_label(ui, &l, format!("{}: {}", tr(&l, "Files", "الملفات"), names.join(", ")));
@@ -985,6 +997,86 @@ impl App {
                 }
             });
         }));
+    }
+
+    /// Mandy's voice, under Protagonist Swap: download (pause, continue), prepare, then a switch.
+    fn voice_section(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let l = self.s.lang.clone();
+        if !self.voice_looked {
+            self.voice_looked = true;
+            voice::look(&self.voice);
+        }
+        let (stage, done, bytes, made, speed, note, failed) = {
+            let j = self.voice.lock().unwrap();
+            (j.stage, j.done, j.bytes, j.made_bytes, j.speed, j.note.clone(), j.failed)
+        };
+        ui.label(RichText::new(tr(&l, "Mandy's voice (optional)", "صوت ماندي (اختياري)")).strong().size(15.0).color(SUNSET_PEACH));
+        desc_label(ui, &l, tr_wrap(&l, &format!("Lucia's lines in Mandy's voice, converted from the game's own dialogue (by JoJohanse). Download about {} MB, then about {} GB is prepared on Sunline's drive. Vodka 2.0 only; the game folder is not changed. Choose Mandy for Lucia above for her look.", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), &format!("كلام لوسيا بصوت ماندي، محوّل من حوارات اللعبة نفسها (من JoJohanse). تنزيل حوالي {} ميغابايت، بعدها يتجهز حوالي {} غيغابايت على قرص Sunline. فودكا 2.0 بس، ومجلد اللعبة ما يتغير. اختر ماندي للوسيا فوق عشان شكلها.", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), 80));
+        ui.add_space(4.0);
+        let game = self.s.game_exe.clone();
+        match stage {
+            voice::Stage::Downloading => {
+                let f = done as f32 / voice::FILES as f32;
+                ui.add(egui::ProgressBar::new(f).text(format!("{done} / {}  ·  {} MB  ·  {} KB/s", voice::FILES, bytes / 1_000_000, speed / 1000)));
+                row(ui, &l, |ui| {
+                    if ui.button(tr(&l, "⏸ Pause", "⏸ إيقاف مؤقت")).clicked() {
+                        voice::stop(&self.voice);
+                    }
+                });
+                ctx.request_repaint_after(std::time::Duration::from_millis(500));
+            }
+            voice::Stage::Preparing => {
+                let f = (made as f32 / (voice::ARCHIVES_GB as f32 * 1e9)).min(0.99);
+                ui.add(egui::ProgressBar::new(f).text(tr(&l, &format!("Preparing the archives: {:.1} / ~{} GB", made as f32 / 1e9, voice::ARCHIVES_GB), &format!("تجهيز الملفات: {:.1} / ~{} غيغابايت", made as f32 / 1e9, voice::ARCHIVES_GB))));
+                row(ui, &l, |ui| {
+                    if ui.button(tr(&l, "Stop", "إيقاف")).clicked() {
+                        voice::stop(&self.voice);
+                    }
+                });
+                desc_label(ui, &l, tr(&l, "Stopped, it starts again from the beginning next time (the download stays).", "لو وقفته، يبدأ من أول مرة ثانية (والتنزيل يبقى)."));
+                ctx.request_repaint_after(std::time::Duration::from_millis(500));
+            }
+            voice::Stage::Ready => {
+                row(ui, &l, |ui| {
+                    let mut on = self.s.voice_on;
+                    if toggle(ui, &mut on).changed() {
+                        self.s.voice_on = on;
+                    }
+                    ui.label(RichText::new(if on { tr(&l, "Mandy's voice: on", "صوت ماندي: مفعّل") } else { tr(&l, "Mandy's voice: off", "صوت ماندي: غير مفعّل") }).strong());
+                });
+                row(ui, &l, |ui| {
+                    if ui.small_button(tr(&l, "Prepare again", "تجهيز من جديد")).on_hover_text(tr(&l, "After a new translation of the game", "بعد تحديث تعريب اللعبة")).clicked() {
+                        voice::prepare_again(self.voice.clone(), game.clone(), ctx.clone());
+                    }
+                    if ui.small_button(tr(&l, "Remove the voice", "إزالة الصوت")).clicked() && voice::remove().is_ok() {
+                        self.s.voice_on = false;
+                        voice::look(&self.voice);
+                    }
+                });
+            }
+            voice::Stage::Idle => {
+                if done > 0 {
+                    ui.add(egui::ProgressBar::new(done as f32 / voice::FILES as f32).text(format!("{done} / {}", voice::FILES)));
+                }
+                row(ui, &l, |ui| {
+                    let (en, ar) = if done == 0 { ("⬇ Download", "⬇ تنزيل") } else if done < voice::FILES { ("▶ Continue", "▶ استكمال") } else { ("Prepare", "تجهيز") };
+                    if ui.button(tr(&l, en, ar)).clicked() {
+                        if done < voice::FILES {
+                            voice::download(self.voice.clone(), game.clone(), ctx.clone());
+                        } else {
+                            voice::prepare_again(self.voice.clone(), game.clone(), ctx.clone());
+                        }
+                    }
+                    if done > 0 && ui.button(tr(&l, "Cancel and remove", "إلغاء وإزالة")).clicked() && voice::remove().is_ok() {
+                        voice::look(&self.voice);
+                    }
+                });
+            }
+        }
+        if !note.is_empty() {
+            let c = if failed { Color32::from_rgb(255, 150, 120) } else { Color32::GRAY };
+            ui.label(RichText::new(note).color(c));
+        }
     }
 
     fn startup(&mut self, ui: &mut egui::Ui) {
@@ -3184,7 +3276,7 @@ impl eframe::App for App {
             } else if self.page == Page::Arabic {
                 self.arabic_card(ui, running, ctx);
             } else if self.page == Page::Mods {
-                self.mods_card(ui, running);
+                self.mods_card(ui, running, ctx);
             } else {
             {
                 let lang = self.s.lang.clone();

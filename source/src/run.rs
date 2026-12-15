@@ -519,7 +519,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         progress.lock().unwrap().preload = true;
     }
     let mods_dir = exe.parent().map(|d| d.join("mods")).unwrap_or_default();
-    let on = crate::mods::place(&mods_dir, &s.mods_on, false);
+    let mut on = crate::mods::place(&mods_dir, &s.mods_on, false);
+    if vodka && crate::voice::place(&mods_dir, s.voice_on) {
+        on.push(tr(&l, "Mandy's voice", "صوت ماندي"));
+    }
     if !on.is_empty() {
         progress.lock().unwrap().log.push(tr(&l, &format!("Mods: {}", on.join(", ")), &format!("المودات: {}", on.join("، "))));
     }

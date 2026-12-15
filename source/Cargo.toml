@@ -9,6 +9,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 ar-reshaper = "1.5"
 unicode-bidi = "0.3"
 

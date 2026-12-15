@@ -32,6 +32,12 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    https://github.com/Sweet-Victory/protagonist-swap-mod (commit b832c22) with the change in
    mods-source\protagonist-swap\SUNLINE.md. Its source and LICENSE are in the Sunline repository, mods-source\.
 
+8. Mandy's voice (JoJohanse, mandy-total-replace), GPL-3.0: mandy-voice\mandy-voice.dll and mandy-voice.ini, built
+   from its source (mods-source\mandy-voice, commit afe5953). Its voice files are not in Sunline: the Mods page
+   downloads them from its repository when the player asks.
+   vicerpf (Ethan Aldrich), MIT: mandy-voice\vicerpf.exe, built from https://github.com/0x000NULL/vicerpf
+   (commit 3fcd7f9); its licence is beside it.
+
 7. SDL3 (zlib licence), Vodka2\target\release\SDL3.dll and sdl3-license.txt, from libsdl-org/SDL release 3.4.20.
 
 Sunline is GPL-3.0-or-later (LICENSE). No game files are included.
