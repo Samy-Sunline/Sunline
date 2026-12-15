@@ -530,9 +530,13 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
 /// settings file as it saves them (assets\arabic-profile), so the player does not pick them
 /// in the game. Settings already there are the player's and stay as they are.
 /// Whether the Arabic translation is in the game folder (its `arabic-mod-backup\state.json`).
+/// Also when the translation changed the EXE (its journal of the change is in the backup),
+/// whatever state.json says: the engines must take that EXE as the retail one.
 pub(crate) fn arabic_installed(game_dir: &str) -> bool {
-    let state = std::fs::read_to_string(Path::new(game_dir).join("arabic-mod-backup").join("state.json")).unwrap_or_default();
-    state.replace(' ', "").contains("\"core\":true")
+    let backup = Path::new(game_dir).join("arabic-mod-backup");
+    let state = std::fs::read_to_string(backup.join("state.json")).unwrap_or_default();
+    let state: String = state.chars().filter(|c| !c.is_whitespace()).collect();
+    state.contains("\"core\":true") || backup.join("game_scarlett_master.exe.journal").is_file()
 }
 
 /// What [`arabic_profile`] did.
