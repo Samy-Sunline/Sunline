@@ -136,6 +136,9 @@ struct Settings {
     cnf_game: BTreeMap<String, String>,
     /// CNF and Vodka: the game's window hidden while the shaders load, their progress here.
     shaders_first: bool,
+    /// Set once "Shaders before the game" has been turned on for this player (Sunline 3.0 b7): from
+    /// then on it stays as they choose.
+    shaders_first_set: bool,
     /// Vodka's folder (it comes built in the Sunline zip).
     vodka_repo: String,
     /// Vodka's F10 menu choices (`vodka_settings`), written into its own settings.ini.
@@ -211,6 +214,8 @@ impl Default for Settings {
             cnf_repo: here("CNF"),
             cnf_game: BTreeMap::new(),
             shaders_first: true,
+            // false: a settings file from before b7 lacks the key and takes this, so load() turns it on.
+            shaders_first_set: false,
             vodka_repo: here("Vodka"),
             vodka_game: BTreeMap::new(),
             preset_values: None,
@@ -644,6 +649,12 @@ impl Settings {
         let mut s: Settings = std::fs::read_to_string(Self::file()).map(|t| settings_from(&t)).unwrap_or_default();
         s.drain_warn_min = s.drain_warn_min.clamp(5, 120);
         s.drain_shader_min = s.drain_shader_min.clamp(1, 60);
+        // "Shaders before the game" on for everyone once (it was off for some): the shaders build
+        // with all the workers, the window hidden, instead of slowly under the game.
+        if !s.shaders_first_set {
+            s.shaders_first = true;
+            s.shaders_first_set = true;
+        }
         // The first Vodka is no longer shipped: who chose it plays Vodka 2.0 (same saves and shaders).
         if s.build == Build::Vodka {
             s.build = Build::Vodka2;
