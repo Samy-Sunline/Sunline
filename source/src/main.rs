@@ -1236,8 +1236,12 @@ impl App {
                         if !ended.is_empty() {
                             ui.label(RichText::new(format!("{} {ended}", tr(&l, "The server stopped:", "السيرفر وقف:"))).color(warn));
                         }
-                        if ui.add(egui::Button::new(RichText::new(tr(&l, "▶ Start hosting", "▶ ابدأ الاستضافة")).size(16.0))).clicked() {
+                        let named = !self.s.online_name.trim().is_empty();
+                        if ui.add_enabled(named, egui::Button::new(RichText::new(tr(&l, "▶ Start hosting", "▶ ابدأ الاستضافة")).size(16.0))).clicked() {
                             start_host = true;
+                        }
+                        if !named {
+                            ui.label(RichText::new(tr(&l, "Write your name above first.", "اكتب اسمك فوق أول.")).color(warn));
                         }
                     } else {
                         let lan_text = lan.map(|ip| format!("{ip}:{}", online::PORT)).unwrap_or_default();
@@ -1284,8 +1288,12 @@ impl App {
                         });
                     });
                     if !in_lobby {
-                        if ui.add_enabled(!self.s.online_join.trim().is_empty(), egui::Button::new(RichText::new(tr(&l, "➜ Enter the lobby", "➜ ادخل اللوبي")).size(16.0))).clicked() {
+                        let named = !self.s.online_name.trim().is_empty();
+                        if ui.add_enabled(named && !self.s.online_join.trim().is_empty(), egui::Button::new(RichText::new(tr(&l, "➜ Enter the lobby", "➜ ادخل اللوبي")).size(16.0))).clicked() {
                             join = true;
+                        }
+                        if !named {
+                            ui.label(RichText::new(tr(&l, "Write your name above first.", "اكتب اسمك فوق أول.")).color(warn));
                         }
                     } else {
                         let v = self.lobby.as_ref().map(|lb| lb.view.lock().unwrap().clone()).unwrap_or_default();

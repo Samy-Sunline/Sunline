@@ -143,6 +143,13 @@ fn stop_stray() {
 pub fn start(host: &Arc<Mutex<Host>>, name: &str, password: &str, story: bool, police: bool, ctx: &eframe::egui::Context) -> Result<(), String> {
     stop(host);
     stop_stray();
+    // Another program on the port (an earlier test's server): it would answer this PC's own
+    // requests, and friends might reach it instead.
+    for at in ["127.0.0.1", "0.0.0.0"] {
+        if std::net::TcpListener::bind((at, PORT)).is_err() {
+            return Err(format!("port {PORT} is taken by another program (close it, for example an earlier online test, then host again)"));
+        }
+    }
     let dir = home().join("server");
     std::fs::write(dir.join("server.cfg"), config(name, password, story, police)).map_err(|e| e.to_string())?;
     let log = std::fs::File::create(dir.join("server.log")).map_err(|e| e.to_string())?;
