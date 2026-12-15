@@ -2074,7 +2074,7 @@ impl App {
                         (Page::Home, "🏠", "Home", "الرئيسية"),
                         (Page::Game, "🖥", "Graphics", "الرسوم والأداء"),
                         (Page::Arabic, "🌐", "Arabic translation", "التعريب"),
-                        (Page::Mods, "🧩", "Mods", "المودات"),
+                        (Page::Mods, "🔧", "Mods", "المودات"),
                         (Page::Online, "🎮", "Online", "أونلاين"),
                         (Page::Advanced, "⚙", "Settings", "الإعدادات"),
                         (Page::Diagnostics, "🔍", "Diagnostics", "التشخيص"),
