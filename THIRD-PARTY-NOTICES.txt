@@ -28,4 +28,10 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
 5. The engines: Vodka (skuza-oss), CNF / larp (gamingwithhomie) and Darner, each GPL-3.0-or-later, built from
    their source with our patches (patches\). Each engine's LICENSE is in its folder.
 
+6. Protagonist Swap (Sweet-Victory), GPL-3.0-or-later: mods\protagonist-swap\protagonist-swap.dll, built from
+   https://github.com/Sweet-Victory/protagonist-swap-mod (commit b832c22) with the change in
+   mods-source\protagonist-swap\SUNLINE.md. Its source and LICENSE are in the Sunline repository, mods-source\.
+
+7. SDL3 (zlib licence), Vodka2\target\release\SDL3.dll and sdl3-license.txt, from libsdl-org/SDL release 3.4.20.
+
 Sunline is GPL-3.0-or-later (LICENSE). No game files are included.

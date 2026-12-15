@@ -3,6 +3,7 @@ pub enum Page {
     Home,
     Game,
     Arabic,
+    Mods,
     Advanced,
     Setup,
     Diagnostics,

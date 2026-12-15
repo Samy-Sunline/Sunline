@@ -62,6 +62,7 @@ logs. Shaders can be deleted per engine from **Home** or **Settings → Files**.
 ## What's in the folder
 | Path | What it is |
 |---|---|
+| `mods\` | the mods for the Mods page (Protagonist Swap comes with Sunline; mods you add go here too) |
 | `Sunline.exe` | the launcher |
 | `Vodka2\target\release\vodka.exe` | Vodka 2.0: Vodka with our patch, its replacement shaders, Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS, AMD's FSR and SDL3 (PlayStation pads) |
 | `CNF\target\release\larp.exe` | CNF with our patch, the D3D12 runtime and NVIDIA's files |

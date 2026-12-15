@@ -1,0 +1,215 @@
+//! Mods: each one is a folder in Sunline's `mods` folder with its files (a `.dll` or `.asi`, and
+//! any settings file beside it). The Mods page turns each on or off; at Play, Sunline copies the
+//! ones that are on into the engine's own mods folder (beside vodka.exe or larp.exe, or Darner's
+//! in its data folder), which the engine loads before the game starts, and takes away the ones it
+//! put there before. Files Sunline did not put there are left alone. After the game, a mod's
+//! settings files come back to its folder, so a change made in its own menu is kept.
+//!
+//! Protagonist Swap (Sweet-Victory, GPL-3.0-or-later) comes with Sunline, built from its source.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// Protagonist Swap's folder name, and its settings file.
+pub const SWAP: &str = "protagonist-swap";
+const SWAP_INI: &str = "protagonist-swap.ini";
+/// The list of the files Sunline put into an engine's mods folder.
+const PLACED: &str = "sunline-mods.txt";
+
+/// A mod: its folder's name (also its name on the page) and its files.
+pub struct Mod {
+    pub id: String,
+    pub files: Vec<PathBuf>,
+}
+
+/// Sunline's mods folder, beside Sunline.exe.
+pub fn home() -> PathBuf {
+    std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("mods"))).unwrap_or_else(|| PathBuf::from("mods"))
+}
+
+fn is_code(p: &Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("dll") || e.eq_ignore_ascii_case("asi"))
+}
+
+fn is_setting(p: &Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| ["ini", "json", "cfg", "toml", "txt"].iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+/// The mods in Sunline's mods folder: each folder with a `.dll` or `.asi` in it, Protagonist
+/// Swap first, then by name.
+pub fn list() -> Vec<Mod> {
+    let mut mods: Vec<Mod> = std::fs::read_dir(home())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| {
+            let files: Vec<PathBuf> = std::fs::read_dir(e.path()).ok()?.flatten().map(|f| f.path()).filter(|p| p.is_file()).collect();
+            files.iter().any(|p| is_code(p)).then(|| Mod { id: e.file_name().to_string_lossy().into_owned(), files })
+        })
+        .collect();
+    mods.sort_by_key(|m| (m.id != SWAP, m.id.to_lowercase()));
+    mods
+}
+
+/// Adds a mod the player picked: its file is copied into a folder of its own, named after it.
+/// A file with the same name as one already there replaces it. Returns the mod's folder name.
+pub fn add(file: &Path) -> std::io::Result<String> {
+    if !is_code(file) {
+        return Err(std::io::Error::other("not a .dll or .asi file"));
+    }
+    let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "mod".into());
+    let id: String = stem.chars().map(|c| if c.is_alphanumeric() || "-_ .".contains(c) { c } else { '_' }).collect();
+    let dir = home().join(&id);
+    std::fs::create_dir_all(&dir)?;
+    std::fs::copy(file, dir.join(file.file_name().unwrap_or_default()))?;
+    Ok(id)
+}
+
+/// Removes an added mod: its folder goes into Sunline's "old files" (nothing is deleted).
+pub fn remove(id: &str) -> std::io::Result<()> {
+    let old = home().parent().map(|d| d.join("old files").join("mods")).unwrap_or_else(|| PathBuf::from("old files"));
+    std::fs::create_dir_all(&old)?;
+    let mut to = old.join(id);
+    let mut n = 2;
+    while to.exists() {
+        to = old.join(format!("{id} ({n})"));
+        n += 1;
+    }
+    std::fs::rename(home().join(id), to)
+}
+
+/// Whether a mod is loaded this time: on, or Protagonist Swap after it was used (it is loaded
+/// with `mod = off` then, which gives the leads their own looks back in the save).
+fn loaded(id: &str, on: &BTreeMap<String, bool>) -> bool {
+    on.get(id).copied().unwrap_or(false) || (id == SWAP && home().join(SWAP).join(SWAP_INI).is_file())
+}
+
+/// Before Play: takes out of the engine's mods folder what Sunline put there before, then puts in
+/// the mods that load this time. Darner loads `.dll` files only: an `.asi` goes in as `.dll`.
+/// Returns the names of the mods put in.
+pub fn place(target: &Path, on: &BTreeMap<String, bool>, darner: bool) -> Vec<String> {
+    let listed = target.join(PLACED);
+    for name in std::fs::read_to_string(&listed).unwrap_or_default().lines().map(str::trim).filter(|n| !n.is_empty()) {
+        let _ = std::fs::remove_file(target.join(name));
+    }
+    let _ = std::fs::remove_file(&listed);
+    if loaded(SWAP, on) && home().join(SWAP).is_dir() {
+        set_swap(&[("mod", if on.get(SWAP).copied().unwrap_or(false) { "on" } else { "off" })]);
+    }
+    let mods: Vec<Mod> = list().into_iter().filter(|m| loaded(&m.id, on)).collect();
+    if mods.is_empty() {
+        return Vec::new();
+    }
+    if std::fs::create_dir_all(target).is_err() {
+        return Vec::new();
+    }
+    let mut placed = Vec::new();
+    let mut names = Vec::new();
+    for m in &mods {
+        let mut any = false;
+        for f in &m.files {
+            let Some(name) = f.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+            let name = if darner && f.extension().is_some_and(|e| e.eq_ignore_ascii_case("asi")) { format!("{}.dll", name.trim_end_matches(".asi").trim_end_matches(".ASI")) } else { name };
+            if std::fs::copy(f, target.join(&name)).is_ok() {
+                any |= is_code(Path::new(&name));
+                placed.push(name);
+            }
+        }
+        if any {
+            names.push(m.id.clone());
+        }
+    }
+    let _ = std::fs::write(&listed, placed.join("\r\n"));
+    names
+}
+
+/// After the game: the settings files of the mods that were in, back to their folders (a change
+/// made in a mod's own menu is kept for the next time, on every engine).
+pub fn take_back(target: &Path) {
+    let placed = std::fs::read_to_string(target.join(PLACED)).unwrap_or_default();
+    let placed: Vec<&str> = placed.lines().map(str::trim).collect();
+    for m in list() {
+        for f in m.files.iter().filter(|f| is_setting(f)) {
+            let Some(name) = f.file_name().and_then(|n| n.to_str()) else { continue };
+            let there = target.join(name);
+            if placed.contains(&name) && there.is_file() {
+                let _ = std::fs::copy(&there, f);
+            }
+        }
+        // A settings file the mod made in the engine's folder this time (its first start).
+        if m.id == SWAP && !home().join(SWAP).join(SWAP_INI).is_file() && target.join(SWAP_INI).is_file() && placed.iter().any(|p| p.eq_ignore_ascii_case("protagonist-swap.dll")) {
+            let _ = std::fs::copy(target.join(SWAP_INI), home().join(SWAP).join(SWAP_INI));
+        }
+    }
+}
+
+/// The characters Lucia and Jason can be played as from Sunline (the main cast of Protagonist
+/// Swap's own lists; everyone else is in its in-game menu): the id in its file, English, Arabic.
+pub const LUCIA_AS: [(&str, &str, &str); 6] = [
+    ("lucia", "Lucia (herself)", "لوسيا (نفسها)"),
+    ("mandy", "Mandy", "ماندي"),
+    ("vicki", "Vicki", "فيكي"),
+    ("baelux", "Bae-Luxe", "باي-لوكس"),
+    ("roxy", "Roxy", "روكسي"),
+    ("jason", "Jason", "جيسون"),
+];
+pub const JASON_AS: [(&str, &str, &str); 7] = [
+    ("jason", "Jason (himself)", "جيسون (نفسه)"),
+    ("cal", "Cal", "كال"),
+    ("boobie", "Boobie", "بوبي"),
+    ("drequan", "Dre'Quan", "دريكوان"),
+    ("raul", "Raul", "راؤول"),
+    ("brian", "Brian", "براين"),
+    ("lucia", "Lucia", "لوسيا"),
+];
+
+/// A value from Protagonist Swap's settings file (in Sunline's mods folder).
+pub fn swap_value(key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(home().join(SWAP).join(SWAP_INI)).ok()?;
+    text.lines().filter(|l| !l.trim_start().starts_with(';')).find_map(|l| {
+        let (k, v) = l.split_once('=')?;
+        (k.trim().eq_ignore_ascii_case(key)).then(|| v.trim().to_owned())
+    })
+}
+
+/// Sets values in Protagonist Swap's settings file, keeping the rest of it (its notes, the
+/// values its menu wrote). A character changed here starts at its first look.
+pub fn set_swap(values: &[(&str, &str)]) {
+    let path = home().join(SWAP).join(SWAP_INI);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let mut set = |key: &str, value: &str| {
+        let line = format!("{key} = {value}");
+        match lines.iter().position(|l| !l.trim_start().starts_with(';') && l.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key))) {
+            Some(i) => lines[i] = line,
+            None => lines.push(line),
+        }
+    };
+    for (k, v) in values {
+        if (*k == "lucia" || *k == "jason") && swap_value(k).as_deref() != Some(*v) {
+            set(&format!("{k}_look"), "0");
+        }
+        set(k, v);
+    }
+    let _ = std::fs::create_dir_all(home().join(SWAP));
+    let _ = std::fs::write(&path, lines.join("\r\n") + "\r\n");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn darner_takes_an_asi_as_a_dll() {
+        let name = "mandy-love.asi";
+        let out = format!("{}.dll", name.trim_end_matches(".asi"));
+        assert_eq!(out, "mandy-love.dll");
+    }
+
+    #[test]
+    fn code_and_settings_are_told_apart() {
+        assert!(is_code(Path::new("a.DLL")) && is_code(Path::new("b.asi")) && !is_code(Path::new("c.ini")));
+        assert!(is_setting(Path::new("protagonist-swap.ini")) && !is_setting(Path::new("x.dll")));
+    }
+}

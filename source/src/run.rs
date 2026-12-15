@@ -263,7 +263,12 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
             }
         }
     }
-    run_step(
+    let mods_dir = darner_home().join("mods");
+    let on = crate::mods::place(&mods_dir, &s.mods_on, true);
+    if !on.is_empty() {
+        progress.lock().unwrap().log.push(tr(&l, &format!("Mods: {}", on.join(", ")), &format!("المودات: {}", on.join("، "))));
+    }
+    let ok = run_step(
         &tr(&l, "Preparing shaders and starting the game", "تجهيز الشيدرز وتشغيل اللعبة"),
         &exe,
         &args,
@@ -273,7 +278,9 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
         progress,
         slot,
         ctx,
-    )
+    );
+    crate::mods::take_back(&mods_dir);
+    ok
 }
 
 /// Plays with CNF (larp): `larp.exe run <game> --console … --execute`, the picture settings as
@@ -511,7 +518,12 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         env.insert("SUNLINE_QUIET_HOLD".into(), "1".into());
         progress.lock().unwrap().preload = true;
     }
-    run_step(
+    let mods_dir = exe.parent().map(|d| d.join("mods")).unwrap_or_default();
+    let on = crate::mods::place(&mods_dir, &s.mods_on, false);
+    if !on.is_empty() {
+        progress.lock().unwrap().log.push(tr(&l, &format!("Mods: {}", on.join(", ")), &format!("المودات: {}", on.join("، "))));
+    }
+    let ok = run_step(
         &tr(&l, &format!("{name}: preparing the shaders, then the game"), &format!("{name}: تجهيز الشيدرز ثم اللعبة")),
         &exe,
         &args,
@@ -521,7 +533,9 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         progress,
         slot,
         ctx,
-    )
+    );
+    crate::mods::take_back(&mods_dir);
+    ok
 }
 
 /// Copies a folder and everything in it.

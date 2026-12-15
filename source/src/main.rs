@@ -11,6 +11,7 @@ mod arabic;
 mod cnf_settings;
 mod vodka_settings;
 mod run;
+mod mods;
 use run::*;
 mod single;
 mod summary;
@@ -139,6 +140,8 @@ struct Settings {
     /// Set once "Shaders before the game" has been turned on for this player (Sunline 3.0 b7): from
     /// then on it stays as they choose.
     shaders_first_set: bool,
+    /// The Mods page: each mod's folder name, on or off ([`mods`]).
+    mods_on: BTreeMap<String, bool>,
     /// Vodka's folder (it comes built in the Sunline zip).
     vodka_repo: String,
     /// Vodka's F10 menu choices (`vodka_settings`), written into its own settings.ini.
@@ -216,6 +219,7 @@ impl Default for Settings {
             shaders_first: true,
             // false: a settings file from before b7 lacks the key and takes this, so load() turns it on.
             shaders_first_set: false,
+            mods_on: BTreeMap::new(),
             vodka_repo: here("Vodka"),
             vodka_game: BTreeMap::new(),
             preset_values: None,
@@ -915,6 +919,72 @@ impl App {
                 return;
             }
         });
+    }
+
+    /// The Mods page: a card for each mod with its switch, and its options when it has some.
+    fn mods_card(&mut self, ui: &mut egui::Ui, running: bool) {
+        let l = self.s.lang.clone();
+        let side = text_align(&l);
+        ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
+            ui.heading(RichText::new(tr(&l, "Mods", "المودات")).size(28.0));
+            desc_label(ui, &l, tr_wrap(&l, "A mod that is on goes into the engine's mods folder when you press Play, and comes out when it is off. Nothing in the game folder changes. Mods work on the game's 1.0.2.1 only.", "المود المفعّل ينحط في مجلد مودات المحرك لما تضغط تشغيل، وينشال لما تطفيه. ما يتغير شي في مجلد اللعبة. المودات تشتغل على نسخة اللعبة 1.0.2.1 بس.", 90));
+            ui.add_space(8.0);
+            let mods = mods::list();
+            let mut remove: Option<String> = None;
+            for m in &mods {
+                let swap = m.id == mods::SWAP;
+                let title = if swap { tr(&l, "Protagonist Swap", "تبديل الشخصية") } else { m.id.clone() };
+                card(ui, &title, |ui| {
+                    let mut on = self.s.mods_on.get(&m.id).copied().unwrap_or(false);
+                    row(ui, &l, |ui| {
+                        if toggle(ui, &mut on).changed() {
+                            self.s.mods_on.insert(m.id.clone(), on);
+                        }
+                        ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
+                    });
+                    if swap {
+                        desc_label(ui, &l, tr_wrap(&l, "Lucia or Jason plays as another story character, in missions and cutscenes too (by Sweet-Victory). More characters and looks in its menu in the game: F5. Before turning it off for good: turn it off, load your save and save again, so the leads get their own looks back.", "لوسيا أو جيسون يصير شخصية ثانية من القصة، حتى في المهام والمشاهد (من Sweet-Victory). شخصيات ولبس أكثر من قائمته داخل اللعبة: F5. قبل ما تطفيه نهائيًا: طفّه، وحمّل حفظك واحفظ، عشان يرجع لكل شخصية شكلها.", 80));
+                        ui.add_space(4.0);
+                        for (key, en, ar, list) in [("lucia", "Lucia plays as", "لوسيا تصير", &mods::LUCIA_AS[..]), ("jason", "Jason plays as", "جيسون يصير", &mods::JASON_AS[..])] {
+                            let now = mods::swap_value(key).unwrap_or_else(|| key.to_owned());
+                            let shown = list.iter().find(|c| c.0 == now).map(|c| tr(&l, c.1, c.2)).unwrap_or_else(|| now.clone());
+                            row(ui, &l, |ui| {
+                                opt_label(ui, tr(&l, en, ar));
+                                egui::ComboBox::from_id_salt(("swap", key)).selected_text(shown).width(180.0).show_ui(ui, |ui| {
+                                    for c in list {
+                                        if ui.selectable_label(now == c.0, tr(&l, c.1, c.2)).clicked() {
+                                            mods::set_swap(&[(key, c.0)]);
+                                        }
+                                    }
+                                });
+                            });
+                        }
+                    } else {
+                        let names: Vec<String> = m.files.iter().filter_map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
+                        desc_label(ui, &l, format!("{}: {}", tr(&l, "Files", "الملفات"), names.join(", ")));
+                        if ui.button(tr(&l, "Remove this mod", "إزالة المود")).clicked() {
+                            remove = Some(m.id.clone());
+                        }
+                    }
+                });
+                ui.add_space(6.0);
+            }
+            if let Some(id) = remove {
+                if mods::remove(&id).is_ok() {
+                    self.s.mods_on.remove(&id);
+                }
+            }
+            card(ui, &tr(&l, "Add a mod", "إضافة مود"), |ui| {
+                desc_label(ui, &l, tr_wrap(&l, "A mod that is one .dll or .asi file for the game's 1.0.2.1. It gets a switch above, off at first. A mod is a program that runs with the game: add only one from a source you trust.", "مود عبارة عن ملف واحد .dll أو .asi لنسخة اللعبة 1.0.2.1. ينضاف فوق بسلايدر، ويكون مطفي في البداية. المود برنامج يشتغل مع اللعبة: لا تضيف إلا من مصدر تثق فيه.", 80));
+                if ui.button(tr(&l, "Choose the mod's file…", "اختر ملف المود…")).clicked() {
+                    if let Some(p) = rfd::FileDialog::new().add_filter("Mod", &["dll", "asi"]).pick_file() {
+                        if let Ok(id) = mods::add(&p) {
+                            self.s.mods_on.entry(id).or_insert(false);
+                        }
+                    }
+                }
+            });
+        }));
     }
 
     fn startup(&mut self, ui: &mut egui::Ui) {
@@ -1687,6 +1757,7 @@ impl App {
                         (Page::Home, "🏠", "Home", "الرئيسية"),
                         (Page::Game, "🖥", "Graphics", "الرسوم والأداء"),
                         (Page::Arabic, "🌐", "Arabic translation", "التعريب"),
+                        (Page::Mods, "🧩", "Mods", "المودات"),
                         (Page::Advanced, "⚙", "Settings", "الإعدادات"),
                         (Page::Diagnostics, "🔍", "Diagnostics", "التشخيص"),
                     ] {
@@ -2793,6 +2864,23 @@ fn preset_slider(ui: &mut egui::Ui, l: &str, on: Option<Preset>, best: Option<Pr
     picked
 }
 
+/// An on/off switch that slides.
+fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
+    let size = egui::vec2(46.0, 24.0);
+    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    let t = ui.ctx().animate_bool_responsive(response.id, *on);
+    let radius = rect.height() / 2.0;
+    let fill = if *on { SUNSET_ACTION } else { Color32::from_rgb(60, 48, 80) };
+    ui.painter().rect(rect, radius, fill, Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102)));
+    let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), t);
+    ui.painter().circle_filled(egui::pos2(x, rect.center().y), radius - 3.0, Color32::WHITE);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 fn chip(ui: &mut egui::Ui, text: String, on: bool, width: f32) -> egui::Response {
     let text = RichText::new(text).strong().color(if on { SUNSET_BG } else { Color32::from_rgb(232, 222, 240) });
     let button = egui::Button::new(text)
@@ -3095,6 +3183,8 @@ impl eframe::App for App {
                 self.diagnostics(ui, running);
             } else if self.page == Page::Arabic {
                 self.arabic_card(ui, running, ctx);
+            } else if self.page == Page::Mods {
+                self.mods_card(ui, running);
             } else {
             {
                 let lang = self.s.lang.clone();
