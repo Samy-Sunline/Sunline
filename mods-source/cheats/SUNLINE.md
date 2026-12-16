@@ -1,0 +1,22 @@
+# The cheats, as Sunline uses them (the Cheats page)
+
+| What | Source | Commit |
+|---|---|---|
+| `mods\cheats\Kerosene.asi` and `mods\cheats\Kerosene\` (its `data` folder) | https://github.com/ACDevkit/Kerosene (MIT), 0.13.0 | `04aca3f` |
+| `mods\cheats\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), branch `larp-support`, 0.10.1 (the one Kerosene's own zip ships) | `ca9eadf` |
+
+Both are built unchanged on Linux with clang-cl and the MSVC runtime and Windows SDK from `xwin splat`:
+
+```
+make -C Kerosene XWIN=/path/to/xwin EXTRA_CXXFLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
+cmake -S vicehook -B vh -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=../vimp/clangcl.cmake && ninja -C vh ViceHook
+```
+
+(`_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH`: clang 18 with that MSVC runtime, as for VI:MP's client.)
+
+At Play, with the Cheats page on, `ViceHook.dll` and `Kerosene.asi` go into Vodka 2.0's mods folder like any mod,
+and the `Kerosene` data folder beside them (Kerosene keeps its settings, `Kerosene\settings.ini`, there). Sunline
+sets in that file `update_check=0` (no update check: Sunline downloads only its own things) and the page's switches
+as Kerosene's "Remember Options" keys (`remember.<page>.<row>=1`), which Kerosene turns back on by itself 5 s after
+the player is in control; the money amounts are its Cash Amount and BuckMe Amount lists, set in the game with Set Cash
+or Set BuckMe. Online, the cheats stay out (VI:MP brings its own ViceHook).

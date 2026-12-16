@@ -4,6 +4,7 @@ pub enum Page {
     Game,
     Arabic,
     Mods,
+    Cheats,
     Online,
     Advanced,
     Setup,

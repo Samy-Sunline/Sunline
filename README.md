@@ -53,6 +53,9 @@ with no game settings saved yet starts with Arabic chosen, dialogue subtitles on
 on the same page). All three engines run the translated game.
 
 ## Online
+The **Cheats** page (under Mods) puts Kerosene into the game (its menu: F4) and turns on, at each start, the cheats
+picked there: never dies, infinite fuel and ammo, no police, money that never goes down. Story only.
+
 Hosting also gives a **Steam code**: friends type it in Join and play through Steam's relays, with no port to open
 (Steam open and signed in for everyone).
 
@@ -134,6 +137,8 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 **التعريب:** صفحة **التعريب** تثبّت تعريب Kindiboy الكامل (enmaworld.com) من مصدر المشروع نفسه بعد التحقق منه،
 والفيديوهات المترجمة اختيارية. ومع التعريب، المحرك اللي ما عنده إعدادات محفوظة يبدأ بالعربي مع ترجمة الحوارات
 واسم المتحدث. يعمل مع المحركات الثلاثة.
+
+**الغش:** صفحة تحت المودات تضع Kerosene في اللعبة (قائمته: F4)، وتشغّل عند كل بداية ما تختاره: لا يموت، بنزين وذخيرة لا تنتهي، لا شرطة، وفلوس لا تنقص. للقصة فقط.
 
 **عبر Steam:** تعطيك الاستضافة أيضًا كود Steam، يكتبه أصدقاؤك في الانضمام ويلعبون عبر خوادم Steam الوسيطة بلا منفذ تفتحه (يلزم أن يكون Steam مفتوحًا ومسجّل الدخول عند الجميع).
 

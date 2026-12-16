@@ -41,6 +41,116 @@ pub fn set_tpfov_scale(v: &str) {
 /// The list of the files Sunline put into an engine's mods folder.
 const PLACED: &str = "sunline-mods.txt";
 
+/// The cheats (the Cheats page): Kerosene (ACDevkit, MIT) on ViceHook 0.10.1, both built from source, in
+/// `mods\cheats` with Kerosene's data in `mods\cheats\Kerosene`. Not on the Mods page.
+pub const CHEATS: &str = "cheats";
+/// Kerosene's switches the Cheats page sets: its "Remember Options" keys in its settings.ini, which it
+/// turns back on by itself 5 s after the player is in control. (key, English, Arabic)
+pub const CHEAT_SWITCHES: [(&str, &str, &str); 6] = [
+    ("remember.player.God Mode", "Never dies (God Mode)", "لا يموت"),
+    ("remember.vehicle_options.Infinite Fuel", "Infinite fuel", "بنزين لا ينتهي"),
+    ("remember.ammo.Infinite Ammo", "Infinite ammo", "ذخيرة لا تنتهي"),
+    ("remember.player.Never Wanted", "No police", "لا شرطة"),
+    ("remember.Cash & Bank.Lock Cash", "Cash never goes down", "الكاش لا ينقص"),
+    ("remember.Cash & Bank.Lock BuckMe", "Bank (BuckMe) never goes down", "رصيد البنك لا ينقص"),
+];
+/// Kerosene's amounts (its Cash Amount and BuckMe Amount lists): pocket cash stops at $20,000.
+pub const CASH_STEPS: [i64; 6] = [1000, 2500, 5000, 10000, 15000, 20000];
+pub const BANK_STEPS: [i64; 10] = [1000, 5000, 15000, 50000, 100000, 500000, 1000000, 10000000, 100000000, 999999999];
+const CASH_KEY: &str = "remember.Cash & Bank.Cash Amount";
+const BANK_KEY: &str = "remember.Cash & Bank.BuckMe Amount";
+
+/// Kerosene's way of writing an amount: $20,000.
+pub fn money(v: i64) -> String {
+    let d = v.to_string();
+    let mut out = String::new();
+    for (i, c) in d.chars().enumerate() {
+        if i > 0 && (d.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    format!("${out}")
+}
+
+/// Kerosene's settings in an engine's mods folder (it keeps them beside itself, in Kerosene\).
+fn cheats_ini(target: &Path) -> PathBuf {
+    target.join("Kerosene").join("settings.ini")
+}
+
+fn ini_read(path: &Path) -> Vec<(String, String)> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| l.split_once('=').map(|(k, v)| (k.to_owned(), v.trim().to_owned())))
+        .collect()
+}
+
+/// Sets keys in Kerosene's settings.ini (the game is closed: Kerosene writes it while it runs).
+fn ini_set(path: &Path, values: &[(&str, String)]) {
+    let mut kv = ini_read(path);
+    for (k, v) in values {
+        match kv.iter_mut().find(|(x, _)| x == k) {
+            Some(e) => e.1 = v.clone(),
+            None => kv.push(((*k).to_owned(), v.clone())),
+        }
+    }
+    if let Some(d) = path.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let mut out = String::from("# Kerosene settings (written by the menu; safe to edit while the game is closed)\n");
+    for (k, v) in kv {
+        out += &format!("{k}={v}\n");
+    }
+    let _ = std::fs::write(path, out);
+}
+
+/// Whether a cheat is on in Kerosene's settings of that mods folder.
+pub fn cheat_on(target: &Path, key: &str) -> bool {
+    ini_read(&cheats_ini(target)).iter().any(|(k, v)| k == key && v == "1")
+}
+
+pub fn set_cheat(target: &Path, key: &str, on: bool) {
+    let mut v = vec![(key, if on { "1" } else { "0" }.to_owned())];
+    // The money rows are Kerosene's "experimental" ones: restored only with Experimental Options on.
+    if on && key.contains("Cash & Bank") {
+        v.push(("experimental", "1".to_owned()));
+    }
+    ini_set(&cheats_ini(target), &v);
+}
+
+/// The amount picked in Kerosene's Cash Amount (`bank` false) or BuckMe Amount list: its index.
+pub fn cheat_amount(target: &Path, bank: bool) -> usize {
+    let key = if bank { BANK_KEY } else { CASH_KEY };
+    ini_read(&cheats_ini(target)).iter().find(|(k, _)| k == key).and_then(|(_, v)| v.split('|').next()?.parse().ok()).unwrap_or(0)
+}
+
+pub fn set_cheat_amount(target: &Path, bank: bool, i: usize) {
+    let (key, steps): (&str, &[i64]) = if bank { (BANK_KEY, &BANK_STEPS) } else { (CASH_KEY, &CASH_STEPS) };
+    let Some(&a) = steps.get(i) else { return };
+    ini_set(&cheats_ini(target), &[(key, format!("{i}|{}", money(a))), ("experimental", "1".to_owned())]);
+}
+
+/// Kerosene's data beside it in the engine's mods folder (catalogues, pictures): Sunline's copy over it,
+/// its own files (settings, saved outfits...) left alone; and no update check (Sunline downloads only its
+/// own things).
+fn place_cheats_data(target: &Path) {
+    fn copy_tree(from: &Path, to: &Path) {
+        let _ = std::fs::create_dir_all(to);
+        for e in std::fs::read_dir(from).into_iter().flatten().flatten() {
+            let (f, t) = (e.path(), to.join(e.file_name()));
+            if f.is_dir() {
+                copy_tree(&f, &t);
+            } else if t.metadata().map(|m| m.len()).ok() != f.metadata().map(|m| m.len()).ok() {
+                let _ = std::fs::copy(&f, &t);
+            }
+        }
+    }
+    copy_tree(&home().join(CHEATS).join("Kerosene"), &target.join("Kerosene"));
+    ini_set(&cheats_ini(target), &[("update_check", "0".to_owned()), ("remember_options", "1".to_owned())]);
+}
+
 /// A mod: its folder's name (also its name on the page) and its files.
 pub struct Mod {
     pub id: String,
@@ -146,6 +256,9 @@ pub fn place(target: &Path, on: &BTreeMap<String, bool>, darner: bool) -> Vec<St
         }
     }
     let _ = std::fs::write(&listed, placed.join("\r\n"));
+    if names.iter().any(|n| n == CHEATS) {
+        place_cheats_data(target);
+    }
     names
 }
 

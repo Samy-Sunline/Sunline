@@ -1003,6 +1003,68 @@ impl App {
         });
     }
 
+    /// The Cheats page: Kerosene (its full menu in the game: F4) on or off, and the cheats it turns on by
+    /// itself at each start.
+    fn cheats_card(&mut self, ui: &mut egui::Ui, running: bool) {
+        let l = self.s.lang.clone();
+        let warn = Color32::from_rgb(255, 190, 120);
+        let target = self.s.vodka_dir().join("target").join("release").join("mods");
+        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| ui.add_enabled_ui(!running, |ui| {
+            ui.heading(RichText::new(tr(&l, "Cheats", "الغش")).size(28.0));
+            if !mods::home().join(mods::CHEATS).join("Kerosene.asi").is_file() {
+                ui.label(RichText::new(tr(&l, "The cheat files are not in Sunline's mods folder: download Sunline again and extract all of it.", "ملفات الغش غير موجودة في مجلد مودات Sunline: نزّل Sunline من جديد وفك الملف كاملًا.")).color(warn));
+                return;
+            }
+            card(ui, &tr(&l, "Cheats menu", "قائمة الغش"), |ui| {
+                let mut on = self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false);
+                row(ui, &l, |ui| {
+                    if toggle(ui, &mut on).changed() {
+                        self.s.mods_on.insert(mods::CHEATS.to_owned(), on);
+                    }
+                    ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
+                });
+                desc_label(ui, &l, tr_wrap(&l, "Kerosene (by ACDevkit, MIT): its whole menu opens in the game with F4. The cheats below turn on by themselves about 5 seconds after you are in control. Story only: they are off when you play online.", "Kerosene (من ACDevkit، رخصة MIT): تفتح قائمته الكاملة داخل اللعبة بـ F4. الخيارات أدناه تعمل وحدها بعد نحو 5 ثوانٍ من تحكمك بالشخصية. للقصة فقط: تتعطل عند اللعب أونلاين.", 80));
+            });
+            let on = self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false);
+            ui.add_space(6.0);
+            ui.add_enabled_ui(on, |ui| {
+                card(ui, &tr(&l, "At each start", "عند كل تشغيل"), |ui| {
+                    for (key, en, ar) in mods::CHEAT_SWITCHES {
+                        let mut v = mods::cheat_on(&target, key);
+                        row(ui, &l, |ui| {
+                            if toggle(ui, &mut v).changed() {
+                                mods::set_cheat(&target, key, v);
+                            }
+                            ui.label(tr(&l, en, ar));
+                        });
+                    }
+                    desc_label(ui, &l, tr_wrap(&l, "Changes made in the game's menu (F4) are kept too, and show here.", "ما تغيّره من قائمة اللعبة (F4) يُحفظ أيضًا ويظهر هنا.", 80));
+                });
+                ui.add_space(6.0);
+                card(ui, &tr(&l, "Money", "الفلوس"), |ui| {
+                    for (bank, en, ar, steps) in [(false, "Cash (in your pocket: up to $20,000)", "الكاش (في جيبك: حتى 20,000$)", &mods::CASH_STEPS[..]), (true, "Bank (BuckMe)", "البنك (BuckMe)", &mods::BANK_STEPS[..])] {
+                        let i = mods::cheat_amount(&target, bank).min(steps.len() - 1);
+                        let mut pick = i;
+                        row(ui, &l, |ui| {
+                            opt_label(ui, tr(&l, en, ar));
+                            egui::ComboBox::from_id_salt(if bank { "cheat_bank" } else { "cheat_cash" })
+                                .selected_text(mods::money(steps[i]))
+                                .show_ui(ui, |ui| {
+                                    for (k, a) in steps.iter().enumerate() {
+                                        ui.selectable_value(&mut pick, k, mods::money(*a));
+                                    }
+                                });
+                        });
+                        if pick != i {
+                            mods::set_cheat_amount(&target, bank, pick);
+                        }
+                    }
+                    desc_label(ui, &l, tr_wrap(&l, "To get it, in the game: F4 → Player → Cash & Bank → Set Cash (or Set BuckMe). The amount chosen here is already picked there. Then \"never goes down\" above keeps it.", "للحصول عليه داخل اللعبة: F4 ← Player ← Cash & Bank ← Set Cash (أو Set BuckMe). المبلغ الذي تختاره هنا يكون محددًا هناك. ثم يبقيه خيار «لا ينقص» في الأعلى.", 80));
+                });
+            });
+        }));
+    }
+
     /// The Mods page: a card for each mod with its switch, and its options when it has some.
     fn mods_card(&mut self, ui: &mut egui::Ui, running: bool, ctx: &egui::Context) {
         let l = self.s.lang.clone();
@@ -1011,7 +1073,7 @@ impl App {
             ui.heading(RichText::new(tr(&l, "Mods", "المودات")).size(28.0));
             desc_label(ui, &l, tr_wrap(&l, "A mod that is on goes into the engine's mods folder when you press Play, and comes out when it is off. Nothing in the game folder changes. Mods work on the game's 1.0.2.1 only.", "يُوضع المود المفعّل في مجلد مودات المحرك عند الضغط على «تشغيل»، ويُزال عند تعطيله، ولا يتغير شيء في مجلد اللعبة. تعمل المودات على نسخة اللعبة 1.0.2.1 فقط.", 90));
             ui.add_space(8.0);
-            let mods = mods::list();
+            let mods: Vec<mods::Mod> = mods::list().into_iter().filter(|m| m.id != mods::CHEATS).collect();
             let mut remove: Option<String> = None;
             for m in &mods {
                 let swap = m.id == mods::SWAP;
@@ -2373,6 +2435,7 @@ impl App {
                         (Page::Game, "🖥", "Graphics", "الرسوم والأداء"),
                         (Page::Arabic, "🌐", "Arabic translation", "التعريب"),
                         (Page::Mods, "🔧", "Mods", "المودات"),
+                        (Page::Cheats, "⚡", "Cheats", "الغش"),
                         (Page::Online, "🎮", "Online", "أونلاين"),
                         (Page::Advanced, "⚙", "Settings", "الإعدادات"),
                         (Page::Diagnostics, "🔍", "Diagnostics", "التشخيص"),
@@ -3801,6 +3864,8 @@ impl eframe::App for App {
                 self.arabic_card(ui, running, ctx);
             } else if self.page == Page::Mods {
                 self.mods_card(ui, running, ctx);
+            } else if self.page == Page::Cheats {
+                self.cheats_card(ui, running);
             } else if self.page == Page::Online {
                 self.online_card(ui, running, ctx);
             } else {

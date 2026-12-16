@@ -59,4 +59,10 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    Sunline.exe uses to carry the online game through Steam's relays (as app 480, Spacewar). Steam itself is not
    included: each player runs their own.
 
+12. Cheats (the Cheats page): Kerosene 0.13.0 (ACDevkit and the Kerosene contributors, https://github.com/ACDevkit/Kerosene,
+   commit 04aca3f), MIT: mods\cheats\Kerosene.asi and its data in mods\cheats\Kerosene; ViceHook 0.10.1 (Ethan Aldrich
+   and contributors, https://github.com/ACDevkit/vicehook, branch larp-support, commit ca9eadf), MIT, with MinHook
+   (BSD-2-Clause) and the other material its NOTICE lists: mods\cheats\ViceHook.dll. Built from their source
+   (mods-source\cheats\SUNLINE.md); their licences are in mods\cheats\licenses\.
+
 Sunline is GPL-3.0-or-later (LICENSE). No game files are included.

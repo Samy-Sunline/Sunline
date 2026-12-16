@@ -544,7 +544,15 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         progress.lock().unwrap().preload = true;
     }
     let mods_dir = exe.parent().map(|d| d.join("mods")).unwrap_or_default();
-    let mut on = crate::mods::place(&mods_dir, &s.mods_on, false);
+    // Online: no cheats (VI:MP brings its own ViceHook, and the others play fair).
+    let mut mods_on = s.mods_on.clone();
+    if !s.online_server.is_empty() {
+        mods_on.remove(crate::mods::CHEATS);
+    }
+    let mut on = crate::mods::place(&mods_dir, &mods_on, false);
+    if let Some(c) = on.iter_mut().find(|n| *n == crate::mods::CHEATS) {
+        *c = tr(&l, "Cheats (F4)", "الغش (F4)");
+    }
     if vodka && crate::voice::place(&mods_dir, s.voice_on) {
         on.push(tr(&l, "Mandy's voice", "صوت ماندي"));
     }
