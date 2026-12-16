@@ -27,5 +27,5 @@ or Set BuckMe. Online, the cheats stay out (VI:MP brings its own ViceHook).
 ## Arabic menu and pad shortcut
 
 - `kerosene-arabic-menu.patch`: adds the language `ar-SA` (العربية) and opens the menu with L1+R1+L3+R3 held together on a pad, besides the usual key and pad combo.
-- `ar-SA.ini`: the Arabic text (Modern Standard Arabic) for about 4,000 menu titles, buttons and short lines. It goes in `Kerosene\locales\`. Long descriptions and game names (clothes, vehicles, people) are still English.
+- `ar-SA.ini`: the Arabic text (Modern Standard Arabic) for about 4,000 menu titles, buttons and short lines. It goes in `Kerosene\locales\`. All 4,681 menu texts, long descriptions included. Game names (clothes, vehicles, people) are still English.
 - Sunline sets `language=ar-SA` in Kerosene's settings.ini when Sunline is in Arabic.
