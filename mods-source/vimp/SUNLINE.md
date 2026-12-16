@@ -12,10 +12,10 @@ answers who is in the lobby, who is in the game, and the host's choices (`sets s
 
 | What | Source | Commit |
 |---|---|---|
-| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `01821579a4fb61062acefdc7f89b37e78bf31b30` (0.3.2) |
+| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `d1aa1e666ecfe6b06a3894418bf9e6db90375209` (0.3.3) |
 | `online\client\vimp.asi` | VI:MP, `client` (C++), with `sunline-brand.patch` | the same |
 | `online\client\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), with VI:MP's `third_party/vicehook-patches` | `a204bbbc2bf056a11dd3f5813e0d8736288297d9` (the one VI:MP's `release.yml` pins) |
-| `online\server\resources\` | VI:MP's `testdata/example/resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | the same |
+| `online\server\resources\` | VI:MP's `server-data` submodule (https://github.com/VI-MP/server-data, GPL-3.0), its `resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | `669a55cdc701eb97b4a2fbe978aaff402ed38c52` |
 | `online\client\vimp.ini` | VI:MP's `client/vimp.ini.example` with `log_upload=0` and `log_upload_previous=0` (no log is sent to a server) | the same |
 
 Sunline writes `online\server\server.cfg` at each start of hosting (`source/src/online.rs`): port 7788 on UDP and
@@ -60,3 +60,14 @@ finish some of ViceHook's files), libopus without its SSE4.1 and AVX2 paths (cla
 not), and `__movsb` from `shim.c`. The code is the same.
 
 Vodka 0.7.5 leaves the `.asi` files beside ViceHook to ViceHook (its `ASI_HOSTS`), so `vimp.asi` is loaded once.
+
+The server comes out as `vimp-server.exe` and is renamed `sunline-server.exe`. The client is built without its
+optional JavaScript (V8) and C# (.NET) script support (VI:MP's own defaults, `VIMP_JS` and `VIMP_CSHARP` off):
+resources in Lua work; a public server whose resources need those runtimes does not load them.
+
+## Public servers
+
+The Online page's "Public servers" tab reads VI:MP's public list, `https://masterlist.vimp.app/servers` (names,
+addresses, player counts, versions), with Windows' own curl, only when that tab is opened or refreshed. Joining
+one gives the client the same `VIMP_*` values as joining a friend, with no lobby (that is only on Sunline's own
+server). Sunline's own server stays off that list.

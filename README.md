@@ -52,6 +52,9 @@ with no game settings saved yet starts with Arabic chosen, dialogue subtitles on
 on the same page). All three engines run the translated game.
 
 ## Online
+The Online page's **Public servers** tab lists the servers open now on VI:MP's public list and joins one in a click,
+with no port to open.
+
 The **Online** page plays with friends (Sunline online, built from the source of VI:MP, the GTA VI multiplayer). One of you
 hosts: Sunline starts the server hidden on that PC while it is open, asks the router to open port 7788 (UPnP) and
 shows the address to send. The others type that address and press **Join and play**. The game plays through Vodka
@@ -127,6 +130,8 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 **التعريب:** صفحة **التعريب** تثبّت تعريب Kindiboy الكامل (enmaworld.com) من مصدر المشروع نفسه بعد التحقق منه،
 والفيديوهات المترجمة اختيارية. ومع التعريب، المحرك اللي ما عنده إعدادات محفوظة يبدأ بالعربي مع ترجمة الحوارات
 واسم المتحدث. يعمل مع المحركات الثلاثة.
+
+**سيرفرات عامة:** تبويب في صفحة أونلاين يعرض السيرفرات المفتوحة الآن في قائمة VI:MP العامة، وتدخل أحدها بضغطة، بلا منفذ تفتحه.
 
 **أونلاين:** صفحة **أونلاين** تلعب فيها مع ربعك (أونلاين Sunline، مبني من مصدر VI:MP لمود اللعب الجماعي). واحد يستضيف:
 Sunline يشغّل السيرفر مخفي على جهازه طول ما هو مفتوح، ويطلب من الراوتر يفتح المنفذ 7788 (UPnP)، ويعرض العنوان اللي

@@ -842,6 +842,7 @@ struct App {
     /// The Online page's tab (0 host, 1 join), the lobby this Sunline is in, a new save's name.
     online_tab: u8,
     lobby: Option<online::Lobby>,
+    public: Arc<Mutex<online::PublicList>>,
     new_save: String,
     voice_looked: bool,
     update: update::Job,
@@ -905,6 +906,7 @@ impl App {
             arabic: Arc::new(Mutex::new(arabic::Job::default())),
             voice: Arc::new(Mutex::new(voice::Job::default())),
             online: Arc::new(Mutex::new(online::Host::default())),
+            public: Arc::new(Mutex::new(online::PublicList::Idle)),
             online_note: String::new(),
             online_tab: 0,
             lobby: None,
@@ -1203,17 +1205,24 @@ impl App {
             // Host or Join.
             ui.add_enabled_ui(!hosting && !in_lobby, |ui| {
                 row(ui, &l, |ui| {
-                    let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-                    if chip(ui, tr(&l, "🖥 Host", "استضافة 🖥"), self.online_tab == 0, half).clicked() {
+                    let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
+                    if chip(ui, tr(&l, "🖥 Host", "استضافة 🖥"), self.online_tab == 0, third).clicked() {
                         self.online_tab = 0;
                     }
-                    if chip(ui, tr(&l, "🔗 Join", "انضمام 🔗"), self.online_tab == 1, half).clicked() {
+                    if chip(ui, tr(&l, "🔗 Join", "انضمام 🔗"), self.online_tab == 1, third).clicked() {
                         self.online_tab = 1;
+                    }
+                    if chip(ui, tr(&l, "🌐 Public servers", "سيرفرات عامة 🌐"), self.online_tab == 2, third).clicked() {
+                        self.online_tab = 2;
+                        if matches!(*self.public.lock().unwrap(), online::PublicList::Idle | online::PublicList::Failed(_)) {
+                            online::public_fetch(&self.public, ui.ctx());
+                        }
                     }
                 });
             });
             ui.add_space(6.0);
             let (mut start_host, mut stop_host, mut play_here, mut join, mut leave, mut play_joined) = (false, false, false, false, false, false);
+            let mut play_public: Option<String> = None;
             if self.online_tab == 0 {
                 card(ui, &tr(&l, "How you play", "طريقة اللعب"), |ui| {
                     ui.add_enabled_ui(!hosting, |ui| {
@@ -1291,6 +1300,49 @@ impl App {
                                 stop_host = true;
                             }
                         });
+                    }
+                });
+            } else if self.online_tab == 2 {
+                let list = self.public.lock().unwrap().clone();
+                let named = !self.s.online_name.trim().is_empty();
+                card(ui, &tr(&l, "Public servers", "سيرفرات عامة"), |ui| {
+                    desc_label(ui, &l, tr_wrap(&l, "Servers open now on VI:MP's public list. You join them directly, with no lobby and no port to open. A 🔒 server needs its password in the password box above.", "سيرفرات مفتوحة الآن في قائمة VI:MP العامة. تدخلها مباشرة، بلا غرفة انتظار ولا منفذ تفتحه. السيرفر الذي عليه 🔒 يحتاج كلمة سره في خانة كلمة السر في الأعلى.", 80));
+                    if !named {
+                        ui.label(RichText::new(tr(&l, "Write your name above first.", "اكتب اسمك في الأعلى أولًا.")).color(warn));
+                    }
+                    match &list {
+                        online::PublicList::Idle | online::PublicList::Loading => {
+                            row(ui, &l, |ui| {
+                                ui.spinner();
+                                ui.label(tr(&l, "Reading the list…", "جارٍ قراءة القائمة…"));
+                            });
+                        }
+                        online::PublicList::Failed(e) => {
+                            ui.label(RichText::new(format!("{} ({e})", tr(&l, "The list could not be read.", "تعذّرت قراءة القائمة."))).color(warn));
+                        }
+                        online::PublicList::Done(servers) => {
+                            if servers.is_empty() {
+                                ui.label(tr(&l, "No server is open now.", "لا يوجد سيرفر مفتوح الآن."));
+                            }
+                            egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                                for sv in servers {
+                                    row(ui, &l, |ui| {
+                                        if ui.add_enabled(named, egui::Button::new(tr(&l, "▶ Join", "▶ ادخل"))).clicked() {
+                                            play_public = Some(sv.addr.clone());
+                                        }
+                                        let lock = if sv.locked { "🔒 " } else { "" };
+                                        ui.label(RichText::new(format!("{lock}{}", sv.name)).strong());
+                                        ui.label(RichText::new(tr(&l, &format!("{} / {} players", sv.players, sv.max), &format!("{} من {} لاعبين", sv.players, sv.max))).color(Color32::GRAY));
+                                        if sv.version != online::VERSION {
+                                            ui.label(RichText::new(tr(&l, &format!("version {}", sv.version), &format!("الإصدار {}", sv.version))).color(Color32::GRAY));
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                    }
+                    if ui.button(tr(&l, "⟳ Refresh", "⟳ تحديث")).clicked() {
+                        online::public_fetch(&self.public, ui.ctx());
                     }
                 });
             } else {
@@ -1431,6 +1483,10 @@ impl App {
             if play_here {
                 let (story, police) = (self.s.online_story, self.s.online_story || self.s.online_police);
                 self.play_online(format!("127.0.0.1:{}", online::PORT), story, police, ctx);
+            }
+            if let Some(to) = play_public {
+                self.lobby = None;
+                self.play_online(to, false, false, ctx);
             }
             if play_joined {
                 let v = self.lobby.as_ref().map(|lb| lb.view.lock().unwrap().clone()).unwrap_or_default();

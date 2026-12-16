@@ -40,7 +40,7 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
 
 7. SDL3 (zlib licence), Vodka2\target\release\SDL3.dll and sdl3-license.txt, from libsdl-org/SDL release 3.4.20.
 
-9. Online (the Online page): VI:MP (https://github.com/VI-MP/VI-MP, commit 0182157), GPL-3.0-or-later:
+9. Online (the Online page): VI:MP (https://github.com/VI-MP/VI-MP, commit d1aa1e6, 0.3.3; its resources from https://github.com/VI-MP/server-data, commit 669a55c), GPL-3.0-or-later:
    online\sunline-server.exe, online\client\vimp.asi and vimp.ini, and online\server\resources (its example
    server's resources), built from its source with the name changed to Sunline in the game and the server's
    file name (mods-source\vimp\sunline-brand.patch), as mods-source\vimp\SUNLINE.md says. ViceHook (Ethan Aldrich;

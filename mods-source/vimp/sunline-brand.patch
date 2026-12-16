@@ -1,5 +1,5 @@
 diff --git a/client/console.h b/client/console.h
-index f09a85c..8df657a 100644
+index 157e5aa..ba8aaa6 100644
 --- a/client/console.h
 +++ b/client/console.h
 @@ -56,7 +56,7 @@ std::vector<Setting>& settingsList() {
@@ -11,7 +11,7 @@ index f09a85c..8df657a 100644
      };
      return s;
  }
-@@ -423,7 +423,7 @@ void load() {
+@@ -426,7 +426,7 @@ void load() {
      // F8 is VODKA's vehicle camera (and F5-F10 the layer's): the layer must not see the console's key.
      if (g_enabled && g_key >= VK_F1 && g_key <= VK_F24) keyfilter::g_extra.push_back(g_key);
      logf("console: %s on %s (console=0: none)", g_enabled ? "on" : "off", k.c_str());
@@ -21,23 +21,23 @@ index f09a85c..8df657a 100644
  
  // ---- every tick: the lines typed (natives work here) ----------------------------------------------------------
 diff --git a/client/settings.h b/client/settings.h
-index adbdbf6..b967f20 100644
+index fd00426..dd03952 100644
 --- a/client/settings.h
 +++ b/client/settings.h
-@@ -315,7 +315,7 @@ std::vector<Opt>& opts() {
+@@ -311,7 +311,7 @@ std::vector<Opt>& opts() {
      o.push_back(toggle("disable_phone", "Interface", "Game phone off",
                         "On: the game's phone does not open (INPUT_PHONE disabled, and the T key kept from the game).",
                         &g_phoneOff));
 -    o.push_back(number("ui_scale", "Interface", "Interface size", "Everything VI:MP draws, bigger or smaller.", &ui::s.scale,
 +    o.push_back(number("ui_scale", "Interface", "Interface size", "Everything Sunline online draws, bigger or smaller.", &ui::s.scale,
                         numbers({0.75f, 0.9f, 1, 1.1f, 1.25f, 1.5f}, percent)));
-     o.push_back(toggle("voice", "Voice", "Voice chat", "Off: you neither hear nor are heard.", &g_cfg.voice, [](bool on) {
-         if (on && !g_voiceOn) voiceStart();
+     {
+         // The player's own switch; voiceFollowResources opens the microphone within a second, if a resource uses voice.
 diff --git a/client/ui_kit.h b/client/ui_kit.h
-index b4e21c6..683aa42 100644
+index b60dc6b..835ff5c 100644
 --- a/client/ui_kit.h
 +++ b/client/ui_kit.h
-@@ -355,57 +355,17 @@ inline void dot(float cx, float cy, float d, uint32_t rgb, float a = 1.0f) {
+@@ -368,57 +368,17 @@ inline void dot(float cx, float cy, float d, uint32_t rgb, float a = 1.0f) {
      slant(cx - d / 2 - lean(d) / 2, cy - d / 2, d + lean(d), d, rgb, a);
  }
  
@@ -100,10 +100,10 @@ index b4e21c6..683aa42 100644
  
  // ---- what the interface shows -------------------------------------------------------------------------------
 diff --git a/client/vimp.cpp b/client/vimp.cpp
-index c5f54d3..3fec062 100644
+index cf17579..b56ea64 100644
 --- a/client/vimp.cpp
 +++ b/client/vimp.cpp
-@@ -5252,7 +5252,7 @@ void drawDebug(Ped me, uint64_t now) {
+@@ -6166,7 +6166,7 @@ void drawDebug(Ped me, uint64_t now) {
      drawRect(0.005f, 0.04f, 0.50f, 0.021f * rows + 0.01f, 0x000000A8u);
      float y = 0.045f;
      char b[320];
@@ -112,7 +112,7 @@ index c5f54d3..3fec062 100644
               g_cfg.server.c_str(), g_clock.rttMs, g_clock.have ? "ok" : "not synced", follow::name(g_cfg.move));
      line(y, b, 0x80FFFFFFu);
      snprintf(b, sizeof b, "reliable lane: %zu unacked, %u received | last data from the server %llu ms ago",
-@@ -8084,7 +8084,7 @@ void scriptMain() {
+@@ -9217,7 +9217,7 @@ void scriptMain() {
                           g_cfg.promptDebug);
      if (!openSocket()) {
          while (true) {

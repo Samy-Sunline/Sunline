@@ -4,6 +4,7 @@
 
 ### New in 3.0
 - **Online page redone:** Host or Join; a lobby that shows who is at the host's address before and while they play; the host chooses free roam (with or without the police) or story missions, and everyone who joins plays that way; online saves: a new copy of your story save each time, or saves of their own by name that keep your progress (your story saves are never changed).
+- **Public servers:** a third tab on the Online page lists the servers open now on VI:MP's public list (players, password, version) and joins one in a click, with no port to open. Online is now on VI:MP 0.3.3.
 - **Third-person view width (FOV):** a new mod on the Mods page (off at first): the view in third person wider or narrower, on foot and in cars, without stretching the picture (x0.9 to x1.7). Vodka 2.0; first person keeps its own FOV.
 - **Sea fix for AMD cards (Vodka 2.0):** the sea showed black or pixelated blocks around the player on AMD cards, RX 9000 most of all (Vodka issues #2516 and #2783). A switch on the Graphics page, on by default on AMD: the shaders are made without Vodka's promoted bindings (`LARP_PROMOTE_BINDINGS=0`), which brings the water back. The shaders are built again once.
 - **VSync:** a switch on the Graphics page. In Vodka 2.0 the screen's refresh paces the frames; in Darner each frame waits for the refresh (no tearing). CNF has none.

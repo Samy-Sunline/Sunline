@@ -1,8 +1,8 @@
 diff --git a/server/src/http.rs b/server/src/http.rs
-index a9e6b29..d9b8b54 100644
+index a48aa17..7207a80 100644
 --- a/server/src/http.rs
 +++ b/server/src/http.rs
-@@ -66,13 +66,51 @@ pub(crate) fn esc(s: &str) -> String {
+@@ -151,13 +151,51 @@ pub(crate) fn esc(s: &str) -> String {
      o
  }
  
@@ -36,7 +36,7 @@ index a9e6b29..d9b8b54 100644
 +            }
 +        }
 +        let names: Vec<String> = lobby.iter().map(|(n, _)| esc(n)).collect();
-+        let playing: Vec<String> = self.players.iter().map(|(_, n)| esc(n)).collect();
++        let playing: Vec<String> = self.players.iter().map(|(_, n, _)| esc(n)).collect();
 +        let vars: Vec<String> =
 +            self.vars.iter().filter(|(k, _)| k.starts_with("sunline_") || k == "sv_hostname").map(|(k, v)| format!("{}:{}", esc(k), esc(v))).collect();
 +        format!("{{\"lobby\":[{}],\"playing\":[{}],\"vars\":{{{}}},\"max\":{}}}", names.join(","), playing.join(","), vars.join(","), self.max)

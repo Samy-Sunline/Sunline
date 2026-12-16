@@ -17,6 +17,8 @@ use crate::arabic::hidden;
 
 /// VI:MP's port: UDP for the game and voice, TCP for the server's files.
 pub const PORT: u16 = 7788;
+/// The VI:MP release the client and server are built from.
+pub const VERSION: &str = "0.3.3";
 /// The client, in `online\client`. Vodka leaves the `.asi` beside ViceHook to ViceHook, which
 /// loads it.
 const CLIENT: [&str; 3] = ["ViceHook.dll", "vimp.asi", "vimp.ini"];
@@ -475,6 +477,68 @@ pub fn lobby_join(addr: &str, name: &str, password: &str, ctx: &eframe::egui::Co
     Lobby { view, stop }
 }
 
+/// VI:MP's public server list (read only: names, addresses, player counts).
+const MASTERLIST: &str = "https://masterlist.vimp.app/servers";
+
+/// One server of the public list.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Public {
+    pub name: String,
+    pub addr: String,
+    pub players: u64,
+    pub max: u64,
+    pub version: String,
+    pub locked: bool,
+}
+
+/// The public list as the Online page shows it.
+#[derive(Clone, Default)]
+pub enum PublicList {
+    #[default]
+    Idle,
+    Loading,
+    Done(Vec<Public>),
+    Failed(String),
+}
+
+/// Reads the public list on a thread, into `into`.
+pub fn public_fetch(into: &Arc<Mutex<PublicList>>, ctx: &eframe::egui::Context) {
+    *into.lock().unwrap() = PublicList::Loading;
+    let (into, ctx) = (into.clone(), ctx.clone());
+    std::thread::spawn(move || {
+        let got = crate::arabic::curl_text(MASTERLIST).and_then(|t| public_parse(&t));
+        *into.lock().unwrap() = match got {
+            Ok(list) => PublicList::Done(list),
+            Err(e) => PublicList::Failed(e),
+        };
+        ctx.request_repaint();
+    });
+}
+
+/// The masterlist's answer, the busiest servers first.
+fn public_parse(text: &str) -> Result<Vec<Public>, String> {
+    let json: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let servers = json["servers"].as_array().ok_or("no server list in the answer")?;
+    let mut list: Vec<Public> = servers
+        .iter()
+        .filter_map(|s| {
+            let ip = s["ip"].as_str()?;
+            let port = s["port"].as_u64()?;
+            let addr = if ip.contains(':') { format!("[{ip}]:{port}") } else { format!("{ip}:{port}") };
+            Some(Public {
+                name: s["name"].as_str().unwrap_or("?").chars().filter(|c| !c.is_control()).take(64).collect(),
+                addr,
+                players: s["players"].as_u64().unwrap_or(0),
+                max: s["max_players"].as_u64().unwrap_or(0),
+                version: s["version"].as_str().unwrap_or("").to_owned(),
+                locked: s["locked"].as_bool().unwrap_or(false),
+            })
+        })
+        .collect();
+    list.sort_by(|a, b| b.players.cmp(&a.players));
+    Ok(list)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -512,4 +576,14 @@ mod tests {
         assert!(c.contains("sets sunline_story \"1\""));
         assert!(c.contains("sets sunline_police \"0\""));
     }
+    #[test]
+    fn the_public_list_is_read_busiest_first() {
+        let t = r#"{"servers":[{"name":"A","ip":"1.2.3.4","port":7788,"players":0,"max_players":32,"version":"0.3.3","verified":true,"locked":false},{"name":"B","ip":"5.6.7.8","port":30140,"players":13,"max_players":64,"version":"0.3.3","locked":true},{"name":"bad"}]}"#;
+        let l = public_parse(t).unwrap();
+        assert_eq!(l.len(), 2);
+        assert_eq!((l[0].name.as_str(), l[0].addr.as_str(), l[0].players, l[0].locked), ("B", "5.6.7.8:30140", 13, true));
+        assert_eq!(l[1].addr, "1.2.3.4:7788");
+        assert!(public_parse("nope").is_err());
+    }
+
 }
