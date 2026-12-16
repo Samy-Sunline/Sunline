@@ -1313,6 +1313,8 @@ impl App {
                                     }
                                 });
                             }
+                            // Steam carries the game: what the router could not do does not matter then.
+                            online::Router::Shared(_) | online::Router::Closed(_) if !sv.code.is_empty() => {}
                             online::Router::Shared(ip) => {
                                 ui.label(RichText::new(tr_wrap(&l, &format!("Your router's address ({ip}) is shared by your internet provider with other homes: friends outside your home cannot reach this PC. Let a friend host, or play with friends on your Wi-Fi at {lan_text}."), &format!("عنوان الراوتر لديك ({ip}) يتشاركه مزوّد الإنترنت مع منازل أخرى، فلا يستطيع أصدقاؤك خارج منزلك الوصول إلى جهازك. ليستضف أحدهم، أو العبوا مع من هم على شبكة الواي فاي نفسها على {lan_text}."), 80)).color(warn));
                             }
