@@ -4,6 +4,7 @@
 
 ### New in 3.0
 - **Online page redone:** Host or Join; a lobby that shows who is at the host's address before and while they play; the host chooses free roam (with or without the police) or story missions, and everyone who joins plays that way; online saves: a new copy of your story save each time, or saves of their own by name that keep your progress (your story saves are never changed).
+- **Vodka 2.0 is Sunline's engine:** Darner and CNF are out for now, as their sources are offline (who chose them plays Vodka 2.0; their shaders can still be deleted from Settings). Their setup scripts and patches are kept in the repository's `old-engines\`.
 - **Vodka 2.0 is now v0.7.6:** no more freezes and late textures when driving fast, no multi-second freezes on NVIDIA when a new shader is first needed in the world, the black sun tiles on AMD and Intel fixed, less striping in the lighting, less video memory with DLSS Ray Reconstruction on cards under 10 GB, and a smoother CPU side; the shaders already built stay.
 - **Public servers:** a third tab on the Online page lists the servers open now on VI:MP's public list (players, password, version) and joins one in a click, with no port to open. Online is now on VI:MP 0.3.3.
 - **Online through Steam:** hosting now also gives a Steam code; friends type it in Join and play through Steam's relays, with no port to open on anyone's router (Steam open and signed in for everyone; only Sunline is let in).

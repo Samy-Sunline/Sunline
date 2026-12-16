@@ -716,7 +716,8 @@ impl Settings {
             s.shaders_first_set = true;
         }
         // The first Vodka is no longer shipped: who chose it plays Vodka 2.0 (same saves and shaders).
-        if s.build == Build::Vodka {
+        // Darner and CNF are out of Sunline for now (see guide()): who chose them plays Vodka 2.0.
+        if s.build != Build::Vodka2 {
             s.build = Build::Vodka2;
         }
         // Old defaults (empty, or VIctory's own folders) move to the Sunline folder.
@@ -2589,11 +2590,11 @@ impl App {
         let ready = self.s.ready_to_play();
         let was = self.s.build;
         // Each engine with its standing: Vodka gives the most frames, CNF is the most tested, Darner is the first one.
-        let engines = [
-            (Build::Vodka2, "vodka", "Sunline Vodka 2.0 Engine  ·  Recommended"),
-            (Build::Cnf, "cnf", "Sunline CNF Engine  ·  Stable"),
-            (Build::Nvidia, "darner", "Sunline Darner Engine  ·  Old"),
-        ];
+        // Darner and CNF are out of Sunline while their sources are offline (kept in "OLD ENGINE");
+        // to bring one back, put its line back here:
+        //   (Build::Cnf, "cnf", "Sunline CNF Engine  ·  Stable"),
+        //   (Build::Nvidia, "darner", "Sunline Darner Engine  ·  Old"),
+        let engines = [(Build::Vodka2, "vodka", "Sunline Vodka 2.0 Engine")];
         // On a Radeon only Vodka 2.0 plays: an engine chosen before falls back to it.
         if !self.s.engine_on_this_card(self.s.build) {
             self.s.build = Build::Vodka2;

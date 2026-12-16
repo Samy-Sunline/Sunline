@@ -20,9 +20,10 @@ warns about the app, click **More info → Run anyway** (it isn't signed).
 ## The engines
 | Engine | Based on | In-game menu | Notes |
 |---|---|---|---|
-| Sunline Vodka 2.0 Engine · Recommended (NVIDIA, and AMD Radeon: experimental) | Vodka `0f331e0` (v0.7.6) + `patches/vodka2-ours.patch` (v2c), with AMD's FSR | F10 | the most frames so far |
-| Sunline CNF Engine · Stable | CNF (larp) `01a5913` (v1.3.1) + `patches/cnf-ours.patch` (c11) | F10 | the most tested |
-| Sunline Darner Engine · Old | Darner `aed329f` + `patches/darner-ours.patch` (p16g) | F1 | the first engine |
+| Sunline Vodka 2.0 Engine (NVIDIA, and AMD Radeon: experimental) | Vodka `0f331e0` (v0.7.6) + `patches/vodka2-ours.patch` (v2c), with AMD's FSR | F10 | the most frames so far |
+
+Darner and CNF are out of Sunline for now: their sources are offline. Their setup scripts and patches are kept in
+`old-engines\`, to bring them back if they return.
 
 Each engine keeps its saves and shader cache in its own folder under `%LOCALAPPDATA%` (`vodka`, `larp`,
 `darner`). The first start of a new engine copies the saves of another one, so you continue where you were.
@@ -95,8 +96,8 @@ Sunline never writes into the game folder (the Arabic translation's installer do
 
 ## Building from source
 - Launcher: install Rust, then `source\build.bat`.
-- Engines (Git, Rust and the Visual Studio C++ build tools): `setup\setup-vodka2.bat`, `setup\setup-cnf.bat` and
-  `setup\setup-nv.bat` clone each engine at its pinned commit, apply our patch and build it.
+- Engines (Git, Rust and the Visual Studio C++ build tools): `setup\setup-vodka2.bat` clones Vodka at its
+  pinned commit, applies our patch and builds it.
 
 ## License and credits
 GPL-3.0-or-later. Vodka by skuza-oss and its contributors, CNF (larp) by gamingwithhomie and its contributors,
@@ -110,8 +111,8 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 
 ## بالعربي
 
-**Sunline** مشغّل بسيط لتشغيل نسختك من اللعبة (Xbox Series) على الكمبيوتر، وفيه ثلاثة محركات تختار بينها:
-**Sunline Vodka 2.0 Engine** و**Sunline CNF Engine** و**Sunline Darner Engine**.
+**Sunline** مشغّل بسيط لتشغيل نسختك من اللعبة (Xbox Series) على الكمبيوتر، ومحركه **Sunline Vodka 2.0 Engine**.
+أُزيل محركا Darner وCNF مؤقتًا لأن مصدرهما لم يعد متاحًا، وحُفظت ملفاتهما في `old-engines\` لإعادتهما إن عادا.
 
 **طريقة اللعب:**
 1. حمّل `Sunline-v3.0-bN.zip` من صفحة **[Releases](../../releases/latest)** وفك الضغط في أي مكان (يفضّل على SSD).
@@ -121,7 +122,7 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 المحركات تجي مبنية داخل الملف. أول تشغيل لكل محرك يجهّز الشيدرز قبل ما تظهر نافذة اللعبة (فيه شريط تقدّم وكفر
 يلف يوضّح إن البرنامج شغّال)، والتشغيلات بعدها سريعة.
 
-**المحركات:** Vodka 2.0 (موصى به، الأعلى في الإطارات، ويشتغل على NVIDIA وAMD)، وCNF (مستقر، الأكثر تجربة)، وDarner (القديم، المحرك الأول).
+**المحرك:** Vodka 2.0، الأعلى في الإطارات، ويعمل على NVIDIA وAMD.
 كل محرك يحفظ ملفات الحفظ والشيدرز في مجلده داخل `%LOCALAPPDATA%`، وأول تشغيل لمحرك جديد ينسخ حفظ المحرك الثاني.
 
 **الرسوم والأداء:** الإعدادات الجاهزة فوق الصفحة تضبط كل خيارات قوائم المحركات دفعة وحدة: الموصى به لجهازك،
