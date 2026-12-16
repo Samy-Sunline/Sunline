@@ -1421,7 +1421,9 @@ impl App {
                                 });
                             });
                             ui.add_space(4.0);
-                            ui.add(egui::TextEdit::singleline(&mut self.public_find).hint_text(tr(&l, "🔍 Search by name", "🔍 ابحث بالاسم")).desired_width(f32::INFINITY));
+                            egui::Frame::none().fill(Color32::from_rgb(30, 21, 43)).rounding(8.0).stroke(Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102))).inner_margin(egui::Margin::symmetric(8.0, 5.0)).show(ui, |ui| {
+                                ui.add(egui::TextEdit::singleline(&mut self.public_find).hint_text(tr(&l, "🔍 Search by name", "🔍 ابحث بالاسم")).frame(false).desired_width(f32::INFINITY));
+                            });
                             ui.add_space(6.0);
                             if refresh {
                                 online::public_fetch(&self.public, ui.ctx());
@@ -1433,13 +1435,11 @@ impl App {
                             } else if shown.is_empty() {
                                 ui.label(RichText::new(tr(&l, "No server has that name.", "لا يوجد سيرفر بهذا الاسم.")).color(Color32::GRAY));
                             }
-                            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-                                for sv in shown {
-                                    if server_tile(ui, &l, sv, named) {
-                                        play_public = Some(sv.addr.clone());
-                                    }
+                            for sv in shown {
+                                if server_tile(ui, &l, sv, named) {
+                                    play_public = Some(sv.addr.clone());
                                 }
-                            });
+                            }
                         }
                     }
                     if !matches!(list, online::PublicList::Done(_)) && ui.button(tr(&l, "⟳ Refresh", "⟳ تحديث")).clicked() {
@@ -3648,22 +3648,23 @@ fn server_tile(ui: &mut egui::Ui, l: &str, sv: &online::Public, named: bool) -> 
                 ui.painter().circle_filled(r.center(), 20.0, Color32::from_rgb(30, 21, 43));
                 ui.painter().circle_stroke(r.center(), 20.0, Stroke::new(2.0_f32, tint));
                 ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, sv.players.to_string(), egui::FontId::proportional(16.0), Color32::WHITE);
-                ui.add_space(6.0);
-                ui.vertical(|ui| {
-                    let col = if l == "ar" { egui::Layout::top_down(egui::Align::Max) } else { egui::Layout::top_down(egui::Align::Min) };
-                    ui.with_layout(col, |ui| {
-                        let lock = if sv.locked { "🔒 " } else { "" };
-                        ui.add(egui::Label::new(RichText::new(format!("{lock}{}", sv.name)).strong().size(15.5).color(Color32::WHITE)).truncate());
-                        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 18.0), lead, |ui| {
-                            ui.label(RichText::new(tr(l, &format!("{} / {} players", sv.players, sv.max), &format!("{} من {} لاعب", sv.players, sv.max))).size(12.5).color(tint));
+                ui.add_space(8.0);
+                // The name and details take what is left once Join's room is kept.
+                let w = (ui.available_width() - 108.0).max(120.0);
+                let col = if l == "ar" { egui::Layout::top_down(egui::Align::Max) } else { egui::Layout::top_down(egui::Align::Min) };
+                ui.allocate_ui_with_layout(egui::vec2(w, 44.0), col, |ui| {
+                    ui.set_width(w);
+                    let lock = if sv.locked { "🔒 " } else { "" };
+                    ui.add(egui::Label::new(RichText::new(format!("{lock}{}", sv.name)).strong().size(15.5).color(Color32::WHITE)).truncate());
+                    ui.allocate_ui_with_layout(egui::vec2(w, 18.0), lead, |ui| {
+                        ui.label(RichText::new(tr(l, &format!("{} / {} players", sv.players, sv.max), &format!("{} من {} لاعب", sv.players, sv.max))).size(12.5).color(tint));
+                        ui.label(RichText::new("·").color(Color32::GRAY));
+                        let (ven, var, vc) = if same { (format!("v{}", sv.version), format!("v{}", sv.version), Color32::GRAY) } else { (format!("v{} (another version)", sv.version), format!("v{} (إصدار مختلف)", sv.version), Color32::from_rgb(255, 180, 90)) };
+                        ui.label(RichText::new(tr(l, &ven, &var)).size(12.5).color(vc));
+                        if sv.locked {
                             ui.label(RichText::new("·").color(Color32::GRAY));
-                            let (ven, var, vc) = if same { (format!("v{}", sv.version), format!("v{}", sv.version), Color32::GRAY) } else { (format!("v{} (another version)", sv.version), format!("v{} (إصدار مختلف)", sv.version), Color32::from_rgb(255, 180, 90)) };
-                            ui.label(RichText::new(tr(l, &ven, &var)).size(12.5).color(vc));
-                            if sv.locked {
-                                ui.label(RichText::new("·").color(Color32::GRAY));
-                                ui.label(RichText::new(tr(l, "password", "بكلمة سر")).size(12.5).color(Color32::GRAY));
-                            }
-                        });
+                            ui.label(RichText::new(tr(l, "password", "بكلمة سر")).size(12.5).color(Color32::GRAY));
+                        }
                     });
                 });
                 ui.with_layout(trail, |ui| {
