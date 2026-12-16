@@ -166,6 +166,10 @@ fn put(dir: &Path, root: &Path, old: &Path, files: &[PathBuf]) -> Result<(), Str
     let mut step = |rel: &PathBuf| -> std::io::Result<()> {
         let to = target(dir, rel);
         let existed = to.is_file();
+        // The same file already there: nothing to do (steam_api64.dll is in use while Sunline runs).
+        if existed && std::fs::read(&to).ok() == std::fs::read(root.join(rel)).ok() {
+            return Ok(());
+        }
         if existed {
             let keep = old.join(rel);
             std::fs::create_dir_all(keep.parent().unwrap_or(old))?;
@@ -173,7 +177,13 @@ fn put(dir: &Path, root: &Path, old: &Path, files: &[PathBuf]) -> Result<(), Str
         }
         done.push((rel.clone(), existed));
         std::fs::create_dir_all(to.parent().unwrap_or(dir))?;
-        std::fs::copy(root.join(rel), &to)?;
+        if std::fs::copy(root.join(rel), &to).is_err() {
+            // In use (a DLL Sunline has loaded): Windows lets it be renamed aside, then the new one goes in.
+            let aside = to.with_extension("in-use");
+            let _ = std::fs::remove_file(&aside);
+            std::fs::rename(&to, &aside)?;
+            std::fs::copy(root.join(rel), &to)?;
+        }
         Ok(())
     };
     // release.txt last: a Sunline stopped halfway still sees its old number.
