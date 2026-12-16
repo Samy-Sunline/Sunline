@@ -1182,7 +1182,7 @@ impl App {
                 ui.label(RichText::new(tr(&l, "The online files are not in Sunline's online folder: download Sunline again and extract all of it.", "ملفات الأونلاين غير موجودة في مجلد online الخاص بـSunline: نزّل Sunline من جديد وفك الملف كاملًا.")).color(warn));
                 return;
             }
-            let (hosting, router, lan, ended) = {
+            let (hosting, router, _lan, ended) = {
                 let mut h = self.online.lock().unwrap();
                 let on = h.running();
                 (on, h.router.clone(), h.lan, h.ended.clone())
@@ -1274,7 +1274,6 @@ impl App {
                             ui.label(RichText::new(tr(&l, "Write your name above first.", "اكتب اسمك في الأعلى أولًا.")).color(warn));
                         }
                     } else {
-                        let lan_text = lan.map(|ip| format!("{ip}:{}", online::PORT)).unwrap_or_default();
                         let sv = self.steam.as_ref().map(|b| b.view.lock().unwrap().clone()).unwrap_or_default();
                         if !sv.error.is_empty() {
                             ui.label(RichText::new(format!("{} ({})", tr(&l, "Steam is not reachable: open Steam and sign in, then host again.", "تعذّر الوصول إلى Steam: افتح Steam وسجّل الدخول، ثم استضف من جديد."), sv.error)).color(warn));
@@ -1313,14 +1312,8 @@ impl App {
                                     }
                                 });
                             }
-                            // Steam carries the game: what the router could not do does not matter then.
-                            online::Router::Shared(_) | online::Router::Closed(_) if !sv.code.is_empty() => {}
-                            online::Router::Shared(ip) => {
-                                ui.label(RichText::new(tr_wrap(&l, &format!("Your router's address ({ip}) is shared by your internet provider with other homes: friends outside your home cannot reach this PC. Let a friend host, or play with friends on your Wi-Fi at {lan_text}."), &format!("عنوان الراوتر لديك ({ip}) يتشاركه مزوّد الإنترنت مع منازل أخرى، فلا يستطيع أصدقاؤك خارج منزلك الوصول إلى جهازك. ليستضف أحدهم، أو العبوا مع من هم على شبكة الواي فاي نفسها على {lan_text}."), 80)).color(warn));
-                            }
-                            online::Router::Closed(why) => {
-                                ui.label(RichText::new(tr_wrap(&l, &format!("The router did not open the port by itself ({why}). Turn on UPnP in the router's settings and host again, or let a friend host. Friends on your Wi-Fi can join now at {lan_text}."), &format!("لم يفتح الراوتر المنفذ تلقائيًا ({why}). فعّل UPnP من إعدادات الراوتر ثم استضف من جديد، أو ليستضف أحد أصدقائك. يستطيع من على شبكة الواي فاي نفسها الدخول الآن على {lan_text}."), 80)).color(warn));
-                            }
+                            // No warning when the router does not open the port: the Steam code works without it.
+                            online::Router::Shared(_) | online::Router::Closed(_) => {}
                         }
                         row(ui, &l, |ui| {
                             if ui.add(egui::Button::new(RichText::new(tr(&l, "▶ Play on my server", "▶ العب على سيرفري")).size(16.0))).clicked() {
