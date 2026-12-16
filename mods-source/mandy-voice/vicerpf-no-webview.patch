@@ -1,0 +1,35 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 96522ec..c89b988 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -30,7 +30,7 @@ roxmltree = "0.21.2"
+ tantivy = { version = "0.27", default-features = false, features = ["mmap", "lz4-compression"] }
+ 
+ # the gui window: the system WebView (WebView2, WKWebView); elsewhere the gui opens in the browser
+-[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
++[target.'cfg(target_os = "macos")'.dependencies]
+ wry = "0.58"
+ tao = "0.38"
+ 
+diff --git a/src/gui.rs b/src/gui.rs
+index e55190d..4c4c8ae 100644
+--- a/src/gui.rs
++++ b/src/gui.rs
+@@ -844,7 +844,7 @@ pub fn run(ctx: &Ctx, game: &Path, exe: &Path, names: Option<PathBuf>, work: Opt
+     })
+ }
+ 
+-#[cfg(any(windows, target_os = "macos"))]
++#[cfg(target_os = "macos")]
+ fn window(url: &str) -> Result<()> {
+     use tao::event::{Event, WindowEvent};
+     use tao::event_loop::{ControlFlow, EventLoop};
+@@ -879,7 +879,7 @@ fn window(url: &str) -> Result<()> {
+     })
+ }
+ 
+-#[cfg(not(any(windows, target_os = "macos")))]
++#[cfg(not(target_os = "macos"))]
+ fn window(url: &str) -> Result<()> {
+     open_browser(url)
+ }
