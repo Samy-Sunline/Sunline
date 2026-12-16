@@ -10,6 +10,7 @@ mod navigation;
 mod arabic;
 mod cnf_settings;
 mod vodka_settings;
+mod dlss5;
 mod run;
 mod mods;
 mod voice;
@@ -1807,7 +1808,7 @@ impl App {
         let all = self.all_graphics;
         // Quick: one card of the options most players change (those this engine has).
         const QUICK: usize = usize::MAX;
-        const QUICK_KEYS: [&str; 6] = ["resolution", "upscaler", "upscaler_mode", "frame_generation", "frame_generator", "first_person_fov"];
+        const QUICK_KEYS: [&str; 8] = ["resolution", "upscaler", "upscaler_mode", "neural_rendering", "neural_rendering_scale", "frame_generation", "frame_generator", "first_person_fov"];
         let in_page = |item: &cnf_settings::CnfItem, open: usize| if open == QUICK { QUICK_KEYS.contains(&item.key) } else { item.section as usize == open };
         let shown: Vec<usize> = if all { (0..pages.len()).collect() } else { vec![QUICK] };
         for open in shown {

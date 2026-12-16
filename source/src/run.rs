@@ -475,6 +475,40 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     if chosen.is_empty() {
         chosen.extend(game_settings::cnf_seed(&s.game).into_iter().map(|(k, v)| (k.to_owned(), v)));
     }
+    // DLSS 5: only on NVIDIA; it needs DLSS (or FSR) upscaling, and its file beside vodka.exe.
+    if vodka && chosen.get("neural_rendering").is_some_and(|v| v == "on") {
+        let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+        if s.gpu == Gpu::Amd {
+            chosen.insert("neural_rendering".into(), "default".into());
+            progress.lock().unwrap().log.push(tr(&l, "DLSS 5 works on NVIDIA RTX cards only: left off.", "DLSS 5 يعمل على بطاقات NVIDIA RTX فقط: تُرك مطفأ."));
+        } else {
+            if !matches!(chosen.get("upscaler").map(String::as_str), Some("dlss" | "fsr")) {
+                chosen.insert("upscaler".into(), "dlss".into());
+                progress.lock().unwrap().log.push(tr(&l, "DLSS 5 needs upscaling: DLSS turned on.", "DLSS 5 يحتاج رفع الدقة: شُغّل DLSS."));
+            }
+            if !crate::dlss5::ready(&exe_dir) {
+                let line = {
+                    let mut p = progress.lock().unwrap();
+                    p.log.push(tr(&l, "Downloading DLSS 5 (once, ~745 MB)...", "تنزيل DLSS 5 (مرة واحدة، نحو 745 ميغابايت)..."));
+                    p.log.len() - 1
+                };
+                let tick = |n: u64| {
+                    let pct = n * 100 / crate::dlss5::ZIP_SIZE;
+                    if let Some(x) = progress.lock().unwrap().log.get_mut(line) {
+                        *x = tr(&l, &format!("Downloading DLSS 5 (once): {pct}%"), &format!("تنزيل DLSS 5 (مرة واحدة): {pct}%"));
+                    }
+                    ctx.request_repaint();
+                };
+                match crate::dlss5::install(&exe_dir, &tick) {
+                    Ok(()) => progress.lock().unwrap().log.push(tr(&l, "DLSS 5 is ready.", "DLSS 5 جاهز.")),
+                    Err(e) => {
+                        chosen.insert("neural_rendering".into(), "default".into());
+                        progress.lock().unwrap().log.push(tr(&l, &format!("DLSS 5 could not be downloaded ({e}): the game starts without it."), &format!("تعذّر تنزيل DLSS 5 ({e}): تبدأ اللعبة بدونه.")));
+                    }
+                }
+            }
+        }
+    }
     let old = std::fs::read_to_string(&ini).unwrap_or_default();
     if let Some(dir) = ini.parent() {
         let _ = std::fs::create_dir_all(dir);
