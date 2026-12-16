@@ -256,6 +256,18 @@ fn free_bytes(path: &Path) -> Option<u64> {
     String::from_utf8_lossy(&out.stdout).trim().parse().ok()
 }
 
+/// Whether every problem `verify --json` found is an archive's signature: a nested archive the Arabic
+/// translation changed keeps its old signature, which no longer matches. The game checks none of them with
+/// the translation's executable or Mandy's loader, so the made archives are good.
+fn only_signatures(json_lines: &str) -> bool {
+    let problems: Vec<String> = json_lines
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter_map(|v| v.get("problem").and_then(|p| p.as_str()).map(str::to_owned))
+        .collect();
+    !problems.is_empty() && problems.iter().all(|p| p == "signature does not match the archive")
+}
+
 /// Makes the story archives with Mandy's voice (vicerpf `mod pack`), into rpf\ through a staging
 /// folder, each checked (`verify`) before it is put in place.
 fn prepare(job: &Arc<Mutex<Job>>, game_exe: &str, ctx: &eframe::egui::Context) {
@@ -329,9 +341,13 @@ fn prepare(job: &Arc<Mutex<Job>>, game_exe: &str, ctx: &eframe::egui::Context) {
     }
     for a in ARCHIVES {
         let made = stage.join(a);
-        let ok = hidden(&mut Command::new(&vicerpf)).arg("--exe").arg(&exe).arg("verify").arg(&made).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-        if !ok {
-            return end(format!("vicerpf could not verify {a}"), true);
+        let out = hidden(&mut Command::new(&vicerpf)).arg("--json").arg("--exe").arg(&exe).arg("verify").arg(&made).output();
+        let Ok(out) = out else { return end("vicerpf could not start".into(), true) };
+        let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+        let verifylog = home().join("verify.log");
+        let _ = std::fs::write(&verifylog, &text);
+        if !out.status.success() && !only_signatures(&String::from_utf8_lossy(&out.stdout)) {
+            return end(format!("vicerpf could not verify {a}: see {}", verifylog.display()), true);
         }
         let to = rpf().join(a);
         let _ = std::fs::create_dir_all(to.parent().unwrap_or(&rpf()));

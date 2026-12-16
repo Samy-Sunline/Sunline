@@ -199,11 +199,14 @@ fn put(dir: &Path, root: &Path, old: &Path, files: &[PathBuf]) -> Result<(), Str
 pub fn restart() {
     let dir = here();
     let new = dir.join("Sunline-new.exe");
-    if cfg!(windows) {
-        // By its name in Sunline's folder (the current one): no full path for cmd to read.
-        let _ = &new;
-        let line = "ping -n 3 127.0.0.1 >nul & start \"\" \"Sunline-new.exe\"".to_string();
-        let _ = hidden(&mut Command::new("cmd")).args(["/c", &line]).current_dir(&dir).spawn();
+    let _ = &new;
+    // By its name in Sunline's folder (the current one): no full path for cmd to read. The line goes to
+    // cmd as it is (raw_arg): passed as an argument its quotes came out as \" and start opened "\".
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let line = "/c ping -n 3 127.0.0.1 >nul & start \"\" \"Sunline-new.exe\"";
+        let _ = hidden(&mut Command::new("cmd")).raw_arg(line).current_dir(&dir).spawn();
     }
 }
 
