@@ -1,4 +1,4 @@
-# Sunline v3.0 (Vodka 2.0 v2b, CNF c11, Darner p16g)
+# Sunline 3.0
 
 **Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
