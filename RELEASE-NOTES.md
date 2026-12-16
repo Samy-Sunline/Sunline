@@ -4,6 +4,7 @@
 
 ### New in 3.0
 - **Online page redone:** Host or Join; a lobby that shows who is at the host's address before and while they play; the host chooses free roam (with or without the police) or story missions, and everyone who joins plays that way; online saves: a new copy of your story save each time, or saves of their own by name that keep your progress (your story saves are never changed).
+- **Vodka 2.0 is now v0.7.6:** no more freezes and late textures when driving fast, no multi-second freezes on NVIDIA when a new shader is first needed in the world, the black sun tiles on AMD and Intel fixed, less striping in the lighting, less video memory with DLSS Ray Reconstruction on cards under 10 GB, and a smoother CPU side; the shaders already built stay.
 - **Public servers:** a third tab on the Online page lists the servers open now on VI:MP's public list (players, password, version) and joins one in a click, with no port to open. Online is now on VI:MP 0.3.3.
 - **Online through Steam:** hosting now also gives a Steam code; friends type it in Join and play through Steam's relays, with no port to open on anyone's router (Steam open and signed in for everyone; only Sunline is let in).
 - **Third-person view width (FOV):** a new mod on the Mods page (off at first): the view in third person wider or narrower, on foot and in cars, without stretching the picture (x0.9 to x1.7). Vodka 2.0; first person keeps its own FOV.

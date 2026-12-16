@@ -775,8 +775,8 @@ pub(crate) fn darner_key(k: &str) -> String {
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
-/// Vodka 2.0: Vodka v0.7.5 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
-pub(crate) const VODKA2_COMMIT: &str = "926b76cb0a931daeb6f8bf04cd99907f4ff2f1cf v2b";
+/// Vodka 2.0: Vodka v0.7.6 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
+pub(crate) const VODKA2_COMMIT: &str = "0f331e0875b1fec4acfb663a098a4d4bd7bc0fdc v2c";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";

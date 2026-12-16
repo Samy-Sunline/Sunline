@@ -46,7 +46,7 @@ enum Build {
     /// The first Vodka (v0.7.0, NVIDIA only), no longer shipped: kept so that settings that chose
     /// it still read; they move to Vodka 2.0 as they load.
     Vodka,
-    /// Vodka 2.0: Vodka (skuza-oss, a CNF fork with a lighter CPU path) v0.7.5 + our fixes, for
+    /// Vodka 2.0: Vodka (skuza-oss, a CNF fork with a lighter CPU path) v0.7.6 + our fixes, for
     /// NVIDIA and AMD Radeon cards, in Vodka2 (the settings, saves and shaders the first one had).
     Vodka2,
 }
