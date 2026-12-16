@@ -4184,6 +4184,14 @@ fn main() -> eframe::Result<()> {
             .show();
         return Ok(());
     };
+    // Steam's DLL is sunline_steam.dll now: the old steam_api64.dll (an older Sunline had it
+    // open, so its updater could not write over it) goes into old files.
+    let old_steam = dir.join("steam_api64.dll");
+    if old_steam.is_file() && dir.join("sunline_steam.dll").is_file() {
+        let to = dir.join("old files");
+        let _ = std::fs::create_dir_all(&to);
+        let _ = std::fs::rename(&old_steam, to.join("steam_api64.dll"));
+    }
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([900.0, 760.0])

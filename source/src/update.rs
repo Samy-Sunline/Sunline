@@ -166,7 +166,7 @@ fn put(dir: &Path, root: &Path, old: &Path, files: &[PathBuf]) -> Result<(), Str
     let mut step = |rel: &PathBuf| -> std::io::Result<()> {
         let to = target(dir, rel);
         let existed = to.is_file();
-        // The same file already there: nothing to do (steam_api64.dll is in use while Sunline runs).
+        // The same file already there: nothing to do (Steam's DLL is in use while Sunline runs).
         if existed && std::fs::read(&to).ok() == std::fs::read(root.join(rel)).ok() {
             return Ok(());
         }

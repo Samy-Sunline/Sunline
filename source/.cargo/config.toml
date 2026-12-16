@@ -1,0 +1,5 @@
+[env]
+# Steam's DLL as sunline_steam.dll (steam-sdk: an import library for that name, made with
+# llvm-lib from steam_api64.dll's exports, sunline_steam.def): an older Sunline that has
+# steam_api64.dll open can then update over it (the release no longer carries a file of that name).
+STEAM_SDK_LOCATION = { value = "steam-sdk", relative = true }

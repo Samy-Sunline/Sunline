@@ -54,7 +54,7 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    first_person_native in gta6-fov-wheel (ChuangHoward902, https://github.com/ChuangHoward902/gta6-fov-wheel,
    commit 83a740d), MIT: gta6-fov-wheel-LICENSE.txt beside it. Source: mods-source\third-person-fov.
 
-11. Online through Steam: steam_api64.dll (Valve Corporation, Steamworks SDK, redistributable under the Steamworks
+11. Online through Steam: sunline_steam.dll (steam_api64.dll renamed) (Valve Corporation, Steamworks SDK, redistributable under the Steamworks
    SDK licence), as the steamworks crate (https://github.com/Noxime/steamworks-rs, MIT/Apache-2.0) ships it, which
    Sunline.exe uses to carry the online game through Steam's relays (as app 480, Spacewar). Steam itself is not
    included: each player runs their own.
