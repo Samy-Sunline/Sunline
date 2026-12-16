@@ -14,6 +14,7 @@ mod run;
 mod mods;
 mod voice;
 mod online;
+mod steamnet;
 use run::*;
 mod single;
 mod summary;
@@ -843,6 +844,10 @@ struct App {
     online_tab: u8,
     lobby: Option<online::Lobby>,
     public: Arc<Mutex<online::PublicList>>,
+    /// Online through Steam: the host's or the joiner's bridge.
+    steam: Option<steamnet::Bridge>,
+    /// Join through Steam: the lobby starts once the bridge has its local port.
+    steam_join: bool,
     new_save: String,
     voice_looked: bool,
     update: update::Job,
@@ -907,6 +912,8 @@ impl App {
             voice: Arc::new(Mutex::new(voice::Job::default())),
             online: Arc::new(Mutex::new(online::Host::default())),
             public: Arc::new(Mutex::new(online::PublicList::Idle)),
+            steam: None,
+            steam_join: false,
             online_note: String::new(),
             online_tab: 0,
             lobby: None,
@@ -1180,7 +1187,7 @@ impl App {
                 let on = h.running();
                 (on, h.router.clone(), h.lan, h.ended.clone())
             };
-            let in_lobby = self.lobby.is_some();
+            let in_lobby = self.lobby.is_some() || self.steam_join;
             // Who you are.
             card(ui, &tr(&l, "You", "أنت"), |ui| {
                 ui.add_enabled_ui(!hosting && !in_lobby, |ui| {
@@ -1268,6 +1275,27 @@ impl App {
                         }
                     } else {
                         let lan_text = lan.map(|ip| format!("{ip}:{}", online::PORT)).unwrap_or_default();
+                        let sv = self.steam.as_ref().map(|b| b.view.lock().unwrap().clone()).unwrap_or_default();
+                        if !sv.error.is_empty() {
+                            ui.label(RichText::new(format!("{} ({})", tr(&l, "Steam is not reachable: open Steam and sign in, then host again.", "تعذّر الوصول إلى Steam: افتح Steam وسجّل الدخول، ثم استضف من جديد."), sv.error)).color(warn));
+                        } else if sv.code.is_empty() {
+                            row(ui, &l, |ui| {
+                                ui.spinner();
+                                ui.label(tr(&l, "Connecting to Steam…", "جارٍ الاتصال بـSteam…"));
+                            });
+                        } else {
+                            ui.label(tr(&l, "Send your friends this Steam code (no port to open; Steam open for everyone):", "أرسل هذا الكود لأصدقائك عبر Steam (بلا منفذ تفتحه، ويلزم أن يكون Steam مفتوحًا عند الجميع):"));
+                            row(ui, &l, |ui| {
+                                ui.label(RichText::new(&sv.code).strong().size(20.0).color(SUNSET_PEACH));
+                                if ui.button(tr(&l, "📋 Copy", "📋 نسخ")).clicked() {
+                                    ui.ctx().copy_text(sv.code.clone());
+                                }
+                            });
+                            if sv.peers > 0 {
+                                ui.label(tr(&l, &format!("{} joined through Steam", sv.peers), &format!("متصلون عبر Steam: {}", sv.peers)));
+                            }
+                        }
+                        ui.add_space(4.0);
                         match &router {
                             online::Router::Idle | online::Router::Asking => {
                                 row(ui, &l, |ui| {
@@ -1349,8 +1377,8 @@ impl App {
                 card(ui, &tr(&l, "Join a friend", "الدخول عند صديق"), |ui| {
                     ui.add_enabled_ui(!in_lobby, |ui| {
                         row(ui, &l, |ui| {
-                            opt_label(ui, tr(&l, "The host's address", "عنوان المستضيف"));
-                            ui.add(egui::TextEdit::singleline(&mut self.s.online_join).hint_text("1.2.3.4:7788").desired_width(200.0));
+                            opt_label(ui, tr(&l, "The host's address or Steam code", "عنوان المستضيف أو كود Steam"));
+                            ui.add(egui::TextEdit::singleline(&mut self.s.online_join).hint_text(tr(&l, "1.2.3.4:7788 or a Steam code", "1.2.3.4:7788 أو كود Steam")).desired_width(240.0));
                         });
                     });
                     if !in_lobby {
@@ -1463,6 +1491,7 @@ impl App {
             if start_host {
                 self.online_note = match online::start(&self.online, &self.s.online_name, &self.s.online_password, self.s.online_story, self.s.online_police, ctx) {
                     Ok(()) => {
+                        self.steam = Some(steamnet::host(online::PORT, ctx));
                         self.lobby = Some(online::lobby_join(&format!("127.0.0.1:{}", online::PORT), &self.s.online_name, &self.s.online_password, ctx));
                         String::new()
                     }
@@ -1471,14 +1500,34 @@ impl App {
             }
             if stop_host {
                 self.lobby = None;
+                self.steam = None;
                 online::stop(&self.online);
             }
             if join {
                 self.online_note.clear();
-                self.lobby = Some(online::lobby_join(&self.s.online_join, &self.s.online_name, &self.s.online_password, ctx));
+                if let Some(code) = steamnet::parse_code(&self.s.online_join) {
+                    self.steam = Some(steamnet::join(code, ctx));
+                    self.steam_join = true;
+                } else {
+                    self.steam = None;
+                    self.lobby = Some(online::lobby_join(&self.s.online_join, &self.s.online_name, &self.s.online_password, ctx));
+                }
+            }
+            if self.steam_join {
+                let sv = self.steam.as_ref().map(|b| b.view.lock().unwrap().clone()).unwrap_or_default();
+                if !sv.error.is_empty() {
+                    self.steam_join = false;
+                    self.steam = None;
+                    self.online_note = format!("{} ({})", tr(&l, "Steam is not reachable: open Steam and sign in, then join again.", "تعذّر الوصول إلى Steam: افتح Steam وسجّل الدخول، ثم انضم من جديد."), sv.error);
+                } else if !sv.local.is_empty() {
+                    self.steam_join = false;
+                    self.lobby = Some(online::lobby_join(&sv.local, &self.s.online_name, &self.s.online_password, ctx));
+                }
             }
             if leave {
                 self.lobby = None;
+                self.steam = None;
+                self.steam_join = false;
             }
             if play_here {
                 let (story, police) = (self.s.online_story, self.s.online_story || self.s.online_police);
@@ -1490,7 +1539,8 @@ impl App {
             }
             if play_joined {
                 let v = self.lobby.as_ref().map(|lb| lb.view.lock().unwrap().clone()).unwrap_or_default();
-                let to = self.s.online_join.clone();
+                let local = self.steam.as_ref().map(|b| b.view.lock().unwrap().local.clone()).unwrap_or_default();
+                let to = if local.is_empty() { self.s.online_join.clone() } else { local };
                 self.play_online(to, v.story, v.story || v.police, ctx);
             }
         }));

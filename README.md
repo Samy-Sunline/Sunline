@@ -52,6 +52,9 @@ with no game settings saved yet starts with Arabic chosen, dialogue subtitles on
 on the same page). All three engines run the translated game.
 
 ## Online
+Hosting also gives a **Steam code**: friends type it in Join and play through Steam's relays, with no port to open
+(Steam open and signed in for everyone).
+
 The Online page's **Public servers** tab lists the servers open now on VI:MP's public list and joins one in a click,
 with no port to open.
 
@@ -130,6 +133,8 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 **التعريب:** صفحة **التعريب** تثبّت تعريب Kindiboy الكامل (enmaworld.com) من مصدر المشروع نفسه بعد التحقق منه،
 والفيديوهات المترجمة اختيارية. ومع التعريب، المحرك اللي ما عنده إعدادات محفوظة يبدأ بالعربي مع ترجمة الحوارات
 واسم المتحدث. يعمل مع المحركات الثلاثة.
+
+**عبر Steam:** تعطيك الاستضافة أيضًا كود Steam، يكتبه أصدقاؤك في الانضمام ويلعبون عبر خوادم Steam الوسيطة بلا منفذ تفتحه (يلزم أن يكون Steam مفتوحًا ومسجّل الدخول عند الجميع).
 
 **سيرفرات عامة:** تبويب في صفحة أونلاين يعرض السيرفرات المفتوحة الآن في قائمة VI:MP العامة، وتدخل أحدها بضغطة، بلا منفذ تفتحه.
 
