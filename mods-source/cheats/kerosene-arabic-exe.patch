@@ -1,0 +1,91 @@
+diff --git a/src/bodyshape.cpp b/src/bodyshape.cpp
+index 7d76e95..c66e933 100644
+--- a/src/bodyshape.cpp
++++ b/src/bodyshape.cpp
+@@ -397,7 +397,7 @@ bool check() {
+         g_why = "the game image can't be read";
+         return false;
+     }
+-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) {
++    if (stamp != KEROSENE_GAME_BUILD || size < kImageSize) {
+         g_why = "needs game build 1.0.2.1";
+         return false;
+     }
+diff --git a/src/carry.cpp b/src/carry.cpp
+index 534a9c2..2f34236 100644
+--- a/src/carry.cpp
++++ b/src/carry.cpp
+@@ -105,7 +105,7 @@ bool check() {
+         g_why = "the game image can't be read";
+         return false;
+     }
+-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) {
++    if (stamp != KEROSENE_GAME_BUILD || size < kImageSize) {
+         g_why = util::fmt("needs game build 1.0.2.1 (this one is %08X)", stamp);
+         return false;
+     }
+diff --git a/src/firstperson.cpp b/src/firstperson.cpp
+index 0a6c798..967178a 100644
+--- a/src/firstperson.cpp
++++ b/src/firstperson.cpp
+@@ -87,7 +87,7 @@ bool check() {
+         g_why = "the game image can't be read";
+         return false;
+     }
+-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) {
++    if (stamp != KEROSENE_GAME_BUILD || size < kImageSize) {
+         g_why = util::fmt("needs game build 1.0.2.1 (this one is %08X)", stamp);
+         return false;
+     }
+diff --git a/src/looks.cpp b/src/looks.cpp
+index 9d412bf..3ac3fd7 100644
+--- a/src/looks.cpp
++++ b/src/looks.cpp
+@@ -150,7 +150,7 @@ bool check() {
+     if (pe < 0x40 || pe > 0x1000 || !readable(g_base + pe, 0x60)) { g_why = "game image unreadable"; return false; }
+     memcpy(&stamp, reinterpret_cast<const void*>(g_base + pe + 8), 4);
+     memcpy(&size, reinterpret_cast<const void*>(g_base + pe + 0x18 + 0x38), 4);
+-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) { g_why = "needs game build 1.0.2.1"; return false; }
++    if (stamp != KEROSENE_GAME_BUILD || size < kImageSize) { g_why = "needs game build 1.0.2.1"; return false; }
+     if (!same(kResolveRva, kResolveSig, sizeof kResolveSig) || !same(kModelRva, kModelSig, sizeof kModelSig) ||
+         !same(kLookRva, kLookSig, sizeof kLookSig) || !same(kRecordRva, kRecordSig, sizeof kRecordSig) ||
+         !same(kDressRva, kDressSig, sizeof kDressSig) || !same(kResidentRva, kResidentSig, sizeof kResidentSig)) {
+diff --git a/src/metaped.cpp b/src/metaped.cpp
+index 2f1642e..a68253b 100644
+--- a/src/metaped.cpp
++++ b/src/metaped.cpp
+@@ -322,7 +322,7 @@ bool check() {
+     if (pe < 0x40 || pe > 0x1000 || !readable(g_base + pe, 0x60)) { g_why = "game image unreadable"; return false; }
+     memcpy(&stamp, reinterpret_cast<const void*>(g_base + pe + 8), 4);
+     memcpy(&size, reinterpret_cast<const void*>(g_base + pe + 0x18 + 0x38), 4);
+-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) { g_why = "needs game build 1.0.2.1"; return false; }
++    if (stamp != KEROSENE_GAME_BUILD || size < kImageSize) { g_why = "needs game build 1.0.2.1"; return false; }
+     const bool okResolve = sameLogged("resolve", kResolveRva, kResolveSig, sizeof kResolveSig);
+     const bool okMeta = sameLogged("meta", kMetaRva, kMetaSig, sizeof kMetaSig);
+     const bool okRemove = sameOrDetoured("remove", kRemoveRva, kRemoveSig, sizeof kRemoveSig, 10);
+diff --git a/src/vehmods.cpp b/src/vehmods.cpp
+index 4bed022..bc0abe2 100644
+--- a/src/vehmods.cpp
++++ b/src/vehmods.cpp
+@@ -77,7 +77,7 @@ bool check() {
+     if (!g_base || !peek(g_base + 0x3C, &pe, 4) || pe < 0x40 || pe > 0x1000 || !peek(g_base + pe + 8, &stamp, 4) ||
+         !peek(g_base + pe + 0x18 + 0x38, &size, 4))
+         return false;
+-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) return false;
++    if (stamp != KEROSENE_GAME_BUILD || size < kImageSize) return false;
+     for (uint64_t rva : {kEntityResolveRva, kVehicleResolveRva, kModCompRva, kModCompC1ERva, kPartGetRva})
+         if (!executable(rva)) return false;
+     g_state = 1;
+diff --git a/src/wallet.cpp b/src/wallet.cpp
+index c538733..fc7fd3e 100644
+--- a/src/wallet.cpp
++++ b/src/wallet.cpp
+@@ -212,7 +212,7 @@ bool check() {
+         g_why = "the game image can't be read";
+         return false;
+     }
+-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) {
++    if (stamp != KEROSENE_GAME_BUILD || size < kImageSize) {
+         g_why = util::fmt("needs game build 1.0.2.1 (this one is %08X)", stamp);
+         return false;
+     }

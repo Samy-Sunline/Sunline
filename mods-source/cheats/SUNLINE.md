@@ -5,7 +5,10 @@
 | `mods\cheats\Kerosene.asi` and `mods\cheats\Kerosene\` (its `data` folder) | https://github.com/ACDevkit/Kerosene (MIT), 0.13.0 | `04aca3f` |
 | `mods\cheats\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), branch `larp-support`, 0.10.1 (the one Kerosene's own zip ships) | `ca9eadf` |
 
-Both are built unchanged on Linux with clang-cl and the MSVC runtime and Windows SDK from `xwin splat`:
+ViceHook is built unchanged; Kerosene with `kerosene-arabic-exe.patch` (this folder): its code-bound features (cash,
+BuckMe, vehicle mods, looks...) checked that the game image is exactly 1.0.2.1's size, and Sunline's Arabic translation
+adds a section at the end of the executable, so they said "needs game build 1.0.2.1"; now the image must be at least that
+size (each feature still checks the game's code bytes it uses). Both are built on Linux with clang-cl and the MSVC runtime and Windows SDK from `xwin splat`:
 
 ```
 make -C Kerosene XWIN=/path/to/xwin EXTRA_CXXFLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
