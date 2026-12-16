@@ -12,8 +12,11 @@ From https://github.com/JoJohanse/mandy-total-replace at commit
 
 `vicerpf.exe` (archive tool, MIT, by Ethan Aldrich) is built from https://github.com/0x000NULL/vicerpf
 at commit `3fcd7f93028d3e6df10d2445b91c16e20fc8c748` with
-`cargo build --release --target x86_64-pc-windows-gnu --bin vicerpf` after `vicerpf-no-webview.patch`
-(its gui window is left out on Windows, so it needs no WebView2Loader.dll; Sunline uses only the command line). It makes the story archives
+`cargo build --release --target x86_64-pc-windows-gnu --bin vicerpf` after `vicerpf-no-webview.patch` and `vicerpf-arabic-trailer.patch`
+(its gui window is left out on Windows, so it needs no WebView2Loader.dll; Sunline uses only the command line). The second lets
+through the story000.rpf that the Arabic translation (enma/gta6-arabic) rewrites: its TOC's trailer, the digests
+the game never reads, is one row short there, and vicerpf refused to rewrite it ("the trailer rows run past
+their section"), so Mandy's voice could not be prepared on a translated game. It makes the story archives
 with the voice in them (`mod pack`) into `mandy-voice\rpf\`; the game folder is not changed: at Play
 the loader goes into Vodka's mods folder with `rpf` linked beside it, and reads them from there.
 

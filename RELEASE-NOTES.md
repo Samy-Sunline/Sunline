@@ -4,6 +4,7 @@
 
 ### New in 3.0
 - **Online page redone:** Host or Join; a lobby that shows who is at the host's address before and while they play; the host chooses free roam (with or without the police) or story missions, and everyone who joins plays that way; online saves: a new copy of your story save each time, or saves of their own by name that keep your progress (your story saves are never changed).
+- **Mandy's voice on the Arabic translation:** preparing it stopped with "vicerpf could not make the archives" on a game with Sunline's Arabic translation (the translation rewrites story000.rpf's table of contents in a way the archive tool refused); it now prepares.
 - **Vodka 2.0 is Sunline's engine:** Darner and CNF are out for now, as their sources are offline (who chose them plays Vodka 2.0; their shaders can still be deleted from Settings). Their setup scripts and patches are kept in the repository's `old-engines\`.
 - **Vodka 2.0 is now v0.7.6:** no more freezes and late textures when driving fast, no multi-second freezes on NVIDIA when a new shader is first needed in the world, the black sun tiles on AMD and Intel fixed, less striping in the lighting, less video memory with DLSS Ray Reconstruction on cards under 10 GB, and a smoother CPU side; the shaders already built stay.
 - **Public servers:** a third tab on the Online page lists the servers open now on VI:MP's public list (players, password, version) and joins one in a click, with no port to open. Online is now on VI:MP 0.3.3.

@@ -1,0 +1,25 @@
+diff --git a/core/src/rpf.rs b/core/src/rpf.rs
+index a9d89a2..97cc980 100644
+--- a/core/src/rpf.rs
++++ b/core/src/rpf.rs
+@@ -471,7 +471,10 @@ pub fn array_runs(h: &Header, buf: &[u8]) -> Result<Vec<(u64, usize, usize)>> {
+             let o = desc + j * 24;
+             let (col, rows, at, stride) = (rd64(buf, o), rd32(buf, o + 8) as usize, base + rd32(buf, o + 12) as usize, rd16(buf, o + 16) as usize);
+             rows_end = rows_end.max(at + rows * stride);
+-            ensure!(rows_end <= area_end, "the {name} rows run past their section");
++            // The Arabic translation (enma/gta6-arabic) rewrites story000.rpf's TOC with its trailer one
++            // row short (and its first block under another IV): the trailer holds only COL_DIGEST, which
++            // the game never reads (write.rs), so a short trailer of digests alone is let through.
++            ensure!(rows_end <= area_end || (name == "trailer" && col == COL_DIGEST), "the {name} rows run past their section");
+             if let Some(k) = (col == COL_CHUNKS).then_some(0).or(array_field(col)) {
+                 ensure!(stride == 8 + k, "column {col:016X} of stride {stride}");
+                 for r in (at..at + rows * stride).step_by(stride) {
+@@ -499,7 +502,7 @@ pub fn array_runs(h: &Header, buf: &[u8]) -> Result<Vec<(u64, usize, usize)>> {
+         }
+         starts.sort_unstable();
+         let first = starts.first().map_or(area_end, |s| s.0);
+-        let stray = buf.get(rows_end..first).map_or(true, |b| b.iter().any(|&x| x != 0));
++        let stray = buf.get(rows_end.min(area_end)..first).map_or(true, |b| b.iter().any(|&x| x != 0));
+         ensure!(!stray, "out-of-line data after the {name} rows that no known column points at");
+         for (k, &(start, col)) in starts.iter().enumerate() {
+             let end = starts.get(k + 1).map_or(area_end, |s| s.0);
