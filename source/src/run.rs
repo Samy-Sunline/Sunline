@@ -149,7 +149,7 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
     };
     if s.arabic_start {
         match arabic_profile(&darner_home().join("data").join("7952987A"), &game_dir) {
-            ArabicProfile::Put => progress.lock().unwrap().log.push(tr(&l, "Sunline Darner Engine: the game starts in Arabic, with subtitles and speaker names", "Sunline Darner Engine: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث")),
+            ArabicProfile::Put => progress.lock().unwrap().log.push(tr(&l, "Sunline Darner Engine: the game starts in Arabic, with subtitles and speaker names", "Sunline Darner Engine: اللعبة تبدأ بالعربية مع ترجمة الحوارات واسم المتحدث")),
             ArabicProfile::NewPlayer => progress.lock().unwrap().log.push(new_player_line(&l, "Sunline Darner Engine")),
             ArabicProfile::No => {}
         }
@@ -169,7 +169,7 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
     let own = s.nv_cache.trim();
     let cache = if own.is_empty() || own.ends_with(r"darner\cache-sunline") {
         if shaders::adopt("darner") == Some(true) {
-            progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "رجعت الشيدرز لمجلد المحرك نفسه"));
+            progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "أُعيدت الشيدرز إلى مجلد المحرك نفسه"));
         }
         shaders::fit_card("darner", if s.gpu == Gpu::Amd { "amd" } else { "nvidia" });
         shaders::dir("darner").to_string_lossy().into_owned()
@@ -396,7 +396,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     };
     if s.arabic_start {
         match arabic_profile(&theirs, &game_dir) {
-            ArabicProfile::Put => progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the game starts in Arabic, with subtitles and speaker names"), &format!("{name}: اللعبة تبدأ بالعربي مع ترجمة الحوارات واسم المتحدث"))),
+            ArabicProfile::Put => progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the game starts in Arabic, with subtitles and speaker names"), &format!("{name}: اللعبة تبدأ بالعربية مع ترجمة الحوارات واسم المتحدث"))),
             ArabicProfile::NewPlayer => progress.lock().unwrap().log.push(new_player_line(&l, name)),
             ArabicProfile::No => {}
         }
@@ -409,10 +409,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
     let engine = if vodka { "vodka" } else { "cnf" };
     if shaders::adopt(engine) == Some(true) {
-        progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "رجعت الشيدرز لمجلد المحرك نفسه"));
+        progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "أُعيدت الشيدرز إلى مجلد المحرك نفسه"));
     }
     if shaders::fit_card(engine, if s.gpu == Gpu::Amd { "amd" } else { "nvidia" }) {
-        progress.lock().unwrap().log.push(tr(&l, "Another graphics card than last time: its old shaders were deleted and are built again for this one", "كرت شاشة غير السابق: حُذفت الشيدرز القديمة وتُبنى من جديد لهذا الكرت"));
+        progress.lock().unwrap().log.push(tr(&l, "Another graphics card than last time: its old shaders were deleted and are built again for this one", "بطاقة رسوميات مختلفة عن السابقة: حُذفت الشيدرز القديمة وتُبنى من جديد لهذه البطاقة"));
     }
     env.insert("LARP_CACHE_DIR".into(), shaders::dir(engine).to_string_lossy().into_owned());
     if vodka && !s.rtx {
@@ -637,7 +637,7 @@ pub(crate) fn exe_problem(l: &str, game_exe: &str, game_dir: &str) -> Option<Str
     Some(tr(
         l,
         "The game's EXE (game_scarlett_master.exe) is not the original 1.0.2.1: a patch, a mod or another translation changed it, and no engine can run it (Vodka stops, Darner stays on the loading screen). Put back the original from your own copy of the game, or remove what changed it; Sunline's Arabic translation can then be installed on it.",
-        "ملف تشغيل اللعبة (game_scarlett_master.exe) مو الأصلي 1.0.2.1: باتش أو مود أو تعريب ثاني عدّله، وما فيه محرك يقدر يشغّله (فودكا يوقف، وDarner يعلق على شاشة التحميل). رجّع الملف الأصلي من نسختك من اللعبة، أو أزل اللي عدّله، وبعدها تقدر تركّب تعريب Sunline عليه.",
+        "ملف تشغيل اللعبة (game_scarlett_master.exe) ليس الأصلي 1.0.2.1: عدّله باتش أو مود أو تعريب آخر، ولا يوجد محرك يستطيع تشغيله (يتوقف Vodka، ويعلق Darner على شاشة التحميل). أعد الملف الأصلي من نسختك من اللعبة، أو أزل ما عدّله، ثم يمكنك تثبيت تعريب Sunline عليه.",
     ))
 }
 
@@ -682,7 +682,7 @@ pub(crate) fn arabic_profile(title: &Path, game_dir: &str) -> ArabicProfile {
 
 /// The line for a new player: Arabic is picked once in the game.
 pub(crate) fn new_player_line(l: &str, name: &str) -> String {
-    tr(l, &format!("{name}: first start: pick Arabic once in the game (Settings, Language)"), &format!("{name}: أول تشغيل: اختر العربي مرة وحدة من إعدادات اللعبة ← اللغة"))
+    tr(l, &format!("{name}: first start: pick Arabic once in the game (Settings, Language)"), &format!("{name}: التشغيل الأول: اختر العربية مرة واحدة من إعدادات اللعبة ← اللغة"))
 }
 
 pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {

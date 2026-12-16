@@ -19,7 +19,7 @@ pub const TPFOV: &str = "third-person-fov";
 const TPFOV_INI: &str = "third-person-fov.ini";
 pub const TPFOV_SCALES: [(&str, &str, &str); 8] = [
     ("0.9", "Narrower (x0.9)", "أضيق (x0.9)"),
-    ("1.0", "The game's own", "حق اللعبة نفسها"),
+    ("1.0", "The game's own", "زاوية اللعبة الأصلية"),
     ("1.1", "Wider (x1.1)", "أوسع (x1.1)"),
     ("1.2", "Wider (x1.2)", "أوسع (x1.2)"),
     ("1.3", "Wider (x1.3)", "أوسع (x1.3)"),
