@@ -846,6 +846,8 @@ struct App {
     online_tab: u8,
     lobby: Option<online::Lobby>,
     public: Arc<Mutex<online::PublicList>>,
+    /// The public list's search box.
+    public_find: String,
     /// Online through Steam: the host's or the joiner's bridge.
     steam: Option<steamnet::Bridge>,
     /// Join through Steam: the lobby starts once the bridge has its local port.
@@ -914,6 +916,7 @@ impl App {
             voice: Arc::new(Mutex::new(voice::Job::default())),
             online: Arc::new(Mutex::new(online::Host::default())),
             public: Arc::new(Mutex::new(online::PublicList::Idle)),
+            public_find: String::new(),
             steam: None,
             steam_join: false,
             online_note: String::new(),
@@ -1408,27 +1411,38 @@ impl App {
                             ui.label(RichText::new(format!("{} ({e})", tr(&l, "The list could not be read.", "تعذّرت قراءة القائمة."))).color(warn));
                         }
                         online::PublicList::Done(servers) => {
-                            if servers.is_empty() {
-                                ui.label(tr(&l, "No server is open now.", "لا يوجد سيرفر مفتوح الآن."));
+                            let people: u64 = servers.iter().map(|s| s.players).sum();
+                            let mut refresh = false;
+                            row(ui, &l, |ui| {
+                                ui.label(RichText::new(tr(&l, &format!("{} servers · {people} playing now", servers.len()), &format!("{} سيرفر · {people} لاعب الآن", servers.len()))).strong().color(SUNSET_PEACH));
+                                let other = if l == "ar" { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+                                ui.with_layout(other, |ui| {
+                                    refresh = ui.add(egui::Button::new(tr(&l, "⟳ Refresh", "⟳ تحديث")).rounding(8.0)).clicked();
+                                });
+                            });
+                            ui.add_space(4.0);
+                            ui.add(egui::TextEdit::singleline(&mut self.public_find).hint_text(tr(&l, "🔍 Search by name", "🔍 ابحث بالاسم")).desired_width(f32::INFINITY));
+                            ui.add_space(6.0);
+                            if refresh {
+                                online::public_fetch(&self.public, ui.ctx());
                             }
-                            egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-                                for sv in servers {
-                                    row(ui, &l, |ui| {
-                                        if ui.add_enabled(named, egui::Button::new(tr(&l, "▶ Join", "▶ ادخل"))).clicked() {
-                                            play_public = Some(sv.addr.clone());
-                                        }
-                                        let lock = if sv.locked { "🔒 " } else { "" };
-                                        ui.label(RichText::new(format!("{lock}{}", sv.name)).strong());
-                                        ui.label(RichText::new(tr(&l, &format!("{} / {} players", sv.players, sv.max), &format!("{} من {} لاعبين", sv.players, sv.max))).color(Color32::GRAY));
-                                        if sv.version != online::VERSION {
-                                            ui.label(RichText::new(tr(&l, &format!("version {}", sv.version), &format!("الإصدار {}", sv.version))).color(Color32::GRAY));
-                                        }
-                                    });
+                            let find = self.public_find.trim().to_lowercase();
+                            let shown: Vec<&online::Public> = servers.iter().filter(|s| find.is_empty() || s.name.to_lowercase().contains(&find)).collect();
+                            if servers.is_empty() {
+                                ui.label(RichText::new(tr(&l, "No server is open now. Try again in a little while.", "لا يوجد سيرفر مفتوح الآن. جرّب بعد قليل.")).color(Color32::GRAY));
+                            } else if shown.is_empty() {
+                                ui.label(RichText::new(tr(&l, "No server has that name.", "لا يوجد سيرفر بهذا الاسم.")).color(Color32::GRAY));
+                            }
+                            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                                for sv in shown {
+                                    if server_tile(ui, &l, sv, named) {
+                                        play_public = Some(sv.addr.clone());
+                                    }
                                 }
                             });
                         }
                     }
-                    if ui.button(tr(&l, "⟳ Refresh", "⟳ تحديث")).clicked() {
+                    if !matches!(list, online::PublicList::Done(_)) && ui.button(tr(&l, "⟳ Refresh", "⟳ تحديث")).clicked() {
                         online::public_fetch(&self.public, ui.ctx());
                     }
                 });
@@ -3610,6 +3624,58 @@ fn row_wrap<R>(ui: &mut egui::Ui, l: &str, add: impl FnOnce(&mut egui::Ui) -> R)
 fn row<R>(ui: &mut egui::Ui, l: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
     ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 26.0), dir, add).inner
+}
+
+/// One server of the public list: its name and lock, how full it is, its version, and Join.
+fn server_tile(ui: &mut egui::Ui, l: &str, sv: &online::Public, named: bool) -> bool {
+    let full = sv.max > 0 && sv.players >= sv.max;
+    let same = sv.version == online::VERSION;
+    let mut join = false;
+    egui::Frame::none()
+        .fill(Color32::from_rgb(42, 29, 60))
+        .rounding(10.0)
+        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102)))
+        .inner_margin(egui::Margin::symmetric(12.0, 9.0))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            let lead = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+            let trail = if l == "ar" { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+            ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 46.0), lead, |ui| {
+                // Players: a round badge with the count, coloured by how full the server is.
+                let ratio = if sv.max > 0 { sv.players as f32 / sv.max as f32 } else { 0.0 };
+                let tint = if full { Color32::from_rgb(235, 95, 95) } else if ratio >= 0.7 { Color32::from_rgb(255, 180, 90) } else { Color32::from_rgb(110, 210, 140) };
+                let (r, _) = ui.allocate_exact_size(egui::vec2(42.0, 42.0), egui::Sense::hover());
+                ui.painter().circle_filled(r.center(), 20.0, Color32::from_rgb(30, 21, 43));
+                ui.painter().circle_stroke(r.center(), 20.0, Stroke::new(2.0_f32, tint));
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, sv.players.to_string(), egui::FontId::proportional(16.0), Color32::WHITE);
+                ui.add_space(6.0);
+                ui.vertical(|ui| {
+                    let col = if l == "ar" { egui::Layout::top_down(egui::Align::Max) } else { egui::Layout::top_down(egui::Align::Min) };
+                    ui.with_layout(col, |ui| {
+                        let lock = if sv.locked { "🔒 " } else { "" };
+                        ui.add(egui::Label::new(RichText::new(format!("{lock}{}", sv.name)).strong().size(15.5).color(Color32::WHITE)).truncate());
+                        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 18.0), lead, |ui| {
+                            ui.label(RichText::new(tr(l, &format!("{} / {} players", sv.players, sv.max), &format!("{} من {} لاعب", sv.players, sv.max))).size(12.5).color(tint));
+                            ui.label(RichText::new("·").color(Color32::GRAY));
+                            let (ven, var, vc) = if same { (format!("v{}", sv.version), format!("v{}", sv.version), Color32::GRAY) } else { (format!("v{} (another version)", sv.version), format!("v{} (إصدار مختلف)", sv.version), Color32::from_rgb(255, 180, 90)) };
+                            ui.label(RichText::new(tr(l, &ven, &var)).size(12.5).color(vc));
+                            if sv.locked {
+                                ui.label(RichText::new("·").color(Color32::GRAY));
+                                ui.label(RichText::new(tr(l, "password", "بكلمة سر")).size(12.5).color(Color32::GRAY));
+                            }
+                        });
+                    });
+                });
+                ui.with_layout(trail, |ui| {
+                    let (text, fill) = if full { (tr(l, "Full", "ممتلئ"), Color32::from_rgb(60, 45, 80)) } else { (tr(l, "▶ Join", "▶ ادخل"), SUNSET_ACTION) };
+                    let button = egui::Button::new(RichText::new(text).strong().color(if full { Color32::GRAY } else { SUNSET_BG })).fill(fill).rounding(8.0).min_size(egui::vec2(92.0, 34.0));
+                    let tip = if !named { tr(l, "Write your name above first.", "اكتب اسمك في الأعلى أولًا.") } else { sv.addr.clone() };
+                    join = ui.add_enabled(named && !full, button).on_hover_text(tip).on_disabled_hover_text(tr(l, "Write your name above first.", "اكتب اسمك في الأعلى أولًا.")).clicked();
+                });
+            });
+        });
+    ui.add_space(6.0);
+    join
 }
 
 fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
