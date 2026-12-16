@@ -23,3 +23,9 @@ sets in that file `update_check=0` (no update check: Sunline downloads only its 
 as Kerosene's "Remember Options" keys (`remember.<page>.<row>=1`), which Kerosene turns back on by itself 5 s after
 the player is in control; the money amounts are its Cash Amount and BuckMe Amount lists, set in the game with Set Cash
 or Set BuckMe. Online, the cheats stay out (VI:MP brings its own ViceHook).
+
+## Arabic menu and pad shortcut
+
+- `kerosene-arabic-menu.patch`: adds the language `ar-SA` (العربية) and opens the menu with L1+R1+L3+R3 held together on a pad, besides the usual key and pad combo.
+- `ar-SA.ini`: the Arabic text (Modern Standard Arabic) for about 4,000 menu titles, buttons and short lines. It goes in `Kerosene\locales\`. Long descriptions and game names (clothes, vehicles, people) are still English.
+- Sunline sets `language=ar-SA` in Kerosene's settings.ini when Sunline is in Arabic.

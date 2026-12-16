@@ -151,6 +151,16 @@ fn place_cheats_data(target: &Path) {
     ini_set(&cheats_ini(target), &[("update_check", "0".to_owned()), ("remember_options", "1".to_owned())]);
 }
 
+/// The cheat menu's language follows Sunline's: Arabic gives ar-SA; English puts back English only if it was Arabic.
+pub fn cheats_language(target: &Path, arabic: bool) {
+    let ini = cheats_ini(target);
+    if arabic {
+        ini_set(&ini, &[("language", "ar-SA".to_owned())]);
+    } else if ini_read(&ini).iter().any(|(k, v)| k == "language" && v == "ar-SA") {
+        ini_set(&ini, &[("language", "en-US".to_owned())]);
+    }
+}
+
 /// A mod: its folder's name (also its name on the page) and its files.
 pub struct Mod {
     pub id: String,

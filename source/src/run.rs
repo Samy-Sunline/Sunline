@@ -551,7 +551,8 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     let mut on = crate::mods::place(&mods_dir, &mods_on, false);
     if let Some(c) = on.iter_mut().find(|n| *n == crate::mods::CHEATS) {
-        *c = tr(&l, "Cheats (F4)", "الغش (F4)");
+        crate::mods::cheats_language(&mods_dir, l == "ar");
+        *c = tr(&l, "Cheats (F4 / L1+R1+L3+R3)", "الغش (F4 / L1+R1+L3+R3)");
     }
     if vodka && crate::voice::place(&mods_dir, s.voice_on) {
         on.push(tr(&l, "Mandy's voice", "صوت ماندي"));

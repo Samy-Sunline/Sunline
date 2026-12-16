@@ -1,0 +1,39 @@
+diff --git a/src/i18n.cpp b/src/i18n.cpp
+index fd8759a..73f6044 100644
+--- a/src/i18n.cpp
++++ b/src/i18n.cpp
+@@ -41,6 +41,7 @@ constexpr Language kLanguages[] = {
+     {"pt-BR", "Portugu\xC3\xAAs (Brasil)"},                                   // Português (Brasil)
+     {"ru-RU", "\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9"},  // Русский
+     {"tr-TR", "T\xC3\xBCrk\xC3\xA7" "e"},                                   // Türkçe
++    {"ar-SA", "\xD8\xA7\xD9\x84\xD8\xB9\xD8\xB1\xD8\xA8\xD9\x8A\xD8\xA9"},  // العربية (Sunline)
+ };
+ std::string g_language = "en-US";
+ std::map<std::string, std::string> g_active;  // the selected language's entries; empty for English
+diff --git a/src/ui.cpp b/src/ui.cpp
+index ce00c7d..a052702 100644
+--- a/src/ui.cpp
++++ b/src/ui.cpp
+@@ -878,6 +878,8 @@ WORD g_padNow = 0, g_padPrev = 0, g_padSwallow = 0;
+ WORD g_capFirst = 0;        // capturing: the first pad button held (a combo is it and the next one pressed)
+ bool g_capLone = false;     // capturing: a single button was pressed and let go (the row says to hold it)
+ constexpr WORD kMenuPadAuto = 0x0200 | 0x0004;  // RB + d-pad left
++// Sunline: LB + RB + LS + RS (L1 + R1 + L3 + R3) together also opens and closes the menu, beside the combo above.
++constexpr WORD kMenuPadFour = 0x0100 | 0x0200 | 0x0040 | 0x0080;
+ constexpr WORD kPadNav = 0x0001 | 0x0002 | 0x0004 | 0x0008 | 0x1000 | 0x2000;  // what the open menu moves with
+ }  // namespace
+ 
+@@ -1568,8 +1570,11 @@ static void updateInput(double now) {
+         case B_BACK:   return any({VK_BACK, VK_NUMPAD0, VK_OEM_MINUS}, VK_GAMEPAD_B, 0x2000);
+         case B_TOGGLE: {
+             // The menu hotkey, or its pad combo (RB + d-pad LEFT unless you picked another; ViceMenu uses RB + d-pad right).
+-            const bool pad = !g_capturing && padComboHeld(menuPad);
+-            const bool padP = !g_capturing && comboPressed(menuPad);
++            const WORD fourNow = WORD(g_padNow & ~g_padSwallow) & kMenuPadFour;
++            const bool fourHeld = !g_capturing && fourNow == kMenuPadFour;
++            const bool fourP = fourHeld && (g_padPrev & kMenuPadFour) != kMenuPadFour;
++            const bool pad = (!g_capturing && padComboHeld(menuPad)) || fourHeld;
++            const bool padP = (!g_capturing && comboPressed(menuPad)) || fourP;
+             const int key = hotkey(Hotkey::Menu);
+             const bool kb = !textInputActive();  // a letter or digit menu key while you type a name is text, not the menu
+             return {(kb && g_down[key]) || pad, (kb && g_pressedNow[key]) || padP};

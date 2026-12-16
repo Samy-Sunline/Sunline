@@ -1023,7 +1023,7 @@ impl App {
                     }
                     ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
                 });
-                desc_label(ui, &l, tr_wrap(&l, "Kerosene (by ACDevkit, MIT): its whole menu opens in the game with F4. The cheats below turn on by themselves about 5 seconds after you are in control. Story only: they are off when you play online.", "Kerosene (من ACDevkit، رخصة MIT): تفتح قائمته الكاملة داخل اللعبة بـ F4. الخيارات أدناه تعمل وحدها بعد نحو 5 ثوانٍ من تحكمك بالشخصية. للقصة فقط: تتعطل عند اللعب أونلاين.", 80));
+                desc_label(ui, &l, tr_wrap(&l, "Kerosene (by ACDevkit, MIT): its whole menu opens in the game with F4, or L1+R1+L3+R3 together on a pad. In Arabic, the menu is in Arabic. The cheats below turn on by themselves about 5 seconds after you are in control. Story only: they are off when you play online.", "Kerosene (من ACDevkit، رخصة MIT): تفتح قائمته الكاملة داخل اللعبة بـ F4، أو بالضغط على L1+R1+L3+R3 معًا في اليد، وتكون بالعربية. الخيارات أدناه تعمل وحدها بعد نحو 5 ثوانٍ من تحكمك بالشخصية. للقصة فقط: تتعطل عند اللعب أونلاين.", 80));
             });
             let on = self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false);
             ui.add_space(6.0);
@@ -1059,7 +1059,7 @@ impl App {
                             mods::set_cheat_amount(&target, bank, pick);
                         }
                     }
-                    desc_label(ui, &l, tr_wrap(&l, "To get it, in the game: F4 → Player → Cash & Bank → Set Cash (or Set BuckMe). The amount chosen here is already picked there. Then \"never goes down\" above keeps it.", "للحصول عليه داخل اللعبة: F4 ← Player ← Cash & Bank ← Set Cash (أو Set BuckMe). المبلغ الذي تختاره هنا يكون محددًا هناك. ثم يبقيه خيار «لا ينقص» في الأعلى.", 80));
+                    desc_label(ui, &l, tr_wrap(&l, "To get it, in the game: F4 → Player → Cash & Bank → Set Cash (or Set BuckMe). The amount chosen here is already picked there. Then \"never goes down\" above keeps it.", "للحصول عليه داخل اللعبة: F4 ← اللاعب ← الكاش والبنك ← اضبط الكاش (أو اضبط BuckMe). المبلغ الذي تختاره هنا يكون محددًا هناك. ثم يبقيه خيار «لا ينقص» في الأعلى.", 80));
                 });
             });
         }));
