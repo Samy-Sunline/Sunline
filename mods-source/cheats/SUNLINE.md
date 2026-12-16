@@ -29,3 +29,9 @@ or Set BuckMe. Online, the cheats stay out (VI:MP brings its own ViceHook).
 - `kerosene-arabic-menu.patch`: adds the language `ar-SA` (العربية) and opens the menu with L1+R1+L3+R3 held together on a pad, besides the usual key and pad combo.
 - `ar-SA.ini`: the Arabic text (Modern Standard Arabic) for about 4,000 menu titles, buttons and short lines. It goes in `Kerosene\locales\`. All 4,681 menu texts, long descriptions included. Game names (clothes, vehicles, people) are still English.
 - Sunline sets `language=ar-SA` in Kerosene's settings.ini when Sunline is in Arabic.
+
+## Sunline's name and look in the game
+
+- `banner.png`: the Sunline banner in place of Kerosene's (made by `make-banner.py`; its letters are Montserrat, SIL Open Font License).
+- `sunline.ini`: a Kerosene theme in Sunline's colours (`Kerosene\themes\`). Sunline chooses it once, when it first arrives.
+- `kerosene-sunline-names.patch`: the English texts say Sunline where the player sees the menu's name; `ar-SA.ini` does the same in Arabic. File and folder names, other versions and the credits keep Kerosene's name, as its MIT licence asks.

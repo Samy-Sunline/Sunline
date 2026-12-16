@@ -147,8 +147,13 @@ fn place_cheats_data(target: &Path) {
             }
         }
     }
+    // Sunline's own theme for the menu: chosen once, when it first arrives (a theme picked later in the game stays).
+    let new_theme = !target.join("Kerosene").join("themes").join("sunline.ini").is_file();
     copy_tree(&home().join(CHEATS).join("Kerosene"), &target.join("Kerosene"));
     ini_set(&cheats_ini(target), &[("update_check", "0".to_owned()), ("remember_options", "1".to_owned())]);
+    if new_theme && target.join("Kerosene").join("themes").join("sunline.ini").is_file() {
+        ini_set(&cheats_ini(target), &[("theme_file", "sunline.ini".to_owned()), ("holiday_2026", "1".to_owned())]);
+    }
 }
 
 /// The cheat menu's language follows Sunline's: Arabic gives ar-SA; English puts back English only if it was Arabic.
