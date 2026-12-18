@@ -27,9 +27,19 @@ pub(crate) fn run_step(
     }
     ctx.request_repaint();
     let mut cmd = Command::new(prog);
-    // The Steam bridge marks Sunline as Spacewar (480); the game must not inherit it, or Steam
-    // Input takes the controller away from it.
-    cmd.env_remove("SteamAppId").env_remove("SteamGameId");
+    // The Steam bridge makes Sunline a Steam game (Spacewar, 480), and Steam puts its variables
+    // in Sunline's environment, SDL's controller lists among them (only Steam's virtual pad
+    // allowed). The game would inherit them and its SDL would see no controller: they stay out.
+    let steam: Vec<String> = std::env::vars_os()
+        .filter_map(|(k, _)| k.into_string().ok())
+        .filter(|k| {
+            let u = k.to_ascii_uppercase();
+            u.starts_with("STEAM") || u.starts_with("SDL_") || u == "ENABLECONFIGURATORSUPPORT"
+        })
+        .collect();
+    for k in &steam {
+        cmd.env_remove(k);
+    }
     cmd.args(args).current_dir(cwd).envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
@@ -38,6 +48,9 @@ pub(crate) fn run_step(
         return false;
     }
     let mut file = tee.and_then(|path| std::fs::OpenOptions::new().create(true).append(true).open(path).ok());
+    if let (Some(f), false) = (file.as_mut(), steam.is_empty()) {
+        let _ = writeln!(f, "Sunline: kept out of the game's environment: {}", steam.join(", "));
+    }
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
