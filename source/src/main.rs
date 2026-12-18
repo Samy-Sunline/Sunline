@@ -265,7 +265,7 @@ impl Default for Settings {
             online_join: String::new(),
             online_story: false,
             online_police: false,
-            online_world: true,
+            online_world: false,
             online_pvp: false,
             online_more: false,
             online_save: String::new(),
@@ -1344,7 +1344,7 @@ impl App {
                             if host_switch(ui, &l, &mut pvp, ("Fighting open to all", "القتال مفتوح للجميع"), ("Players can hurt each other at any time.", "يستطيع اللاعبون إيذاء بعضهم في أي وقت."), ("Off: only between players who typed /pvp in the chat.", "مطفأ: بين من كتبوا /pvp في الدردشة فقط.")) {
                                 self.s.online_pvp = pvp;
                             }
-                            desc_label(ui, &l, tr_wrap(&l, "Getting into a car someone drives puts you in a free seat; nobody is pulled out (G, or the game's own button).", "ركوب سيارة يقودها لاعب يضعك في مقعد فارغ، ولا يُخرَج أحد (G، أو زر الركوب في اللعبة).", 80));
+                            desc_label(ui, &l, tr_wrap(&l, "Getting into a car someone drives puts you in a free seat; nobody is pulled out (Z, or the game's own button).", "ركوب سيارة يقودها لاعب يضعك في مقعد فارغ، ولا يُخرَج أحد (Z، أو زر الركوب في اللعبة).", 80));
                         }
                     });
                     if hosting {
@@ -1385,6 +1385,7 @@ impl App {
                             if sv.peers > 0 {
                                 ui.label(tr(&l, &format!("{} joined through Steam", sv.peers), &format!("متصلون عبر Steam: {}", sv.peers)));
                             }
+                            steam_pad_note(ui, &l);
                         }
                         ui.add_space(4.0);
                         match &router {
@@ -1479,6 +1480,9 @@ impl App {
                             ui.add(egui::TextEdit::singleline(&mut self.s.online_join).hint_text(tr(&l, "1.2.3.4:7788 or a Steam code", "1.2.3.4:7788 أو كود Steam")).desired_width(240.0));
                         });
                     });
+                    if steamnet::parse_code(&self.s.online_join).is_some() {
+                        steam_pad_note(ui, &l);
+                    }
                     if !in_lobby {
                         let named = !self.s.online_name.trim().is_empty();
                         if ui.add_enabled(named && !self.s.online_join.trim().is_empty(), egui::Button::new(RichText::new(tr(&l, "➜ Enter the lobby", "➜ ادخل غرفة الانتظار")).size(16.0))).clicked() {
@@ -3656,6 +3660,12 @@ fn row<R>(ui: &mut egui::Ui, l: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R
 
 /// One server of the public list: its name and lock, how full it is, its version, and Join.
 /// One of the host's server settings: a switch, its name, and what on and off do.
+/// Through Steam, Steam Input takes the controllers for its game (Sunline, as Spacewar) and the
+/// game sees none; only the player can turn that off, in Steam.
+fn steam_pad_note(ui: &mut egui::Ui, l: &str) {
+    desc_label(ui, l, tr_wrap(l, "Controller not working online through Steam? In Steam: Settings → Controller → turn off Steam Input for Xbox controllers (and for PlayStation ones), then open Sunline again.", "يد التحكم لا تعمل في الأونلاين عبر Steam؟ في Steam: الإعدادات ← وحدة التحكم ← أطفئ Steam Input لأيدي Xbox (ولأيدي بلايستيشن)، ثم افتح Sunline من جديد.", 80));
+}
+
 fn host_switch(ui: &mut egui::Ui, l: &str, on: &mut bool, name: (&str, &str), when_on: (&str, &str), when_off: (&str, &str)) -> bool {
     let mut changed = false;
     row(ui, l, |ui| {

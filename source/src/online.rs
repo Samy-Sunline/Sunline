@@ -127,7 +127,7 @@ fn config(name: &str, password: &str, r: Rules) -> String {
     let pvp = if r.pvp { "on" } else { "opt-in" };
     let world = if r.world { "local" } else { "empty" };
     let mut c = format!(
-        "endpoint_add_udp \"0.0.0.0:{PORT}\"\r\nendpoint_add_tcp \"0.0.0.0:{PORT}\"\r\nset sv_hostname \"{title}\"\r\nset sv_maxclients 8\r\nset vimp_pvp \"{pvp}\"\r\nset vimp_world_mode \"{world}\"\r\nset vimp_jacking \"off\"\r\nset vimp_spawn \"-2283.9,-5936.5,2.9,0\"\r\n"
+        "endpoint_add_udp \"0.0.0.0:{PORT}\"\r\nendpoint_add_tcp \"0.0.0.0:{PORT}\"\r\nset sv_hostname \"{title}\"\r\nset sv_maxclients 8\r\nset vimp_pvp \"{pvp}\"\r\nset vimp_world_mode \"{world}\"\r\nset vimp_jacking \"off\"\r\nset vimp_object_sync \"on\"\r\nset vimp_spawn \"-2283.9,-5936.5,2.9,0\"\r\n"
     );
     // The host's choices, for the players' Sunline (the lobby gives them): story missions, police.
     c += &format!("sets sunline_host \"{name}\"\r\nsets sunline_story \"{}\"\r\nsets sunline_police \"{}\"\r\nsets sunline_world \"{}\"\r\nsets sunline_pvp \"{}\"\r\n", story as u8, police as u8, r.world as u8, r.pvp as u8);
@@ -599,6 +599,7 @@ mod tests {
         assert!(c.contains("set vimp_world_mode \"local\""));
         assert!(c.contains("set vimp_pvp \"opt-in\""));
         assert!(c.contains("set vimp_jacking \"off\""));
+        assert!(c.contains("set vimp_object_sync \"on\""));
     }
     #[test]
     fn the_public_list_is_read_busiest_first() {
