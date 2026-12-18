@@ -362,11 +362,15 @@ pub fn place(target: &Path) -> bool {
     if std::fs::create_dir_all(target).is_err() {
         return false;
     }
-    let placed: Vec<&str> = CLIENT.iter().copied().filter(|f| std::fs::copy(home().join("client").join(f), target.join(f)).is_ok()).collect();
+    // With the cheats in, their ViceHook (0.10.1) stays: it has every function vimp.asi calls,
+    // with the same signatures, and Kerosene needs the newer ones VI:MP's lacks.
+    let cheats = target.join("Kerosene.asi").is_file() && target.join("ViceHook.dll").is_file();
+    let files: Vec<&str> = CLIENT.iter().copied().filter(|f| !(cheats && *f == "ViceHook.dll")).collect();
+    let placed: Vec<&str> = files.iter().copied().filter(|f| std::fs::copy(home().join("client").join(f), target.join(f)).is_ok()).collect();
     let list = target.join(PLACED);
     let before = std::fs::read_to_string(&list).unwrap_or_default();
     let _ = std::fs::write(&list, before.lines().chain(placed.iter().copied()).collect::<Vec<_>>().join("\r\n"));
-    placed.len() == CLIENT.len()
+    placed.len() == files.len()
 }
 
 /// VI:MP's variables for this start: the server, the name, story missions or free roam (the

@@ -1036,7 +1036,7 @@ impl App {
                     }
                     ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
                 });
-                desc_label(ui, &l, tr_wrap(&l, "Kerosene (by ACDevkit, MIT): its whole menu opens in the game with F4, or L1+R1+L3+R3 together on a pad. In Arabic, the menu is in Arabic. The cheats below turn on by themselves about 5 seconds after you are in control. Story only: they are off when you play online.", "Kerosene (من ACDevkit، رخصة MIT): تفتح قائمته الكاملة داخل اللعبة بـ F4، أو بالضغط على L1+R1+L3+R3 معًا في اليد، وتكون بالعربية. الخيارات أدناه تعمل وحدها بعد نحو 5 ثوانٍ من تحكمك بالشخصية. للقصة فقط: تتعطل عند اللعب أونلاين.", 80));
+                desc_label(ui, &l, tr_wrap(&l, "Kerosene (by ACDevkit, MIT): its whole menu opens in the game with F4, or L1+R1+L3+R3 together on a pad. In Arabic, the menu is in Arabic. The cheats below turn on by themselves about 5 seconds after you are in control. Online too: money, looks and the like are yours alone; the others see you, your car and where you are.", "Kerosene (من ACDevkit، رخصة MIT): تفتح قائمته الكاملة داخل اللعبة بـ F4، أو بالضغط على L1+R1+L3+R3 معًا في اليد، وتكون بالعربية. الخيارات أدناه تعمل وحدها بعد نحو 5 ثوانٍ من تحكمك بالشخصية. وتعمل في الأونلاين أيضًا: الكاش والمظهر وأمثالها لك وحدك، والآخرون يرون شخصيتك وسيارتك ومكانك.", 80));
             });
             let on = self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false);
             ui.add_space(6.0);

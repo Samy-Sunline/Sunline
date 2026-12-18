@@ -594,12 +594,8 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         progress.lock().unwrap().preload = true;
     }
     let mods_dir = exe.parent().map(|d| d.join("mods")).unwrap_or_default();
-    // Online: no cheats (VI:MP brings its own ViceHook, and the others play fair).
-    let mut mods_on = s.mods_on.clone();
-    if !s.online_server.is_empty() {
-        mods_on.remove(crate::mods::CHEATS);
-    }
-    let mut on = crate::mods::place(&mods_dir, &mods_on, false);
+    // Online too: the cheats go in first, and VI:MP then runs on their ViceHook (online::place).
+    let mut on = crate::mods::place(&mods_dir, &s.mods_on, false);
     if let Some(c) = on.iter_mut().find(|n| *n == crate::mods::CHEATS) {
         crate::mods::cheats_language(&mods_dir, l == "ar");
         *c = tr(&l, "Cheats (F4 / L1+R1+L3+R3)", "الغش (F4 / L1+R1+L3+R3)");
