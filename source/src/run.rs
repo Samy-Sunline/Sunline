@@ -27,6 +27,9 @@ pub(crate) fn run_step(
     }
     ctx.request_repaint();
     let mut cmd = Command::new(prog);
+    // The Steam bridge marks Sunline as Spacewar (480); the game must not inherit it, or Steam
+    // Input takes the controller away from it.
+    cmd.env_remove("SteamAppId").env_remove("SteamGameId");
     cmd.args(args).current_dir(cwd).envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
