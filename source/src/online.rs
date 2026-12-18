@@ -18,7 +18,7 @@ use crate::arabic::hidden;
 /// VI:MP's port: UDP for the game and voice, TCP for the server's files.
 pub const PORT: u16 = 7788;
 /// The VI:MP release the client and server are built from.
-pub const VERSION: &str = "0.3.4";
+pub const VERSION: &str = "0.3.5-beta.7";
 /// The client, in `online\client`. Vodka leaves the `.asi` beside ViceHook to ViceHook, which
 /// loads it.
 const CLIENT: [&str; 3] = ["ViceHook.dll", "vimp.asi", "vimp.ini"];

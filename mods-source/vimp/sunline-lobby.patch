@@ -1,8 +1,8 @@
 diff --git a/server/src/http.rs b/server/src/http.rs
-index a48aa17..7207a80 100644
+index 4ac32af..cc1bc65 100644
 --- a/server/src/http.rs
 +++ b/server/src/http.rs
-@@ -151,13 +151,51 @@ pub(crate) fn esc(s: &str) -> String {
+@@ -153,13 +153,51 @@ pub(crate) fn esc(s: &str) -> String {
      o
  }
  

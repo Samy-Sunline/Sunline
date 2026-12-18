@@ -1,5 +1,5 @@
 diff --git a/client/console.h b/client/console.h
-index 157e5aa..ba8aaa6 100644
+index 3eb3f96..d5d8bb3 100644
 --- a/client/console.h
 +++ b/client/console.h
 @@ -56,7 +56,7 @@ std::vector<Setting>& settingsList() {
@@ -11,7 +11,7 @@ index 157e5aa..ba8aaa6 100644
      };
      return s;
  }
-@@ -426,7 +426,7 @@ void load() {
+@@ -435,7 +435,7 @@ void load() {
      // F8 is VODKA's vehicle camera (and F5-F10 the layer's): the layer must not see the console's key.
      if (g_enabled && g_key >= VK_F1 && g_key <= VK_F24) keyfilter::g_extra.push_back(g_key);
      logf("console: %s on %s (console=0: none)", g_enabled ? "on" : "off", k.c_str());
@@ -21,10 +21,10 @@ index 157e5aa..ba8aaa6 100644
  
  // ---- every tick: the lines typed (natives work here) ----------------------------------------------------------
 diff --git a/client/settings.h b/client/settings.h
-index fd00426..dd03952 100644
+index d721229..9570a10 100644
 --- a/client/settings.h
 +++ b/client/settings.h
-@@ -311,7 +311,7 @@ std::vector<Opt>& opts() {
+@@ -331,7 +331,7 @@ std::vector<Opt>& opts() {
      o.push_back(toggle("disable_phone", "Interface", "Game phone off",
                         "On: the game's phone does not open (INPUT_PHONE disabled, and the T key kept from the game).",
                         &g_phoneOff));
@@ -34,7 +34,7 @@ index fd00426..dd03952 100644
      {
          // The player's own switch; voiceFollowResources opens the microphone within a second, if a resource uses voice.
 diff --git a/client/ui_kit.h b/client/ui_kit.h
-index b60dc6b..835ff5c 100644
+index d5e5e31..da7d8fe 100644
 --- a/client/ui_kit.h
 +++ b/client/ui_kit.h
 @@ -368,57 +368,17 @@ inline void dot(float cx, float cy, float d, uint32_t rgb, float a = 1.0f) {
@@ -100,19 +100,19 @@ index b60dc6b..835ff5c 100644
  
  // ---- what the interface shows -------------------------------------------------------------------------------
 diff --git a/client/vimp.cpp b/client/vimp.cpp
-index cf17579..b56ea64 100644
+index b25a0b2..068977e 100644
 --- a/client/vimp.cpp
 +++ b/client/vimp.cpp
-@@ -6166,7 +6166,7 @@ void drawDebug(Ped me, uint64_t now) {
+@@ -6067,7 +6067,7 @@ void drawDebug(Ped me, uint64_t now) {
      drawRect(0.005f, 0.04f, 0.50f, 0.021f * rows + 0.01f, 0x000000A8u);
      float y = 0.045f;
      char b[320];
 -    snprintf(b, sizeof b, "VI:MP debug  | %s #%d on %s | ping %d ms | clock %s | move: %s", g_cfg.name.c_str(), g_myId,
 +    snprintf(b, sizeof b, "Sunline online debug  | %s #%d on %s | ping %d ms | clock %s | move: %s", g_cfg.name.c_str(), g_myId,
-              g_cfg.server.c_str(), g_clock.rttMs, g_clock.have ? "ok" : "not synced", follow::name(g_cfg.move));
+              g_cfg.server.c_str(), g_clock.rttMs, g_clock.have ? "ok" : "not synced", "lead");
      line(y, b, 0x80FFFFFFu);
      snprintf(b, sizeof b, "reliable lane: %zu unacked, %u received | last data from the server %llu ms ago",
-@@ -9217,7 +9217,7 @@ void scriptMain() {
+@@ -9611,7 +9611,7 @@ void scriptMain() {
                           g_cfg.promptDebug);
      if (!openSocket()) {
          while (true) {
