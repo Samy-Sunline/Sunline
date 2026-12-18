@@ -162,6 +162,12 @@ struct Settings {
     /// The host's choices when this Sunline hosts: story missions (else free roam), the police.
     online_story: bool,
     online_police: bool,
+    /// The game's own people and traffic around each player (else players only).
+    online_world: bool,
+    /// Players can always hurt each other (else only after /pvp).
+    online_pvp: bool,
+    /// The host's settings shown open on the Online page.
+    online_more: bool,
     /// The online save played on: a named one (`online::saves_list`), or "" for a new copy of the
     /// story saves at every start.
     online_save: String,
@@ -259,6 +265,9 @@ impl Default for Settings {
             online_join: String::new(),
             online_story: false,
             online_police: false,
+            online_world: true,
+            online_pvp: false,
+            online_more: false,
             online_save: String::new(),
             online_server: String::new(),
             online_story_now: false,
@@ -1312,14 +1321,30 @@ impl App {
                         if self.s.online_story {
                             desc_label(ui, &l, tr_wrap(&l, "Each player plays their own save and its missions; you see each other, a mission is not shared. The police as the story has them.", "يلعب كل لاعب حفظه ومهامه، وترون بعضكم، لكن المهمة لا تُشارَك. الشرطة كما في القصة.", 80));
                         } else {
-                            row(ui, &l, |ui| {
-                                let mut on = self.s.online_police;
-                                if toggle(ui, &mut on).changed() {
-                                    self.s.online_police = on;
-                                }
-                                ui.label(RichText::new(if on { tr(&l, "Police: on", "الشرطة: مفعّلة") } else { tr(&l, "Police: off", "الشرطة: معطّلة") }).strong());
-                            });
                             desc_label(ui, &l, tr_wrap(&l, "Everyone starts at the same place, the story's missions are hidden.", "يبدأ الجميع في المكان نفسه، ومهام القصة مخفية.", 80));
+                        }
+                        ui.add_space(4.0);
+                        // The host's settings, folded away (the page is long enough).
+                        let head = if self.s.online_more { tr(&l, "⚙ Server settings ▲", "⚙ إعدادات السيرفر ▲") } else { tr(&l, "⚙ Server settings ▼", "⚙ إعدادات السيرفر ▼") };
+                        if ui.add(egui::Button::new(RichText::new(head).strong()).frame(false)).clicked() {
+                            self.s.online_more = !self.s.online_more;
+                        }
+                        if self.s.online_more {
+                            let mut world = self.s.online_world;
+                            if host_switch(ui, &l, &mut world, ("People and traffic", "الناس والزحمة"), ("The game's own people, cars and police around each player. Each player's game makes its own: you do not see the same people.", "ناس اللعبة وسياراتها وشرطتها حول كل لاعب. كل لاعب تصنع لعبته ناسها: لا ترون الناس أنفسهم."), ("Off: an empty city, players only.", "مطفأ: مدينة فارغة، لاعبون فقط.")) {
+                                self.s.online_world = world;
+                            }
+                            if !self.s.online_story {
+                                let mut police = self.s.online_police;
+                                if host_switch(ui, &l, &mut police, ("Police", "الشرطة"), ("Wanted stars and the police come after crimes, as in the story.", "نجوم المطلوبية والشرطة تأتي بعد الجرائم، كما في القصة."), ("Off: no wanted stars.", "مطفأ: لا مطلوبية.")) {
+                                    self.s.online_police = police;
+                                }
+                            }
+                            let mut pvp = self.s.online_pvp;
+                            if host_switch(ui, &l, &mut pvp, ("Fighting open to all", "القتال مفتوح للجميع"), ("Players can hurt each other at any time.", "يستطيع اللاعبون إيذاء بعضهم في أي وقت."), ("Off: only between players who typed /pvp in the chat.", "مطفأ: بين من كتبوا /pvp في الدردشة فقط.")) {
+                                self.s.online_pvp = pvp;
+                            }
+                            desc_label(ui, &l, tr_wrap(&l, "Getting into a car someone drives puts you in a free seat; nobody is pulled out (G, or the game's own button).", "ركوب سيارة يقودها لاعب يضعك في مقعد فارغ، ولا يُخرَج أحد (G، أو زر الركوب في اللعبة).", 80));
                         }
                     });
                     if hosting {
@@ -1469,6 +1494,9 @@ impl App {
                             ui.label(RichText::new(tr(&l, &format!("{host}'s server"), &format!("سيرفر {host}"))).strong().size(16.0));
                             let mode = if v.story { tr(&l, "Story missions", "مهام القصة") } else if v.police { tr(&l, "Free roam, police on", "تجول حر، الشرطة مفعّلة") } else { tr(&l, "Free roam, no police", "تجول حر بدون شرطة") };
                             ui.label(mode);
+                            let world = if v.world { tr(&l, "People and traffic: on", "الناس والزحمة: مفعّلة") } else { tr(&l, "Players only", "لاعبون فقط") };
+                            let pvp = if v.pvp { tr(&l, "Fighting: open to all", "القتال: مفتوح للجميع") } else { tr(&l, "Fighting: after /pvp", "القتال: بعد /pvp") };
+                            ui.label(RichText::new(format!("{world} · {pvp}")).color(Color32::GRAY));
                         }
                         row(ui, &l, |ui| {
                             if ui.add_enabled(v.answered && v.error.is_empty(), egui::Button::new(RichText::new(tr(&l, "▶ Start playing", "▶ ابدأ اللعب")).size(16.0))).clicked() {
@@ -1562,7 +1590,7 @@ impl App {
                 ui.label(RichText::new(&self.online_note).color(warn));
             }
             if start_host {
-                self.online_note = match online::start(&self.online, &self.s.online_name, &self.s.online_password, self.s.online_story, self.s.online_police, ctx) {
+                self.online_note = match online::start(&self.online, &self.s.online_name, &self.s.online_password, online::Rules { story: self.s.online_story, police: self.s.online_police, world: self.s.online_world, pvp: self.s.online_pvp }, ctx) {
                     Ok(()) => {
                         self.steam = Some(steamnet::host(online::PORT, ctx));
                         self.lobby = Some(online::lobby_join(&format!("127.0.0.1:{}", online::PORT), &self.s.online_name, &self.s.online_password, ctx));
@@ -3627,6 +3655,18 @@ fn row<R>(ui: &mut egui::Ui, l: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R
 }
 
 /// One server of the public list: its name and lock, how full it is, its version, and Join.
+/// One of the host's server settings: a switch, its name, and what on and off do.
+fn host_switch(ui: &mut egui::Ui, l: &str, on: &mut bool, name: (&str, &str), when_on: (&str, &str), when_off: (&str, &str)) -> bool {
+    let mut changed = false;
+    row(ui, l, |ui| {
+        changed = toggle(ui, on).changed();
+        ui.label(RichText::new(tr(l, name.0, name.1)).strong());
+    });
+    let (en, ar) = if *on { when_on } else { when_off };
+    desc_label(ui, l, tr_wrap(l, en, ar, 80));
+    changed
+}
+
 fn server_tile(ui: &mut egui::Ui, l: &str, sv: &online::Public, named: bool) -> bool {
     let full = sv.max > 0 && sv.players >= sv.max;
     let same = sv.version == online::VERSION;

@@ -12,14 +12,14 @@ answers who is in the lobby, who is in the game, and the host's choices (`sets s
 
 | What | Source | Commit |
 |---|---|---|
-| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `d1aa1e666ecfe6b06a3894418bf9e6db90375209` (0.3.3) |
+| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `e00993b3e3be582eccd6482046fd9479ef7bce20` (0.3.4) |
 | `online\client\vimp.asi` | VI:MP, `client` (C++), with `sunline-brand.patch` | the same |
 | `online\client\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), with VI:MP's `third_party/vicehook-patches` | `a204bbbc2bf056a11dd3f5813e0d8736288297d9` (the one VI:MP's `release.yml` pins) |
 | `online\server\resources\` | VI:MP's `server-data` submodule (https://github.com/VI-MP/server-data, GPL-3.0), its `resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | `669a55cdc701eb97b4a2fbe978aaff402ed38c52` |
 | `online\client\vimp.ini` | VI:MP's `client/vimp.ini.example` with `log_upload=0` and `log_upload_previous=0` (no log is sent to a server) | the same |
 
 Sunline writes `online\server\server.cfg` at each start of hosting (`source/src/online.rs`): port 7788 on UDP and
-TCP, 8 players, the optional password, `vimp_pvp opt-in`, the resources above, and not on VI:MP's public list
+TCP, 8 players, the optional password, the host's choices (`vimp_pvp` on or opt-in, `vimp_world_mode` local or empty), `vimp_jacking off` (getting into a seat a player sits in gives a free seat), the resources above, and not on VI:MP's public list
 (`sv_master` stays off). At Play it gives the client `VIMP_SERVER`, `VIMP_NAME`, `VIMP_FREEROAM=1`,
 `VIMP_PASSWORD` and `VIMP_CACHE_DIR`, and Vodka 2.0 a copy of the saves (`LARP_DATA_DIR`).
 

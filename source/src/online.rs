@@ -18,7 +18,7 @@ use crate::arabic::hidden;
 /// VI:MP's port: UDP for the game and voice, TCP for the server's files.
 pub const PORT: u16 = 7788;
 /// The VI:MP release the client and server are built from.
-pub const VERSION: &str = "0.3.3";
+pub const VERSION: &str = "0.3.4";
 /// The client, in `online\client`. Vodka leaves the `.asi` beside ViceHook to ViceHook, which
 /// loads it.
 const CLIENT: [&str; 3] = ["ViceHook.dll", "vimp.asi", "vimp.ini"];
@@ -104,16 +104,33 @@ impl Host {
     }
 }
 
+/// The host's choices for its server.
+#[derive(Clone, Copy, Default)]
+pub struct Rules {
+    /// Story missions (else free roam).
+    pub story: bool,
+    /// The police in free roam.
+    pub police: bool,
+    /// The game's own people and traffic around each player (VI:MP's `local` world). Off: players only.
+    pub world: bool,
+    /// Players can always hurt each other. Off: only those who typed /pvp.
+    pub pvp: bool,
+}
+
 /// The server's settings: every network (the router decides who reaches it), 8 players, not on
-/// VI:MP's public list (sv_master stays off).
-fn config(name: &str, password: &str, story: bool, police: bool) -> String {
+/// VI:MP's public list (sv_master stays off), and no pulling a player out of their seat (getting
+/// into a seat someone sits in gives a free seat instead).
+fn config(name: &str, password: &str, r: Rules) -> String {
+    let (story, police) = (r.story, r.police);
     let name = name_chars(name).trim().to_owned();
     let title = if name.is_empty() { "Sunline".to_owned() } else { format!("{name} (Sunline)") };
+    let pvp = if r.pvp { "on" } else { "opt-in" };
+    let world = if r.world { "local" } else { "empty" };
     let mut c = format!(
-        "endpoint_add_udp \"0.0.0.0:{PORT}\"\r\nendpoint_add_tcp \"0.0.0.0:{PORT}\"\r\nset sv_hostname \"{title}\"\r\nset sv_maxclients 8\r\nset vimp_pvp \"opt-in\"\r\nset vimp_spawn \"-2283.9,-5936.5,2.9,0\"\r\n"
+        "endpoint_add_udp \"0.0.0.0:{PORT}\"\r\nendpoint_add_tcp \"0.0.0.0:{PORT}\"\r\nset sv_hostname \"{title}\"\r\nset sv_maxclients 8\r\nset vimp_pvp \"{pvp}\"\r\nset vimp_world_mode \"{world}\"\r\nset vimp_jacking \"off\"\r\nset vimp_spawn \"-2283.9,-5936.5,2.9,0\"\r\n"
     );
     // The host's choices, for the players' Sunline (the lobby gives them): story missions, police.
-    c += &format!("sets sunline_host \"{name}\"\r\nsets sunline_story \"{}\"\r\nsets sunline_police \"{}\"\r\n", story as u8, police as u8);
+    c += &format!("sets sunline_host \"{name}\"\r\nsets sunline_story \"{}\"\r\nsets sunline_police \"{}\"\r\nsets sunline_world \"{}\"\r\nsets sunline_pvp \"{}\"\r\n", story as u8, police as u8, r.world as u8, r.pvp as u8);
     let password = password_chars(password);
     if !password.is_empty() {
         c += &format!("set sv_password \"{password}\"\r\n");
@@ -142,7 +159,7 @@ fn stop_stray() {
 
 /// Starts the server hidden, then asks the router to open the port (on a thread: it can take
 /// a few seconds).
-pub fn start(host: &Arc<Mutex<Host>>, name: &str, password: &str, story: bool, police: bool, ctx: &eframe::egui::Context) -> Result<(), String> {
+pub fn start(host: &Arc<Mutex<Host>>, name: &str, password: &str, rules: Rules, ctx: &eframe::egui::Context) -> Result<(), String> {
     stop(host);
     stop_stray();
     // Another program on the port (an earlier test's server): it would answer this PC's own
@@ -153,7 +170,7 @@ pub fn start(host: &Arc<Mutex<Host>>, name: &str, password: &str, story: bool, p
         }
     }
     let dir = home().join("server");
-    std::fs::write(dir.join("server.cfg"), config(name, password, story, police)).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("server.cfg"), config(name, password, rules)).map_err(|e| e.to_string())?;
     let log = std::fs::File::create(dir.join("server.log")).map_err(|e| e.to_string())?;
     let err = log.try_clone().map_err(|e| e.to_string())?;
     let child = hidden(&mut Command::new(home().join("sunline-server.exe")))
@@ -384,6 +401,8 @@ pub struct LobbyView {
     pub host: String,
     pub story: bool,
     pub police: bool,
+    pub world: bool,
+    pub pvp: bool,
     pub max: usize,
     /// Answered at least once.
     pub answered: bool,
@@ -443,6 +462,8 @@ fn ask_lobby(addr: &str, name: &str, password: &str) -> Result<LobbyView, String
         host: var("sunline_host"),
         story: var("sunline_story") == "1",
         police: var("sunline_police") == "1",
+        world: var("sunline_world") == "1",
+        pvp: var("sunline_pvp") == "1",
         max: j["max"].as_u64().unwrap_or(0) as usize,
         answered: true,
         error: String::new(),
@@ -568,13 +589,16 @@ mod tests {
 
     #[test]
     fn the_config_has_the_password_and_no_public_list() {
-        let c = config("Samy", "pw1", true, false);
+        let c = config("Samy", "pw1", Rules { story: true, police: false, world: true, pvp: false });
         assert!(c.contains("set sv_password \"pw1\""));
         assert!(c.contains("set sv_hostname \"Samy (Sunline)\""));
         assert!(!c.contains("sv_master"));
         assert!(c.contains("ensure spawnmanager"));
         assert!(c.contains("sets sunline_story \"1\""));
         assert!(c.contains("sets sunline_police \"0\""));
+        assert!(c.contains("set vimp_world_mode \"local\""));
+        assert!(c.contains("set vimp_pvp \"opt-in\""));
+        assert!(c.contains("set vimp_jacking \"off\""));
     }
     #[test]
     fn the_public_list_is_read_busiest_first() {
