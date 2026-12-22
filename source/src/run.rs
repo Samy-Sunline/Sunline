@@ -636,18 +636,18 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
                 env.insert("LARP_DATA_DIR".into(), copy.to_string_lossy().into_owned());
             }
             Err(e) => {
-                progress.lock().unwrap().log.push(tr(&l, &format!("Online: the copy of the saves failed ({e})"), &format!("أونلاين: تعذّر نسخ ملفات الحفظ ({e})")));
+                progress.lock().unwrap().log.push(tr(&l, &format!("Online: the copy of the saves failed ({e})"), &format!("الأونلاين: تعذّر نسخ ملفات الحفظ ({e})")));
                 return false;
             }
         }
         if !crate::online::place(&mods_dir) {
-            progress.lock().unwrap().log.push(tr(&l, "Online: the online files could not go into the engine's mods folder", "أونلاين: تعذّر وضع ملفات الأونلاين في مجلد مودات المحرك"));
+            progress.lock().unwrap().log.push(tr(&l, "Online: the online files could not go into the engine's mods folder", "الأونلاين: تعذّر وضع ملفات الأونلاين في مجلد مودات المحرك"));
             return false;
         }
         for (k, v) in crate::online::env(&s.online_server, &s.online_name, &s.online_password, s.online_story_now, s.online_police_now) {
             env.insert(k, v);
         }
-        on.push(tr(&l, &format!("Online: {}", s.online_server), &format!("أونلاين: {}", s.online_server)));
+        on.push(tr(&l, &format!("Online: {}", s.online_server), &format!("الأونلاين: {}", s.online_server)));
     }
     if !on.is_empty() {
         progress.lock().unwrap().log.push(tr(&l, &format!("Mods: {}", on.join(", ")), &format!("المودات: {}", on.join("، "))));

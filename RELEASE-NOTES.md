@@ -6,6 +6,7 @@
 
 ### الجديد في هذا التحديث
 - **قائمة F10 ولوحة F9 بالعربية:** إعدادات الرسوم داخل اللعبة ولوحة الأداء والتنبيهات صارت بالعربية ومن اليمين إلى اليسار. تطفئها أو تشغّلها من صفحة الرسوم.
+- **صفحة الأونلاين أوضح:** ثلاث بطاقات للاستضافة والانضمام والسيرفرات العامة، وزر نسخ كبير لكود الدعوة، وقائمة بمن في غرفة الانتظار، وزر «العب وحدك» للعب العادي.
 - **صفحة مودات جديدة:** لكل مود أيقونة وسطر يشرحه ومفتاح، وتظهر خياراته عند تفعيله فقط. وصوت ماندي يعمل مع «تبديل الشخصية» فقط.
 - **صفحة غش جديدة:** 18 مفتاحًا مقسمة إلى اللاعب والمركبة والشرطة والسلاح والفلوس، وثلاثة أوضاع جاهزة، وعدد الغش المفعّل في الأعلى. وأُصلح مفتاح الشرطة الذي لم يكن يعمل عند التشغيل.
 - **قائمة الغش داخل اللعبة (F4) أوضح:** أوصاف أقصر، وترجمة مصححة، والكلمات المعروفة بالإنجليزية مثل God Mode وNoclip وSpawn.
@@ -29,6 +30,7 @@
 
 ### New in 3.0
 - **The F10 menu and the F9 panel in Arabic:** the engine's settings, performance panel and notices, right to left, with a switch on the Graphics page (when Sunline is in Arabic).
+- **A clearer Online page:** three tiles for Host, Join and Public servers, a large Copy for the invite code, a list of who is in the lobby, and a Play alone button for the story.
 - **A new Mods page:** each mod has its icon, one line about it and its switch, and its options show only while it is on. Mandy's voice now plays only with Protagonist Swap on.
 - **A new Cheats page:** 18 switches grouped by player, vehicle, police, weapons and money, three ready sets, and how many cheats are on at the top. The police switch, which did not come on at the start, now does.
 - **The cheats menu in the game (F4) reads better in Arabic:** shorter texts, corrected translations, and the words players know kept in English (God Mode, Noclip, Spawn).

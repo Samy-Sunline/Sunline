@@ -173,7 +173,6 @@ struct Settings {
     /// Players can always hurt each other (else only after /pvp).
     online_pvp: bool,
     /// The host's settings shown open on the Online page.
-    online_more: bool,
     /// The online save played on: a named one (`online::saves_list`), or "" for a new copy of the
     /// story saves at every start.
     online_save: String,
@@ -275,7 +274,6 @@ impl Default for Settings {
             online_police: false,
             online_world: true,
             online_pvp: false,
-            online_more: false,
             online_save: String::new(),
             online_server: String::new(),
             online_story_now: false,
@@ -1384,9 +1382,8 @@ impl App {
         let l = self.s.lang.clone();
         let side = text_align(&l);
         let warn = Color32::from_rgb(255, 150, 120);
-        let good = Color32::from_rgb(130, 220, 150);
         ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
-            page_title(ui, tr(&l, "Online", "أونلاين"), None);
+            page_title(ui, tr(&l, "Online", "الأونلاين"), None);
             ui.add_space(8.0);
             if !online::ready() {
                 ui.label(RichText::new(tr(&l, "The online files are not in Sunline's online folder: download Sunline again and extract all of it.", "ملفات الأونلاين غير موجودة في مجلد online الخاص بـSunline: نزّل Sunline من جديد وفك الملف كاملًا.")).color(warn));
@@ -1398,12 +1395,31 @@ impl App {
                 (on, h.router.clone(), h.lan, h.ended.clone())
             };
             let in_lobby = self.lobby.is_some() || self.steam_join;
-            // Who you are.
-            card(ui, &tr(&l, "You", "أنت"), |ui| {
+            // Host, Join or the public servers.
+            ui.add_enabled_ui(!hosting && !in_lobby, |ui| {
+                let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+                ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    let third = (ui.available_width() - 20.0) / 3.0;
+                    for (tab, icon, title, line) in [
+                        (0, Icon::Home, tr(&l, "Host", "استضافة"), tr(&l, "Friends play on your PC", "أصدقاؤك يدخلون عندك")),
+                        (1, Icon::People, tr(&l, "Join", "انضمام"), tr(&l, "With a friend's code", "بكود صديقك")),
+                        (2, Icon::Letters, tr(&l, "Public servers", "سيرفرات عامة"), tr(&l, "Open to everyone", "مفتوحة للجميع")),
+                    ] {
+                        if tab_tile(ui, &l, third, icon, title, line, self.online_tab == tab).clicked() {
+                            self.online_tab = tab;
+                            if tab == 2 && matches!(*self.public.lock().unwrap(), online::PublicList::Idle | online::PublicList::Failed(_)) {
+                                online::public_fetch(&self.public, ui.ctx());
+                            }
+                        }
+                    }
+                });
+            });
+            ui.add_space(4.0);
+            // Who you are, and the server's password.
+            card(ui, "", |ui| {
                 ui.add_enabled_ui(!hosting && !in_lobby, |ui| {
-                    // Side by side: who you are, and the server's password.
-                    let rtl = l == "ar";
-                    let dir = if rtl { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+                    let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
                     let half = (ui.available_width() - 14.0) / 2.0;
                     ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
                         ui.spacing_mut().item_spacing.x = 14.0;
@@ -1418,6 +1434,8 @@ impl App {
                             }
                             if ui.data(|d| d.get_temp(dropped)).unwrap_or(false) {
                                 ui.label(RichText::new(tr(&l, "English letters and numbers only.", "أحرف إنجليزية وأرقام فقط.")).size(13.5).color(warn));
+                            } else if self.s.online_name.trim().is_empty() {
+                                ui.label(RichText::new(tr(&l, "Write your name first.", "اكتب اسمك أولًا.")).size(13.5).color(warn));
                             }
                         });
                         ui.allocate_ui_with_layout(egui::vec2(half, 0.0), egui::Layout::top_down(side), |ui| {
@@ -1425,7 +1443,12 @@ impl App {
                             let show: bool = ui.data(|d| d.get_temp(shown)).unwrap_or(false);
                             let mut p = self.s.online_password.clone();
                             let button = (!p.is_empty()).then(|| if show { tr(&l, "Hide", "إخفاء") } else { tr(&l, "Show", "إظهار") });
-                            let (typed, pressed) = field(ui, &l, &tr(&l, "Server password (optional)", "كلمة سر السيرفر (اختياري)"), &mut p, &tr(&l, "Empty: open to all", "فارغة: مفتوح للجميع"), !show, button);
+                            let (name, empty) = if self.online_tab == 0 {
+                                (tr(&l, "Your server's password (optional)", "كلمة سر سيرفرك (اختياري)"), tr(&l, "Empty: open to all", "فارغة: مفتوح للجميع"))
+                            } else {
+                                (tr(&l, "The server's password", "كلمة سر السيرفر"), tr(&l, "Only if it has one", "إن كانت له كلمة سر"))
+                            };
+                            let (typed, pressed) = field(ui, &l, &name, &mut p, &empty, !show, button);
                             if typed.changed() {
                                 self.s.online_password = online::password_chars(&p);
                             }
@@ -1436,31 +1459,13 @@ impl App {
                     });
                 });
             });
-            ui.add_space(6.0);
-            // Host or Join.
-            ui.add_enabled_ui(!hosting && !in_lobby, |ui| {
-                row(ui, &l, |ui| {
-                    let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
-                    if chip(ui, tr(&l, "Host", "استضافة"), self.online_tab == 0, third).clicked() {
-                        self.online_tab = 0;
-                    }
-                    if chip(ui, tr(&l, "Join", "انضمام"), self.online_tab == 1, third).clicked() {
-                        self.online_tab = 1;
-                    }
-                    if chip(ui, tr(&l, "Public servers", "سيرفرات عامة"), self.online_tab == 2, third).clicked() {
-                        self.online_tab = 2;
-                        if matches!(*self.public.lock().unwrap(), online::PublicList::Idle | online::PublicList::Failed(_)) {
-                            online::public_fetch(&self.public, ui.ctx());
-                        }
-                    }
-                });
-            });
-            ui.add_space(6.0);
+            ui.add_space(4.0);
+            let named = !self.s.online_name.trim().is_empty();
             let (mut start_host, mut stop_host, mut play_here, mut join, mut leave, mut play_joined) = (false, false, false, false, false, false);
             let mut play_public: Option<String> = None;
             if self.online_tab == 0 {
-                card(ui, &tr(&l, "How you play", "طريقة اللعب"), |ui| {
-                    ui.add_enabled_ui(!hosting, |ui| {
+                if !hosting {
+                    card(ui, &tr(&l, "How you play", "طريقة اللعب"), |ui| {
                         row(ui, &l, |ui| {
                             let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                             if chip(ui, tr(&l, "Free roam", "تجول حر"), !self.s.online_story, half).clicked() {
@@ -1470,55 +1475,36 @@ impl App {
                                 self.s.online_story = true;
                             }
                         });
-                        if self.s.online_story {
-                            about(ui, &l, tr_wrap(&l, "Everyone plays their own missions, and you see each other.", "كل لاعب يلعب مهامه وحده، وترون بعضكم.", 60));
-                        } else {
-                            about(ui, &l, tr_wrap(&l, "Everyone starts at the same place, with no missions.", "يبدأ الجميع في المكان نفسه، بلا مهام.", 60));
+                        desc_label(ui, &l, if self.s.online_story { tr(&l, "Everyone plays their own missions, and you see each other.", "كل لاعب يلعب مهامه وحده، وترون بعضكم.") } else { tr(&l, "Everyone starts at the same place, with no missions.", "يبدأ الجميع في المكان نفسه، بلا مهام.") });
+                        body_line(ui);
+                        opt_row(ui, &l, opt_name(&l, "People and traffic", "الناس والزحمة", false), String::new(), |ui| {
+                            toggle(ui, &mut self.s.online_world);
+                        });
+                        if !self.s.online_story {
+                            opt_row(ui, &l, opt_name(&l, "Police", "الشرطة", false), String::new(), |ui| {
+                                toggle(ui, &mut self.s.online_police);
+                            });
                         }
+                        opt_row(ui, &l, opt_name(&l, "Fighting open to all", "القتال مفتوح للجميع", false), tr_wrap(&l, "Off: only between players who typed /pvp in the chat.", "عند الإيقاف: فقط بين من كتبوا \u{200E}/pvp في الدردشة.", 60), |ui| {
+                            toggle(ui, &mut self.s.online_pvp);
+                        });
+                        body_line(ui);
                         ui.add_space(4.0);
-                        // The host's settings, folded away (the page is long enough).
-                        let head = if self.s.online_more { tr(&l, "⚙ Server settings ▲", "⚙ إعدادات السيرفر ▲") } else { tr(&l, "⚙ Server settings ▼", "⚙ إعدادات السيرفر ▼") };
-                        let head = ui.add(egui::Button::new(RichText::new(head).strong()).frame(false));
-                        anchor(ui, HINT_LINE, head.rect);
-                        if head.clicked() {
-                            self.s.online_more = !self.s.online_more;
-                        }
-                        if self.s.online_more {
-                            let mut world = self.s.online_world;
-                            if host_switch(ui, &l, &mut world, ("People and traffic", "الناس والزحمة"), ("", "")) {
-                                self.s.online_world = world;
-                            }
-                            if !self.s.online_story {
-                                let mut police = self.s.online_police;
-                                if host_switch(ui, &l, &mut police, ("Police", "الشرطة"), ("", "")) {
-                                    self.s.online_police = police;
-                                }
-                            }
-                            let mut pvp = self.s.online_pvp;
-                            if host_switch(ui, &l, &mut pvp, ("Fighting open to all", "القتال مفتوح للجميع"), ("Off: only between players who typed /pvp in the chat.", "عند الإيقاف: فقط بين من كتبوا /pvp في الدردشة.")) {
-                                self.s.online_pvp = pvp;
-                            }
-                        }
-                    });
-                    if hosting {
-                        desc_label(ui, &l, tr(&l, "To change these, stop hosting first.", "لتغييرها، أوقف الاستضافة أولًا."));
-                    }
-                });
-                ui.add_space(6.0);
-                card(ui, &tr(&l, "Your server", "سيرفرك"), |ui| {
-                    if !hosting {
-                        desc_label(ui, &l, tr_wrap(&l, "The first time, Windows asks about the network: choose Allow, or friends cannot reach you.", "في المرة الأولى يسألك ويندوز عن الشبكة: اختر السماح، وإلا فلن يصل إليك أصدقاؤك.", 80));
+                        row(ui, &l, |ui| {
+                            start_host = main_button(ui, named, tr(&l, "Start hosting", "ابدأ الاستضافة"), egui::vec2(190.0, 42.0)).clicked();
+                        });
+                        desc_label(ui, &l, tr(&l, "If Windows asks about the network, choose Allow.", "إذا سألك ويندوز عن الشبكة، فاختر السماح."));
                         if !ended.is_empty() {
                             ui.label(RichText::new(format!("{} {ended}", tr(&l, "The server stopped:", "توقف السيرفر:"))).color(warn));
                         }
-                        let named = !self.s.online_name.trim().is_empty();
-                        if ui.add_enabled(named, egui::Button::new(RichText::new(tr(&l, "▶ Start hosting", "▶ ابدأ الاستضافة")).size(16.0))).clicked() {
-                            start_host = true;
-                        }
-                        if !named {
-                            ui.label(RichText::new(tr(&l, "Write your name above first.", "اكتب اسمك في الأعلى أولًا.")).color(warn));
-                        }
-                    } else {
+                    });
+                } else {
+                    card(ui, &tr(&l, "Your server is on", "سيرفرك يعمل"), |ui| {
+                        let mut rules = vec![if self.s.online_story { tr(&l, "Story missions", "مهام القصة") } else if self.s.online_police { tr(&l, "Free roam with police", "تجول حر مع الشرطة") } else { tr(&l, "Free roam, no police", "تجول حر بدون شرطة") }];
+                        rules.push(if self.s.online_world { tr(&l, "people and traffic", "ناس وزحمة") } else { tr(&l, "players only", "لاعبون فقط") });
+                        rules.push(if self.s.online_pvp { tr(&l, "fighting open to all", "القتال مفتوح") } else { tr(&l, "fighting after /pvp", "القتال بعد \u{200E}/pvp") });
+                        dots(ui, &l, &rules);
+                        ui.add_space(6.0);
                         let sv = self.steam.as_ref().map(|b| b.view.lock().unwrap().clone()).unwrap_or_default();
                         if !sv.error.is_empty() {
                             ui.label(RichText::new(format!("{} ({})", tr(&l, "Steam is not reachable: open Steam and sign in, then host again.", "تعذّر الوصول إلى Steam: افتح Steam وسجّل الدخول، ثم استضف من جديد."), sv.error)).color(warn));
@@ -1528,19 +1514,8 @@ impl App {
                                 ui.label(tr(&l, "Connecting to Steam…", "جارٍ الاتصال بـSteam…"));
                             });
                         } else {
-                            ui.label(tr(&l, "Send your friends this Steam code (no port to open; Steam open for everyone):", "أرسل هذا الكود لأصدقائك عبر Steam (بلا منفذ تفتحه، ويلزم أن يكون Steam مفتوحًا عند الجميع):"));
-                            row(ui, &l, |ui| {
-                                ui.label(RichText::new(&sv.code).strong().size(20.0).color(SUNSET_PEACH));
-                                if ui.button(tr(&l, "📋 Copy", "📋 نسخ")).clicked() {
-                                    ui.ctx().copy_text(sv.code.clone());
-                                }
-                            });
-                            if sv.peers > 0 {
-                                ui.label(tr(&l, &format!("{} joined through Steam", sv.peers), &format!("متصلون عبر Steam: {}", sv.peers)));
-                            }
-                            steam_pad_note(ui, &l);
+                            copy_box(ui, &l, tr(&l, "Send your friends this code (Steam open for everyone)", "أرسل هذا الكود إلى أصدقائك (ويكون Steam مفتوحًا عند الجميع)"), &sv.code);
                         }
-                        ui.add_space(4.0);
                         match &router {
                             online::Router::Idle | online::Router::Asking => {
                                 row(ui, &l, |ui| {
@@ -1548,37 +1523,23 @@ impl App {
                                     ui.label(tr(&l, "Asking the router to open the port…", "جارٍ طلب فتح المنفذ من الراوتر…"));
                                 });
                             }
-                            online::Router::Open(ip) => {
-                                let addr = format!("{ip}:{}", online::PORT);
-                                ui.label(tr(&l, "Send your friends this address:", "أرسل هذا العنوان إلى أصدقائك:"));
-                                row(ui, &l, |ui| {
-                                    ui.label(RichText::new(&addr).strong().size(20.0).color(SUNSET_PEACH));
-                                    if ui.button(tr(&l, "📋 Copy", "📋 نسخ")).clicked() {
-                                        ui.ctx().copy_text(addr.clone());
-                                    }
-                                });
-                            }
+                            online::Router::Open(ip) => copy_box(ui, &l, tr(&l, "Or this address, without Steam", "أو هذا العنوان، بدون Steam"), &format!("{ip}:{}", online::PORT)),
                             // No warning when the router does not open the port: the Steam code works without it.
                             online::Router::Shared(_) | online::Router::Closed(_) => {}
                         }
+                        if !sv.code.is_empty() {
+                            steam_pad_note(ui, &l);
+                        }
+                        ui.add_space(6.0);
                         row(ui, &l, |ui| {
-                            if ui.add(egui::Button::new(RichText::new(tr(&l, "▶ Play on my server", "▶ العب على سيرفري")).size(16.0))).clicked() {
-                                play_here = true;
-                            }
-                            if ui.button(tr(&l, "■ Stop hosting", "■ أوقف الاستضافة")).clicked() {
-                                stop_host = true;
-                            }
+                            play_here = main_button(ui, true, tr(&l, "Play on my server", "العب على سيرفري"), egui::vec2(200.0, 42.0)).clicked();
+                            stop_host = quiet_button(ui, tr(&l, "Stop hosting", "أوقف الاستضافة"), 42.0).clicked();
                         });
-                    }
-                });
+                    });
+                }
             } else if self.online_tab == 2 {
                 let list = self.public.lock().unwrap().clone();
-                let named = !self.s.online_name.trim().is_empty();
                 card(ui, &tr(&l, "Public servers", "سيرفرات عامة"), |ui| {
-                    about(ui, &l, tr_wrap(&l, "You join them directly. A 🔒 server: write its password above.", "تدخلها مباشرة. السيرفر الذي عليه 🔒: اكتب كلمة سره في الأعلى.", 60));
-                    if !named {
-                        ui.label(RichText::new(tr(&l, "Write your name above first.", "اكتب اسمك في الأعلى أولًا.")).color(warn));
-                    }
                     match &list {
                         online::PublicList::Idle | online::PublicList::Loading => {
                             row(ui, &l, |ui| {
@@ -1604,7 +1565,10 @@ impl App {
                             if field(ui, &l, "", &mut self.public_find, &tr(&l, "Search by name", "ابحث بالاسم"), false, button).1 {
                                 self.public_find.clear();
                             }
-                            ui.add_space(6.0);
+                            if servers.iter().any(|s| s.locked) {
+                                desc_label(ui, &l, tr(&l, "A 🔒 server: write its password above before you join.", "السيرفر الذي عليه 🔒: اكتب كلمة سره في الأعلى قبل الدخول."));
+                            }
+                            ui.add_space(4.0);
                             if refresh {
                                 online::public_fetch(&self.public, ui.ctx());
                             }
@@ -1628,7 +1592,7 @@ impl App {
                 });
             } else {
                 card(ui, &tr(&l, "Join a friend", "الدخول عند صديق"), |ui| {
-                    ui.add_enabled_ui(!in_lobby, |ui| {
+                    if !in_lobby {
                         let button = if self.s.online_join.is_empty() { tr(&l, "Paste", "لصق") } else { tr(&l, "Clear", "مسح") };
                         let (typed, pressed) = field(ui, &l, &tr(&l, "The host's Steam code or address", "كود Steam أو عنوان المستضيف"), &mut self.s.online_join, &tr(&l, "76561198… or 1.2.3.4:7788", "76561198… أو 1.2.3.4:7788"), false, Some(button));
                         if typed.changed() {
@@ -1643,9 +1607,9 @@ impl App {
                             self.s.online_join.clear();
                         }
                         join |= typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.s.online_name.trim().is_empty() && !self.s.online_join.trim().is_empty();
-                    });
+                    }
                     let to = self.s.online_join.trim();
-                    if !to.is_empty() {
+                    if !in_lobby && !to.is_empty() {
                         let (text, tint) = if steamnet::parse_code(to).is_some() {
                             (tr(&l, "✔ A Steam code", "كود Steam صحيح ✔"), READY_GREEN)
                         } else if to.chars().all(|c| c.is_ascii_digit()) {
@@ -1659,31 +1623,25 @@ impl App {
                         steam_pad_note(ui, &l);
                     }
                     if !in_lobby {
-                        let named = !self.s.online_name.trim().is_empty();
-                        if ui.add_enabled(named && !self.s.online_join.trim().is_empty(), egui::Button::new(RichText::new(tr(&l, "➜ Enter the lobby", "➜ ادخل غرفة الانتظار")).size(16.0))).clicked() {
-                            join = true;
-                        }
-                        if !named {
-                            ui.label(RichText::new(tr(&l, "Write your name above first.", "اكتب اسمك في الأعلى أولًا.")).color(warn));
-                        }
+                        ui.add_space(6.0);
+                        row(ui, &l, |ui| {
+                            join |= main_button(ui, named && !self.s.online_join.trim().is_empty(), tr(&l, "Enter the lobby", "ادخل غرفة الانتظار"), egui::vec2(200.0, 42.0)).clicked();
+                        });
                     } else {
                         let v = self.lobby.as_ref().map(|lb| lb.view.lock().unwrap().clone()).unwrap_or_default();
                         if v.answered && v.error.is_empty() {
                             let host = if v.host.is_empty() { "?".to_owned() } else { v.host.clone() };
-                            ui.label(RichText::new(tr(&l, &format!("{host}'s server"), &format!("سيرفر {host}"))).strong().size(16.0));
-                            let mode = if v.story { tr(&l, "Story missions", "مهام القصة") } else if v.police { tr(&l, "Free roam, police on", "تجول حر، الشرطة مفعّلة") } else { tr(&l, "Free roam, no police", "تجول حر بدون شرطة") };
-                            ui.label(mode);
-                            let world = if v.world { tr(&l, "People and traffic: on", "الناس والزحمة: مفعّلة") } else { tr(&l, "Players only", "لاعبون فقط") };
-                            let pvp = if v.pvp { tr(&l, "Fighting: open to all", "القتال: مفتوح للجميع") } else { tr(&l, "Fighting: after /pvp", "القتال: بعد /pvp") };
-                            ui.label(RichText::new(format!("{world} · {pvp}")).color(Color32::GRAY));
+                            ui.add_space(6.0);
+                            ui.label(bold(tr(&l, &format!("{host}'s server"), &format!("سيرفر {host}")), 16.5));
+                            let mode = if v.story { tr(&l, "Story missions", "مهام القصة") } else if v.police { tr(&l, "Free roam with police", "تجول حر مع الشرطة") } else { tr(&l, "Free roam, no police", "تجول حر بدون شرطة") };
+                            let world = if v.world { tr(&l, "people and traffic", "ناس وزحمة") } else { tr(&l, "players only", "لاعبون فقط") };
+                            let pvp = if v.pvp { tr(&l, "fighting open to all", "القتال مفتوح") } else { tr(&l, "fighting after /pvp", "القتال بعد \u{200E}/pvp") };
+                            dots(ui, &l, &[mode, world, pvp]);
                         }
+                        ui.add_space(6.0);
                         row(ui, &l, |ui| {
-                            if ui.add_enabled(v.answered && v.error.is_empty(), egui::Button::new(RichText::new(tr(&l, "▶ Start playing", "▶ ابدأ اللعب")).size(16.0))).clicked() {
-                                play_joined = true;
-                            }
-                            if ui.button(tr(&l, "Leave the lobby", "اخرج من غرفة الانتظار")).clicked() {
-                                leave = true;
-                            }
+                            play_joined = main_button(ui, v.answered && v.error.is_empty(), tr(&l, "Start playing", "ابدأ اللعب"), egui::vec2(180.0, 42.0)).clicked();
+                            leave = quiet_button(ui, tr(&l, "Leave", "اخرج"), 42.0).clicked();
                         });
                     }
                 });
@@ -1699,7 +1657,7 @@ impl App {
                     } else if !v.answered {
                         row(ui, &l, |ui| {
                             ui.spinner();
-                            ui.label(tr(&l, "Connecting…", "جاري الاتصال…"));
+                            ui.label(tr(&l, "Connecting…", "جارٍ الاتصال…"));
                         });
                     } else {
                         let mut names: Vec<String> = v.lobby.clone();
@@ -1708,14 +1666,9 @@ impl App {
                                 names.push(p.clone());
                             }
                         }
-                        ui.label(RichText::new(tr(&l, &format!("{} of {} connected", names.len(), v.max), &format!("{} من {} متصلون", names.len(), v.max))).strong());
+                        desc_label(ui, &l, tr(&l, &format!("{} of {} connected", names.len(), v.max), &format!("{} من {} متصلون", names.len(), v.max)));
                         for n in names {
-                            let in_game = v.playing.contains(&n);
-                            row(ui, &l, |ui| {
-                                ui.label(RichText::new("●").color(if in_game { good } else { SUNSET_PEACH }));
-                                ui.label(RichText::new(&n).strong());
-                                ui.label(RichText::new(if in_game { tr(&l, "in the game", "داخل اللعبة") } else { tr(&l, "in the lobby", "في غرفة الانتظار") }).color(Color32::GRAY));
-                            });
+                            player_row(ui, &l, &n, v.playing.contains(&n));
                         }
                     }
                 });
@@ -1725,20 +1678,19 @@ impl App {
             ui.add_space(6.0);
             let data = cnf_settings::data_dir("vodka");
             card(ui, &tr(&l, "Online saves", "ملفات حفظ الأونلاين"), |ui| {
-                about(ui, &l, tr_wrap(&l, "Your story saves are never changed.", "لا يتغير حفظ قصتك أبدًا.", 60));
-                if ui.radio(self.s.online_save.is_empty(), tr(&l, "A new copy of my story save each time (nothing kept)", "نسخة جديدة من حفظ قصتي في كل مرة (لا يُحفظ شيء)")).clicked() {
+                desc_label(ui, &l, tr(&l, "Your story saves are never changed.", "لا يتغير حفظ قصتك أبدًا."));
+                if pick_row(ui, &l, &tr(&l, "Keep nothing: a new copy of my story each time", "بلا حفظ: نسخة جديدة من قصتي كل مرة"), self.s.online_save.is_empty(), None).0 {
                     self.s.online_save.clear();
                 }
                 let mut remove: Option<String> = None;
                 for name in online::saves_list(&data) {
-                    row(ui, &l, |ui| {
-                        if ui.radio(self.s.online_save == name, &name).clicked() {
-                            self.s.online_save = name.clone();
-                        }
-                        if ui.small_button(tr(&l, "Remove", "إزالة")).on_hover_text(tr(&l, "It goes into Sunline's old files", "يُنقل إلى مجلد old files الخاص بـSunline")).clicked() {
-                            remove = Some(name.clone());
-                        }
-                    });
+                    // Removed: it goes into Sunline's old files.
+                    let (picked, gone) = pick_row(ui, &l, &name, self.s.online_save == name, Some(tr(&l, "Remove", "إزالة")));
+                    if gone {
+                        remove = Some(name);
+                    } else if picked {
+                        self.s.online_save = name;
+                    }
                 }
                 if let Some(n) = remove {
                     match online::saves_remove(&data, &n) {
@@ -2960,7 +2912,7 @@ impl App {
                         (Page::Arabic, Icon::Letters, "Arabic translation", "التعريب"),
                         (Page::Mods, Icon::Puzzle, "Mods", "المودات"),
                         (Page::Cheats, Icon::Bolt, "Cheats", "الغش"),
-                        (Page::Online, Icon::People, "Online", "أونلاين"),
+                        (Page::Online, Icon::People, "Online", "الأونلاين"),
                     ] {
                         if nav_item(ui, self.page == page, icon, tr(&l, en, ar)).clicked() {
                             go(self, page);
@@ -3311,7 +3263,7 @@ impl App {
             if home_card(ui, w, Icon::Letters, tr(&l, "Arabic translation", "التعريب"), about, tint).clicked() {
                 self.page = Page::Arabic;
             }
-            if home_card(ui, w, Icon::People, tr(&l, "Online", "أونلاين"), tr(&l, "Play with your friends", "العب مع أصدقائك"), QUIET).clicked() {
+            if home_card(ui, w, Icon::People, tr(&l, "Online", "الأونلاين"), tr(&l, "Play with your friends", "العب مع أصدقائك"), QUIET).clicked() {
                 self.page = Page::Online;
             }
         });
@@ -3591,7 +3543,8 @@ fn tr(lang: &str, en: &str, ar: &str) -> String {
                     _ => c,
                 }));
             } else {
-                visual.push_str(&shaped[run]);
+                // The mark that keeps "/pvp" in its order is not drawn.
+                visual.extend(shaped[run].chars().filter(|c| *c != '\u{200E}'));
             }
         }
     }
@@ -3618,6 +3571,7 @@ mod localization_tests {
         assert!(console.starts_with('('));
         assert!(console.ends_with(") Series X"));
         assert_eq!(tr("en", "Game settings (F1)", ""), "Game settings (F1)");
+        assert!(tr("ar", "", "القتال بعد \u{200E}/pvp").starts_with("/pvp "));
     }
 }
 
@@ -3985,6 +3939,91 @@ fn banner(ui: &mut egui::Ui, l: &str, icon: Icon, title: String, state: String, 
     let trail = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
     let mut far = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(20.0, 0.0))).layout(trail));
     toggle(&mut far, on).changed()
+}
+
+/// One of a page's ways, as a tile: its icon, name and one line; the chosen one is lit.
+fn tab_tile(ui: &mut egui::Ui, l: &str, width: f32, icon: Icon, title: String, line: String, on: bool) -> egui::Response {
+    let rtl = l == "ar";
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 66.0), egui::Sense::click());
+    let lit = ui.is_enabled() || on;
+    let fill = if on { Color32::from_rgb(92, 50, 84) } else if response.hovered() && ui.is_enabled() { Color32::from_rgb(44, 31, 62) } else { SUNSET_PANEL };
+    ui.painter().rect(rect, 14.0, fill, if on { Stroke::new(1.0_f32, SUNSET_ACTION) } else { Stroke::NONE });
+    let flip = |x: f32| if rtl { rect.right() - x } else { rect.left() + x };
+    draw_icon(ui.painter(), egui::pos2(flip(28.0), rect.center().y), icon, if on { SUNSET_ACTION } else { QUIET });
+    let side = if rtl { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER };
+    let clip = ui.painter().with_clip_rect(rect.shrink(6.0));
+    clip.text(egui::pos2(flip(52.0), rect.center().y - 11.0), side, title, egui::FontId::new(15.5, egui::FontFamily::Name("bold".into())), if lit { TEXT } else { QUIET });
+    clip.text(egui::pos2(flip(52.0), rect.center().y + 12.0), side, line, egui::FontId::proportional(13.0), QUIET);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Something to send to friends: what it is above it, itself large, and Copy, which answers for a moment.
+fn copy_box(ui: &mut egui::Ui, l: &str, name: String, value: &str) {
+    let rtl = l == "ar";
+    ui.label(RichText::new(name).size(13.5).color(QUIET));
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::hover());
+    ui.painter().rect(rect, 10.0, Color32::from_rgb(18, 12, 27), Stroke::new(1.0_f32, Color32::from_rgb(134, 76, 96)));
+    let (x, side) = if rtl { (rect.right() - 16.0, egui::Align2::RIGHT_CENTER) } else { (rect.left() + 16.0, egui::Align2::LEFT_CENTER) };
+    ui.painter().text(egui::pos2(x, rect.center().y), side, value, egui::FontId::new(20.0, egui::FontFamily::Name("bold".into())), SUNSET_PEACH);
+    let id = egui::Id::new(("copied", value));
+    let now = ui.input(|i| i.time);
+    let copied = ui.data(|d| d.get_temp::<f64>(id)).is_some_and(|t| now - t < 2.0);
+    let far = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(7.0, 6.0))).layout(far));
+    let text = if copied { tr(l, "Copied", "تم النسخ") } else { tr(l, "Copy", "نسخ") };
+    if inside.add(egui::Button::new(bold(text, 14.0).color(SUNSET_BG)).fill(if copied { READY_GREEN } else { SUNSET_ACTION }).rounding(8.0).min_size(egui::vec2(86.0, 34.0))).clicked() {
+        ui.ctx().copy_text(value.to_owned());
+        ui.data_mut(|d| d.insert_temp(id, now));
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(2100));
+    }
+    ui.add_space(4.0);
+}
+
+/// Short facts on one quiet line, a dot between them, in the page's own direction.
+fn dots(ui: &mut egui::Ui, l: &str, facts: &[String]) {
+    row(ui, l, |ui| {
+        for (i, f) in facts.iter().enumerate() {
+            if i > 0 {
+                ui.label(RichText::new("·").color(QUIET));
+            }
+            ui.label(RichText::new(f).size(14.0).color(QUIET));
+        }
+    });
+}
+
+/// A player in the lobby: the first letter of the name in a circle, the name, and where they are.
+fn player_row(ui: &mut egui::Ui, l: &str, name: &str, playing: bool) {
+    let rtl = l == "ar";
+    let tint = if playing { READY_GREEN } else { SUNSET_PEACH };
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 38.0), egui::Sense::hover());
+    let flip = |x: f32| if rtl { rect.right() - x } else { rect.left() + x };
+    let (near, far) = if rtl { (egui::Align2::RIGHT_CENTER, egui::Align2::LEFT_CENTER) } else { (egui::Align2::LEFT_CENTER, egui::Align2::RIGHT_CENTER) };
+    let y = rect.center().y;
+    ui.painter().circle(egui::pos2(flip(16.0), y), 15.0, Color32::from_rgb(52, 37, 72), Stroke::new(1.5_f32, tint));
+    let first = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
+    ui.painter().text(egui::pos2(flip(16.0), y), egui::Align2::CENTER_CENTER, first, egui::FontId::new(14.0, egui::FontFamily::Name("bold".into())), TEXT);
+    ui.painter().text(egui::pos2(flip(42.0), y), near, name, egui::FontId::proportional(15.5), TEXT);
+    ui.painter().text(egui::pos2(flip(rect.width()), y), far, if playing { tr(l, "in the game", "داخل اللعبة") } else { tr(l, "waiting", "في الانتظار") }, egui::FontId::proportional(13.5), tint);
+}
+
+/// One choice of a list, the whole row pressed to pick it; `button` on its far side. Returns (picked, button pressed).
+fn pick_row(ui: &mut egui::Ui, l: &str, name: &str, on: bool, button: Option<String>) -> (bool, bool) {
+    let rtl = l == "ar";
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
+    let fill = if on { SUNSET_SELECTED } else if response.hovered() { Color32::from_rgb(44, 31, 62) } else { Color32::from_rgb(38, 27, 53) };
+    ui.painter().rect_filled(rect, 10.0, fill);
+    let flip = |x: f32| if rtl { rect.right() - x } else { rect.left() + x };
+    let dot = egui::pos2(flip(20.0), rect.center().y);
+    ui.painter().circle_stroke(dot, 7.0, Stroke::new(1.5_f32, if on { SUNSET_ACTION } else { QUIET }));
+    if on {
+        ui.painter().circle_filled(dot, 3.8, SUNSET_ACTION);
+    }
+    let side = if rtl { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER };
+    ui.painter().text(egui::pos2(flip(38.0), rect.center().y), side, name, egui::FontId::proportional(15.0), if ui.is_enabled() { TEXT } else { QUIET });
+    let far = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(6.0, 5.0))).layout(far));
+    let pressed = button.is_some_and(|b| inside.add(egui::Button::new(RichText::new(b).size(13.0)).rounding(7.0)).clicked());
+    (response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked(), pressed)
 }
 
 /// A mod's card: its icon, name, one line about it and its switch; what `body` draws goes under them.
@@ -4486,8 +4525,6 @@ fn mark(ui: &mut egui::Ui, l: &str, which: &'static str, text: String) {
     }
 }
 
-/// One server of the public list: its name and lock, how full it is, its version, and Join.
-/// One of the host's server settings: a switch, its name, and what on and off do.
 /// Steam is kept away from the game (see steamnet); this stays for a PC where Steam Input still takes
 /// the controller.
 fn steam_pad_note(ui: &mut egui::Ui, l: &str) {
@@ -4496,16 +4533,7 @@ fn steam_pad_note(ui: &mut egui::Ui, l: &str) {
     mark(ui, l, HINT_LINE, tr_wrap(l, "In Steam: Settings → Controller → turn off Steam Input for Xbox controllers (and for PlayStation ones), then open Sunline again.", "في Steam: الإعدادات ← وحدة التحكم ← أطفئ Steam Input لأيدي Xbox (ولأيدي بلايستيشن)، ثم افتح Sunline من جديد.", 60));
 }
 
-fn host_switch(ui: &mut egui::Ui, l: &str, on: &mut bool, name: (&str, &str), about: (&str, &str)) -> bool {
-    let mut changed = false;
-    row(ui, l, |ui| {
-        changed = toggle(ui, on).changed();
-        ui.label(RichText::new(tr(l, name.0, name.1)).strong());
-    });
-    hint(ui, l, tr_wrap(l, about.0, about.1, 60));
-    changed
-}
-
+/// One server of the public list: its name and lock, how full it is, its version, and Join.
 fn server_tile(ui: &mut egui::Ui, l: &str, sv: &online::Public, named: bool) -> bool {
     let full = sv.max > 0 && sv.players >= sv.max;
     let same = sv.version == online::VERSION;
@@ -4742,8 +4770,16 @@ impl eframe::App for App {
                     }
                 } else {
                     let ready = self.s.ready_to_play();
-                    let (en, ar) = if self.page == Page::Setup { ("Finish setup", "إنهاء الإعداد") } else { ("Play", "تشغيل") };
-                    if !on_home && main_button(ui, ready, tr(&l, en, ar), egui::vec2(180.0, 44.0)).clicked() {
+                    // On the Online page it says plainly that it is the story, without friends.
+                    let (en, ar) = match self.page { Page::Setup => ("Finish setup", "إنهاء الإعداد"), Page::Online => ("Play alone", "العب وحدك"), _ => ("Play", "تشغيل") };
+                    let pressed = if on_home {
+                        false
+                    } else if self.page == Page::Online {
+                        ready && quiet_button(ui, tr(&l, en, ar), 44.0).clicked()
+                    } else {
+                        main_button(ui, ready, tr(&l, en, ar), egui::vec2(180.0, 44.0)).clicked()
+                    };
+                    if pressed {
                         if self.page == Page::Setup {
                             self.s.setup_done = true;
                             self.page = Page::Home;
@@ -5159,19 +5195,19 @@ mod field_tests {
 mod hint_tests {
     use super::*;
 
-    /// A row's text lies over its switch: the switch is still pressed.
+    /// A row whose name has a text: the switch on its far side is pressed.
     #[test]
     fn a_row_with_a_text_is_still_pressed() {
         let ctx = egui::Context::default();
         let mut on = false;
-        let pos = egui::pos2(20.0, 13.0);
+        let pos = egui::pos2(576.0, 18.0);
         for pressed in [None, Some(true), Some(false)] {
             let mut events = vec![egui::Event::PointerMoved(pos)];
             events.extend(pressed.map(|pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }));
             let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))), events, ..Default::default() };
             let _ = ctx.run(input, |ctx| {
                 egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
-                    host_switch(ui, "en", &mut on, ("Fighting", ""), ("what off does", ""));
+                    opt_row(ui, "en", opt_name("en", "Fighting", "", false), "what off does".into(), |ui| { toggle(ui, &mut on); });
                 });
             });
         }
