@@ -74,20 +74,20 @@ pub fn capturing() -> bool {
     OPEN.load(Relaxed) && CAPTURE.load(Relaxed)
 }
 
-// The colours: one neutral ramp for the surfaces and the three kinds of text, the mod's pink
+// The colours (Sunline's): one purple ramp for the surfaces and the three kinds of text, peach
 // as the only accent (a tick at the place chosen, the search's caret), amber for a caution.
-const PAGE: u32 = rgb(0x14, 0x14, 0x15);
-const CARD: u32 = rgb(0x19, 0x19, 0x1B);
-const RAISED: u32 = rgb(0x23, 0x23, 0x25);
+const PAGE: u32 = rgb(0x14, 0x0E, 0x1D);
+const CARD: u32 = rgb(0x1C, 0x14, 0x28);
+const RAISED: u32 = rgb(0x2C, 0x1F, 0x3D);
 /// The primary text at 8% over the page, and a raised surface's top edge.
-const HAIR: u32 = rgb(0x25, 0x25, 0x26);
-const SHINE: u32 = rgb(0x30, 0x30, 0x32);
-const DOTS: u32 = rgb(0x37, 0x37, 0x39);
-const TEXT: u32 = rgb(0xED, 0xED, 0xED);
-const SECOND: u32 = rgb(0xA1, 0xA1, 0xA6);
-const MUTED: u32 = rgb(0x85, 0x85, 0x8B);
-const ACCENT: u32 = rgb(0xE0, 0x38, 0x7F);
-const CAUTION: u32 = rgb(0xD9, 0xA0, 0x5B);
+const HAIR: u32 = rgb(0x2A, 0x1F, 0x3A);
+const SHINE: u32 = rgb(0x43, 0x30, 0x5C);
+const DOTS: u32 = rgb(0x4A, 0x38, 0x62);
+const TEXT: u32 = rgb(0xF6, 0xF0, 0xFA);
+const SECOND: u32 = rgb(0xB3, 0xA6, 0xC4);
+const MUTED: u32 = rgb(0x94, 0x85, 0xAB);
+const ACCENT: u32 = rgb(0xFF, 0x8E, 0x89);
+const CAUTION: u32 = rgb(0xFF, 0xBE, 0x5A);
 
 // The measures, all on a 4 px grid.
 const WIDTH: i32 = 560;

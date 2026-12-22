@@ -422,6 +422,8 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         env.insert("SUNLINE_ARABIC_EXE".into(), "1".into());
     }
     env.insert("LARP_GAME_DIR".into(), game_dir);
+    // The engine's own panels in the game (F9, F10, its notices) in Sunline's colours.
+    env.insert("LARP_OVERLAY_THEME".into(), OVERLAY_THEME.into());
     // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
     let engine = if vodka { "vodka" } else { "cnf" };
     if shaders::adopt(engine) == Some(true) {
@@ -831,12 +833,15 @@ pub(crate) fn darner_key(k: &str) -> String {
     }
 }
 
+/// Sunline's colours by the engine's names for them (`larp-overlay`'s theme.rs).
+const OVERLAY_THEME: &str = "bg=#140e1d;bg-elevated=#21172e;surface=#2c1f3d;surface-hover=#3a2950;border=#3b2c50;border-strong=#705c86;fg=#f6f0fa;fg-muted=#b3a6c4;fg-subtle=#85759c;accent=#ff8e89;accent-fg=#140e1d;ok=#85dea9;warn=#ffbe5a;danger=#ff5c78";
+
 /// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
 /// Vodka 2.0: Vodka v0.7.7 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
-pub(crate) const VODKA2_COMMIT: &str = "2c103816123d2fb1e4d79acba11674e3e5d9d4dc v2e";
+pub(crate) const VODKA2_COMMIT: &str = "2c103816123d2fb1e4d79acba11674e3e5d9d4dc v2f";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";

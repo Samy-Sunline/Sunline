@@ -91,6 +91,19 @@ index bf8c9d1..88c2d21 100644
  /// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
  /// and a per-build nonce; `dev` otherwise) as `BUILD_ID` in `main.rs`. The
  /// release script looks for that exact text in the executable it packages,
+diff --git a/crates/larp-game/src/settings.rs b/crates/larp-game/src/settings.rs
+index 8770ca9..e0ea7b7 100644
+--- a/crates/larp-game/src/settings.rs
++++ b/crates/larp-game/src/settings.rs
+@@ -941,7 +941,7 @@ pub const SETTINGS: &[Setting] = &[
+         key: "frame_generator",
+         page: Page::Picture,
+         label: "Frame generator",
+-        about: "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka.exe; takes effect on restart).",
++        about: "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in the engine's xess folder; takes effect on restart).",
+         target: Target::FrameGenerator,
+         choices: &[c("dlss", 1.0), c("fsr", 2.0), c("xess", 3.0)],
+         when: When::Now,
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
 index b868412..5f1054f 100644
 --- a/crates/larp-gpu/src/host.rs
@@ -1621,6 +1634,28 @@ index 0000000..cb65f06
 +        crate::overlay::hide_top();
 +    }
 +}
+diff --git a/crates/larp-gpu/src/shader_replace.rs b/crates/larp-gpu/src/shader_replace.rs
+index 6eed7dd..f4eb0dd 100644
+--- a/crates/larp-gpu/src/shader_replace.rs
++++ b/crates/larp-gpu/src/shader_replace.rs
+@@ -686,7 +686,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
+             "Incompatible lighting-tile shaders: pre-v0.9.0 shaders use an 8-bit tile layout. \
+              This v0.9.0+ vodka.exe uses a 9-bit wide-tile layout. Mixing them causes horizontal \
+              shadow striping and broken lighting. Restore vodka.exe and shader-replace/ together \
+-             from the same complete VODKA release. Folder {}. Affected files: {}",
++             from the same complete Sunline release. Folder {}. Affected files: {}",
+             dir.display(), legacy.join(", ")
+         ));
+     }
+@@ -860,7 +860,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
+         tracing::warn!(
+             file = %file.path.display(),
+             "shader replacement refused: {why}. \
+-             Using the translation. Reinstall with VODKA-Setup.exe or extract the full vodka-win64.zip."
++             Using the translation. Update or extract Sunline again."
+         );
+         false
+     });
 diff --git a/crates/larp-hle/src/modules/lifecycle.rs b/crates/larp-hle/src/modules/lifecycle.rs
 index fdcf322..b3ad246 100644
 --- a/crates/larp-hle/src/modules/lifecycle.rs
@@ -1794,6 +1829,22 @@ index 6fd452f..0390c6b 100644
 +        assert_eq!(super::same_build(other), other);
 +    }
 +}
+diff --git a/crates/larp-overlay/src/canvas.rs b/crates/larp-overlay/src/canvas.rs
+index 0947e5f..445fa19 100644
+--- a/crates/larp-overlay/src/canvas.rs
++++ b/crates/larp-overlay/src/canvas.rs
+@@ -209,6 +209,11 @@ impl Canvas {
+         self.draw_rect(rect, radius, 0.0, SLANT, top, bottom, 255);
+     }
+ 
++    /// `rect` with rounded corners, shaded from `top` to `bottom`.
++    pub fn shaded(&mut self, rect: Rect, radius: f32, top: Rgb, bottom: Rgb) {
++        self.draw_rect(rect, radius, 0.0, 0.0, top, bottom, 255);
++    }
++
+     fn draw_rect(&mut self, rect: Rect, radius: f32, stroke: f32, skew: f32, top: Rgb, bottom: Rgb, alpha: u8) {
+         let s = self.scale;
+         let (l, r) = (rect.x * s, rect.right() * s);
 diff --git a/crates/larp-overlay/src/perf/draw.rs b/crates/larp-overlay/src/perf/draw.rs
 index 0cd823e..ce27e9e 100644
 --- a/crates/larp-overlay/src/perf/draw.rs
@@ -1807,6 +1858,19 @@ index 0cd823e..ce27e9e 100644
                      let version = fit(version, VALUE, r.right() - end - 10.0);
                      right(&mut canvas, r.right(), y, &version, VALUE, t.muted);
                  }
+diff --git a/crates/larp-overlay/src/perf/layout.rs b/crates/larp-overlay/src/perf/layout.rs
+index 50706a6..70248de 100644
+--- a/crates/larp-overlay/src/perf/layout.rs
++++ b/crates/larp-overlay/src/perf/layout.rs
+@@ -51,7 +51,7 @@ impl<'a> Layout<'a> {
+         let full = view.full.as_deref();
+         let width = if full.is_some() { 316.0 } else { 280.0 };
+         let mut layout = Self { size: Size::new(width, 0.0), blocks: Vec::with_capacity(20) };
+-        layout.push(12.0, ROW, Block::Header(&view.version));
++        layout.push(12.0, ROW, Block::Header("Engine 4.0"));
+         let fg = view.frame_generation.as_ref();
+         if let Some(displayed) = fg.map(|f| f.fps).or(view.fps) {
+             layout.push(8.0, 40.0, Block::Rate { displayed, real: fg.and(view.fps) });
 diff --git a/crates/larp-overlay/src/settings/draw.rs b/crates/larp-overlay/src/settings/draw.rs
 index e9eb68d..2d157ee 100644
 --- a/crates/larp-overlay/src/settings/draw.rs
@@ -1820,3 +1884,75 @@ index e9eb68d..2d157ee 100644
      let left = EDGE + text(c, EDGE, y, &version, style, t.muted) + 22.0;
      let mut x = FOOT.right() - EDGE;
      for hint in view.hints.iter().rev() {
+diff --git a/crates/larp-overlay/src/widgets.rs b/crates/larp-overlay/src/widgets.rs
+index f7cfaba..b624ab8 100644
+--- a/crates/larp-overlay/src/widgets.rs
++++ b/crates/larp-overlay/src/widgets.rs
+@@ -18,57 +18,21 @@ fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colo
+     canvas.text(Point::new(x, y), &label, style, colour);
+ }
+ 
+-/// The VODKA mark, a rounded square `size` wide.
++/// The Sunline mark: its app icon's sunset, a rounded square `size` wide.
+ pub fn logo(canvas: &mut Canvas, theme: &Theme, at: Point, size: f32) {
+-    // Keep the two closed paths in the original SVG's coordinates.
+-    enum Edge {
+-        Line(i16, i16),
+-        Quad(i16, i16, i16, i16),
+-    }
+-    use Edge::{Line, Quad};
+-    const SQUARE: &[Edge] = &[
+-        Line(588, 630), Quad(588, 545, 673, 545), Line(863, 545), Quad(948, 545, 948, 630),
+-        Line(948, 823), Quad(948, 908, 863, 908), Line(673, 908), Quad(588, 908, 588, 823),
+-    ];
+-    const GLYPH: &[Edge] = &[
+-        Line(622, 644), Quad(615, 621, 636, 621), Line(690, 621), Quad(708, 621, 715, 640),
+-        Line(766, 780), Line(825, 655), Quad(852, 585, 916, 612), Quad(929, 619, 922, 632),
+-        Quad(858, 618, 835, 671), Quad(882, 637, 907, 666), Quad(868, 655, 814, 716),
+-        Quad(865, 681, 893, 696), Quad(853, 696, 798, 766), Quad(830, 734, 875, 732),
+-        Line(818, 841), Quad(807, 861, 790, 861), Line(749, 861), Quad(721, 861, 708, 831),
+-    ];
+-    const STEPS: usize = 8;
+     if !size.is_finite() || size <= 0.0 {
+         return;
+     }
+-    // viewBox="588 545 360 363", centred in a square viewport.
+-    let scale = size / 363.0;
+-    let point = |x, y| Point::new(at.x + (f32::from(x) - 586.5) * scale, at.y + (f32::from(y) - 545.0) * scale);
+-    let mut points = Vec::with_capacity(GLYPH.len() * STEPS);
+-    for (path, colour) in [(SQUARE, theme.accent), (GLYPH, theme.on_accent)] {
+-        points.clear();
+-        let mut start = at;
+-        for edge in path {
+-            match *edge {
+-                Line(x, y) => {
+-                    start = point(x, y);
+-                    points.push(start);
+-                }
+-                Quad(cx, cy, x, y) => {
+-                    let control = point(cx, cy);
+-                    let end = point(x, y);
+-                    for i in 1..=STEPS {
+-                        let t = i as f32 / STEPS as f32;
+-                        let u = 1.0 - t;
+-                        let quad = |a, b, c| u * u * a + 2.0 * u * t * b + t * t * c;
+-                        points.push(Point::new(quad(start.x, control.x, end.x), quad(start.y, control.y, end.y)));
+-                    }
+-                    start = end;
+-                }
+-            }
+-        }
+-        canvas.polygon(&points, colour);
++    // In the icon's own 256 px.
++    let u = size / 256.0;
++    let (top, bottom) = (Rgb::hex(0x2c125c), Rgb::hex(0xe03a8a));
++    canvas.shaded(Rect::new(at.x, at.y, size, size), 56.0 * u, top, bottom);
++    canvas.circle(Point::new(at.x + 128.0 * u, at.y + 124.0 * u), 72.0 * u, Rgb::hex(0xff9640));
++    // The sun's stripes, in the sky's colour behind each.
++    for (y, h) in [(136.0, 6.0), (154.0, 8.0), (174.0, 10.0)] {
++        canvas.fill(Rect::new(at.x + 52.0 * u, at.y + y * u, 152.0 * u, h * u), top.mix(bottom, y / 256.0));
+     }
++    canvas.fill(Rect::new(at.x + 36.0 * u, at.y + 204.0 * u, 184.0 * u, 10.0 * u), theme.fg);
+ }
+ 
+ const CAP_STYLE: TextStyle = TextStyle::new(Face::SemiBold, 12.0);

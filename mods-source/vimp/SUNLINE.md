@@ -4,7 +4,7 @@ VI:MP, the GTA VI multiplayer (https://github.com/VI-MP/VI-MP, GPL-3.0-or-later)
 Its source is not copied here: it is the commit below of its repository, with one change,
 `sunline-brand.patch` (this folder): the game shows the name Sunline where VI:MP's own build shows VI:MP
 (the wordmark at the bottom left and on its panels, its console, its interface size setting, its network
-error), and the server program is `sunline-server.exe`, "Sunline online server" in its file details.
+error), its interface has Sunline's colours (the palette in `client/ui_kit.h`), and the server program is `sunline-server.exe`, "Sunline online server" in its file details.
 VI:MP's copyright line in those details is kept.
 And `sunline-lobby.patch`: the server's `/vimp/sunline-lobby` (behind its password, like the rest of
 `/vimp/`): a Sunline says its player is there every few seconds, before and while they play, and it

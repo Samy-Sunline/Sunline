@@ -44,7 +44,7 @@ rem Taken by Vodka's own script from their publishers, each checked by its hash 
 if exist "%BIN%\D3D12" rmdir /s /q "%BIN%\D3D12"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%REPO%\scripts\get-runtimes.ps1' -Destination '%BIN%' -Components D3D12,DLSS,Streamline,FSR,SDL3" >> "%OUT%" 2>&1 || (echo Runtime download failed& echo runtimes failed>> "%OUT%"& popd& pause& exit /b 1)
 if not exist "%BIN%\vodka.exe" (echo vodka.exe is missing after the build& echo no exe>> "%OUT%"& popd& pause& exit /b 1)
-echo %COMMIT% v2e> sunline-build.txt
+echo %COMMIT% v2f> sunline-build.txt
 echo built>> "%OUT%"
 popd
 echo === Done. Open Sunline and press PLAY ===

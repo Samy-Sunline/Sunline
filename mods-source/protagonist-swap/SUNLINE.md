@@ -3,7 +3,8 @@
 Source: https://github.com/Sweet-Victory/protagonist-swap-mod at commit
 `b832c22403b9aa1d0a0cbc0b98eae213a940fa5c` (the `source` folder), GPL-3.0-or-later, by Sweet-Victory.
 
-Two changes:
+Three changes:
+- `src/ui.rs`: its F5 menu in Sunline's colours.
 - `build.rs` passes `winmm.def` to the GNU linker as well as to Microsoft's, so that it builds with
   either toolchain.
 - `src/lib.rs` (`is_game_header`) takes the game's image when its size is the game's or bigger: the
