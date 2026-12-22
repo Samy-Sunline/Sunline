@@ -1237,7 +1237,7 @@ impl App {
                     } else if m.id == mods::GOALS {
                         about(ui, &l, tr_wrap(&l, "Press F7 in the game. In English, and in a borderless window only.", "اضغط F7 داخل اللعبة. نصوصه بالإنجليزية، ويظهر في وضع النافذة بلا حدود فقط.", 60));
                     } else if m.id == mods::SPEEDO {
-                        about(ui, &l, tr_wrap(&l, "Its options are in F4, under Better Speedometer. Borderless window only.", "خياراته في قائمة F4 تحت «عدّاد السرعة». يظهر في وضع النافذة بلا حدود فقط.", 60));
+                        about(ui, &l, tr_wrap(&l, "Its options are in F4, under Better Speedometer. Borderless window only.", "خياراته في قائمة F4 تحت «Better Speedometer». يظهر في وضع النافذة بلا حدود فقط.", 60));
                         if on && !self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
                             ui.label(RichText::new(tr(&l, "It works through the cheats menu: turn on the Cheats page (you may leave every cheat off).", "يعمل من خلال قائمة الغش: فعّل صفحة الغش، ويمكنك ترك كل الغش مطفأ.")).color(Color32::from_rgb(255, 150, 120)));
                         }
