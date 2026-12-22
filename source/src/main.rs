@@ -1069,52 +1069,92 @@ impl App {
                 ui.label(RichText::new(tr(&l, "The cheat files are not in Sunline's mods folder: download Sunline again and extract all of it.", "ملفات الغش غير موجودة في مجلد مودات Sunline: نزّل Sunline من جديد وفك الملف كاملًا.")).color(warn));
                 return;
             }
-            card(ui, &tr(&l, "Cheats menu", "قائمة الغش"), |ui| {
-                let mut on = self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false);
-                row(ui, &l, |ui| {
-                    if toggle(ui, &mut on).changed() {
-                        self.s.mods_on.insert(mods::CHEATS.to_owned(), on);
-                    }
-                    ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
-                });
-                about(ui, &l, tr_wrap(&l, "Kerosene (by ACDevkit, MIT): its whole menu opens in the game with F4, or L1+R1+L3+R3 together on a pad. In Arabic, the menu is in Arabic. The cheats below turn on by themselves about 5 seconds after you are in control. Online too: money, looks and the like are yours alone; the others see you, your car and where you are.", "Kerosene (من ACDevkit، رخصة MIT): تفتح قائمته الكاملة داخل اللعبة بـ F4، أو بالضغط على L1+R1+L3+R3 معًا في اليد، وتكون بالعربية. الخيارات أدناه تعمل وحدها بعد نحو 5 ثوانٍ من تحكمك بالشخصية. وتعمل في الأونلاين أيضًا: الكاش والمظهر وأمثالها لك وحدك، والآخرون يرون شخصيتك وسيارتك ومكانك.", 60));
-            });
-            let on = self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false);
-            ui.add_space(6.0);
+            let rtl = l == "ar";
+            let mut on = self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false);
+            let now = mods::cheats_on(&target);
+            let groups = [&mods::CHEATS_PLAYER[..], &mods::CHEATS_VEHICLE[..], &mods::CHEATS_POLICE[..], &mods::CHEATS_WEAPONS[..], &mods::CHEATS_MONEY[..]];
+            let count = groups.iter().flat_map(|g| g.iter()).filter(|c| now.contains(c.key)).count();
+            // The menu itself: on or off, and how many cheats wait for the next start.
+            let (state, tint) = if !on {
+                (tr(&l, "Off: no cheat goes into the game", "غير مفعّلة، ولن يدخل أي غش إلى اللعبة"), QUIET)
+            } else if count == 0 {
+                (tr(&l, "On, with no cheat chosen", "مفعّلة، ولم تختر أي غش"), READY_GREEN)
+            } else {
+                (tr(&l, &format!("Cheats on at the next start: {count}"), &format!("الغش الذي سيعمل عند التشغيل: {count}")), SUNSET_PEACH)
+            };
+            if banner(ui, &l, Icon::Bolt, tr(&l, "Cheats menu", "قائمة الغش"), state, tint, &mut on) {
+                self.s.mods_on.insert(mods::CHEATS.to_owned(), on);
+            }
+            about(ui, &l, tr_wrap(&l, "Kerosene (by ACDevkit, MIT): its whole menu opens in the game with F4, or L1+R1+L3+R3 together on a pad. The cheats below turn on by themselves about 5 seconds after you are in control, and what you change in the game's menu shows here. Online too: money, looks and the like are yours alone; the others see your character, your car and where you are.", "Kerosene (من ACDevkit، رخصة MIT): تفتح قائمته الكاملة داخل اللعبة بـ F4، أو بالضغط على L1+R1+L3+R3 معًا في اليد. الخيارات أدناه تعمل وحدها بعد نحو 5 ثوانٍ من تحكمك بالشخصية، وما تغيّره من قائمة اللعبة يظهر هنا. وتعمل في الأونلاين أيضًا: الكاش والمظهر وأمثالها لك وحدك، والآخرون يرون شخصيتك وسيارتك ومكانك.", 60));
+            ui.add_space(12.0);
             ui.add_enabled_ui(on, |ui| {
-                card(ui, &tr(&l, "At each start", "عند كل تشغيل"), |ui| {
-                    for (key, en, ar) in mods::CHEAT_SWITCHES {
-                        let mut v = mods::cheat_on(&target, key);
-                        row(ui, &l, |ui| {
-                            if toggle(ui, &mut v).changed() {
-                                mods::set_cheat(&target, key, v);
-                            }
-                            ui.label(tr(&l, en, ar));
-                        });
+                // Ready sets.
+                let title = ui.label(bold(tr(&l, "Ready sets", "أوضاع جاهزة"), 17.0)).rect;
+                anchor(ui, HINT_TITLE, title);
+                about(ui, &l, tr_wrap(&l, "Easy story: running, fuel and ammo never end, and the danger stays. Chaos: every player, vehicle and weapon cheat, with the police still after you. No cheats: turns off everything on this page; what you turned on in the game's menu and is not here stays.", "راحة في القصة: ركض وبنزين وذخيرة لا تنتهي، ويبقى الخطر. فوضى: كل غش اللاعب والمركبة والسلاح، وتبقى الشرطة خلفك. بدون غش: يطفئ كل ما في هذه الصفحة، ويبقى ما فعّلته من قائمة اللعبة وليس هنا.", 60));
+                row(ui, &l, |ui| {
+                    let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
+                    for (set, en, ar) in [(mods::CheatSet::Story, "Easy story", "راحة في القصة"), (mods::CheatSet::Chaos, "Chaos", "فوضى"), (mods::CheatSet::Off, "No cheats", "بدون غش")] {
+                        if chip(ui, tr(&l, en, ar), mods::cheat_set_on(set, |k| now.contains(k)), third).clicked() {
+                            mods::choose_cheat_set(&target, set);
+                        }
                     }
-                    about(ui, &l, tr_wrap(&l, "Changes made in the game's menu (F4) are kept too, and show here.", "ما تغيّره من قائمة اللعبة (F4) يُحفظ أيضًا ويظهر هنا.", 60));
                 });
-                ui.add_space(6.0);
-                card(ui, &tr(&l, "Money", "الفلوس"), |ui| {
-                    for (bank, en, ar, steps) in [(false, "Cash (in your pocket: up to $20,000)", "الكاش (في جيبك: حتى 20,000$)", &mods::CASH_STEPS[..]), (true, "Bank (BuckMe)", "البنك (BuckMe)", &mods::BANK_STEPS[..])] {
+                ui.add_space(10.0);
+                // The groups, two beside each other.
+                let two = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui, usize)| {
+                    let half = (ui.available_width() - 12.0) / 2.0;
+                    let dir = if rtl { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+                    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        for side in 0..2 {
+                            ui.allocate_ui_with_layout(egui::vec2(half, 0.0), egui::Layout::top_down(text_align(&l)), |ui| add(ui, side));
+                        }
+                    });
+                    ui.add_space(6.0);
+                };
+                for pair in [
+                    [(Icon::Person, "Player", "اللاعب", groups[0]), (Icon::Car, "Vehicle", "المركبة", groups[1])],
+                    [(Icon::Shield, "Police and people", "الشرطة والناس", groups[2]), (Icon::Target, "Weapons", "السلاح", groups[3])],
+                ] {
+                    let rows = pair[0].3.len().max(pair[1].3.len());
+                    two(ui, &mut |ui, side| {
+                        let (icon, en, ar, cheats) = pair[side];
+                        let lit = cheats.iter().filter(|c| now.contains(c.key)).count();
+                        group_card(ui, &l, icon, tr(&l, en, ar), (lit, cheats.len()), rows as f32 * CHEAT_ROW, |ui| {
+                            for c in cheats {
+                                cheat_row(ui, &l, &target, c, now.contains(c.key));
+                            }
+                        });
+                    });
+                }
+                two(ui, &mut |ui, side| {
+                    let bank = side == 1;
+                    let steps: &[i64] = if bank { &mods::BANK_STEPS } else { &mods::CASH_STEPS };
+                    let lock = &mods::CHEATS_MONEY[side];
+                    let title = if bank { tr(&l, "Bank (BuckMe)", "البنك (BuckMe)") } else { tr(&l, "Cash", "الكاش") };
+                    group_card(ui, &l, Icon::Coin, title, (now.contains(lock.key) as usize, 1), 2.0 * CHEAT_ROW, |ui| {
+                        cheat_row(ui, &l, &target, lock, now.contains(lock.key));
                         let i = mods::cheat_amount(&target, bank).min(steps.len() - 1);
                         let mut pick = i;
-                        row(ui, &l, |ui| {
-                            opt_label(ui, tr(&l, en, ar));
-                            egui::ComboBox::from_id_salt(if bank { "cheat_bank" } else { "cheat_cash" })
-                                .selected_text(mods::money(steps[i]))
-                                .show_ui(ui, |ui| {
-                                    for (k, a) in steps.iter().enumerate() {
-                                        ui.selectable_value(&mut pick, k, mods::money(*a));
-                                    }
-                                });
+                        let how = if bank {
+                            tr_wrap(&l, "To get it, in the game: F4 → Player → Cash & Bank → Set BuckMe. The amount chosen here is already picked there.", "للحصول عليه داخل اللعبة: F4 ← اللاعب ← الكاش والبنك ← اضبط BuckMe. يكون المبلغ الذي تختاره هنا محددًا هناك.", 60)
+                        } else {
+                            tr_wrap(&l, "To get it, in the game: F4 → Player → Cash & Bank → Set Cash. The amount chosen here is already picked there. $20,000 at most.", "للحصول عليه داخل اللعبة: F4 ← اللاعب ← الكاش والبنك ← اضبط الكاش. يكون المبلغ الذي تختاره هنا محددًا هناك. الحد الأعلى 20,000$.", 60)
+                        };
+                        opt_row(ui, &l, opt_name(&l, "Amount", "المبلغ", false), how, |ui| {
+                            egui::ComboBox::from_id_salt(("cheat money", bank)).width(130.0).selected_text(mods::money(steps[i])).show_ui(ui, |ui| {
+                                for (k, a) in steps.iter().enumerate() {
+                                    ui.selectable_value(&mut pick, k, mods::money(*a));
+                                }
+                            });
                         });
                         if pick != i {
                             mods::set_cheat_amount(&target, bank, pick);
                         }
-                    }
-                    desc_label(ui, &l, tr_wrap(&l, "To get it, in the game: F4 → Player → Cash & Bank → Set Cash (or Set BuckMe). The amount chosen here is already picked there. Then \"never goes down\" above keeps it.", "للحصول عليه داخل اللعبة: F4 ← اللاعب ← الكاش والبنك ← اضبط الكاش (أو اضبط BuckMe). المبلغ الذي تختاره هنا يكون محددًا هناك. ثم يبقيه خيار «لا ينقص» في الأعلى.", 80));
+                    });
                 });
+                desc_label(ui, &l, tr(&l, "The amount does not come by itself: set it in the game from F4 → Cash & Bank.", "لا يأتي المبلغ وحده: اضبطه داخل اللعبة من F4 ← الكاش والبنك."));
             });
         }));
     }
@@ -3763,6 +3803,11 @@ enum Icon {
     Refresh,
     Download,
     Chip,
+    Person,
+    Car,
+    Shield,
+    Target,
+    Coin,
 }
 
 fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
@@ -3830,6 +3875,28 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
             line(&[(-4.0, -1.0), (0.0, 3.0), (4.0, -1.0)], false);
             line(&[(-7.0, 7.0), (7.0, 7.0)], false);
         }
+        Icon::Person => {
+            p.circle_stroke(at(0.0, -3.8), 3.6, s);
+            arc(0.0, 8.0, 6.8, 180.0, 360.0);
+        }
+        Icon::Car => {
+            line(&[(-8.5, 4.0), (-8.5, 0.0), (-5.5, -1.0), (-3.2, -5.0), (3.2, -5.0), (5.5, -1.0), (8.5, 0.0), (8.5, 4.0)], true);
+            line(&[(-5.5, -1.0), (5.5, -1.0)], false);
+            for x in [-4.6, 4.6] {
+                p.circle(at(x, 4.2), 2.2, SUNSET_PANEL, s);
+            }
+        }
+        Icon::Shield => line(&[(0.0, -8.0), (6.8, -5.4), (6.8, 0.0), (4.4, 4.8), (0.0, 8.0), (-4.4, 4.8), (-6.8, 0.0), (-6.8, -5.4)], true),
+        Icon::Target => {
+            p.circle_stroke(c, 6.0, s);
+            for (a, b) in [((0.0, -9.0), (0.0, -3.4)), ((0.0, 9.0), (0.0, 3.4)), ((-9.0, 0.0), (-3.4, 0.0)), ((9.0, 0.0), (3.4, 0.0))] {
+                line(&[a, b], false);
+            }
+        }
+        Icon::Coin => {
+            p.circle_stroke(c, 7.8, s);
+            p.text(c, egui::Align2::CENTER_CENTER, "$", egui::FontId::new(11.5, egui::FontFamily::Name("bold".into())), color);
+        }
         Icon::Chip => {
             p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(11.0, 11.0)), 2.0, s);
             p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(4.5, 4.5)), 1.0, s);
@@ -3880,6 +3947,61 @@ fn home_card(ui: &mut egui::Ui, width: f32, icon: Icon, title: String, about: St
     clip.text(egui::pos2(flip(74.0), rect.center().y - 12.0), side, title, egui::FontId::new(16.0, egui::FontFamily::Name("bold".into())), TEXT);
     clip.text(egui::pos2(flip(74.0), rect.center().y + 13.0), side, about, egui::FontId::proportional(13.0), tint);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A page's main switch: an icon, its name and state, and the switch on the far side. True when it was changed.
+fn banner(ui: &mut egui::Ui, l: &str, icon: Icon, title: String, state: String, tint: Color32, on: &mut bool) -> bool {
+    let rtl = l == "ar";
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 84.0), egui::Sense::hover());
+    let edge = if *on { Stroke::new(1.0_f32, Color32::from_rgb(134, 76, 96)) } else { Stroke::NONE };
+    ui.painter().rect(rect, 14.0, if *on { Color32::from_rgb(52, 32, 60) } else { SUNSET_PANEL }, edge);
+    let flip = |x: f32| if rtl { rect.right() - x } else { rect.left() + x };
+    let tile = egui::Rect::from_center_size(egui::pos2(flip(40.0), rect.center().y), egui::vec2(46.0, 46.0));
+    ui.painter().rect_filled(tile, 11.0, if *on { SUNSET_ACTION } else { Color32::from_rgb(52, 37, 72) });
+    draw_icon(ui.painter(), tile.center(), icon, if *on { SUNSET_BG } else { QUIET });
+    let side = if rtl { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER };
+    let name = ui.painter().text(egui::pos2(flip(78.0), rect.center().y - 13.0), side, title, egui::FontId::new(18.0, egui::FontFamily::Name("bold".into())), TEXT);
+    anchor(ui, HINT_TITLE, name);
+    ui.painter().text(egui::pos2(flip(78.0), rect.center().y + 14.0), side, state, egui::FontId::proportional(14.0), tint);
+    let trail = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+    let mut far = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(20.0, 0.0))).layout(trail));
+    toggle(&mut far, on).changed()
+}
+
+/// The height a cheat's row takes, with the space under it.
+const CHEAT_ROW: f32 = 40.0;
+
+/// A group of switches: its icon and name, how many of them are on, and its rows in at least `height`.
+fn group_card(ui: &mut egui::Ui, l: &str, icon: Icon, title: String, (lit, all): (usize, usize), height: f32, add: impl FnOnce(&mut egui::Ui)) {
+    let rtl = l == "ar";
+    egui::Frame::none().fill(SUNSET_PANEL).rounding(14.0).inner_margin(egui::Margin::symmetric(16.0, 12.0)).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 4.0;
+        let (head, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 34.0), egui::Sense::hover());
+        let flip = |x: f32| if rtl { head.right() - x } else { head.left() + x };
+        let (near, far) = if rtl { (egui::Align2::RIGHT_CENTER, egui::Align2::LEFT_CENTER) } else { (egui::Align2::LEFT_CENTER, egui::Align2::RIGHT_CENTER) };
+        draw_icon(ui.painter(), egui::pos2(flip(11.0), head.center().y), icon, SUNSET_PEACH);
+        ui.painter().text(egui::pos2(flip(32.0), head.center().y), near, title, egui::FontId::new(16.5, egui::FontFamily::Name("bold".into())), TEXT);
+        if lit > 0 && all > 1 {
+            ui.painter().text(egui::pos2(flip(head.width()), head.center().y), far, format!("{lit}/{all}"), egui::FontId::proportional(13.5), SUNSET_PEACH);
+        }
+        ui.painter().hline(head.x_range(), head.bottom() + 2.0, Stroke::new(1.0_f32, Color32::from_rgb(48, 36, 64)));
+        ui.add_space(4.0);
+        let top = ui.cursor().top();
+        add(ui);
+        ui.add_space((height - (ui.cursor().top() - top)).max(0.0));
+    });
+}
+
+/// A cheat's row: its name, what it does on the mark, and its switch.
+fn cheat_row(ui: &mut egui::Ui, l: &str, target: &Path, c: &mods::Cheat, on: bool) {
+    let mut v = on;
+    let mut changed = false;
+    let meaning = if c.about.0.is_empty() { String::new() } else { tr_wrap(l, c.about.0, c.about.1, 50) };
+    opt_row(ui, l, opt_name(l, c.en, c.ar, false), meaning, |ui| changed = toggle(ui, &mut v).changed());
+    if changed {
+        mods::set_cheats(target, &[(c.key, v)]);
+    }
 }
 
 /// The title bar's colour: the header band's own background.
