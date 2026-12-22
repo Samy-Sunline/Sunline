@@ -1,6 +1,22 @@
-# Sunline 3.0
+# Sunline 3.0 - Sunline Engine 4.0
 
-**Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder, pick an engine and a preset, press Play.** The three engines come built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
+**تحدّث من إصدار سابق؟** افتح Sunline واضغط **التحديثات** ثم حدّث. تبقى إعداداتك وحفظك كما هي. إذا لم يُفتح Sunline وحده بعد التحديث فافتحه بنفسك. يبني أول تشغيل للعبة جزءًا من الشيدرز مرة واحدة.
+
+**لأول مرة؟** حمّل `Sunline-v3.0-bN.zip`، وفكّه في أي مكان (الأفضل على SSD)، ثم افتح `Sunline.exe` واختر مجلد اللعبة واضغط **تشغيل**.
+
+### الجديد في هذا التحديث
+- **Sunline Engine 4.0:** الاسم الجديد للمحرك، وهو مبني على Vodka 0.9.0-rc.4 (إصدار تجريبي من مطوّريه): إطارات أكثر انتظامًا، وتقطيع أقل في القيادة السريعة، واستهلاك أقل للمعالج وذاكرة البطاقة.
+- **شكل جديد لـSunline،** وكل قوائم الإضافات داخل اللعبة (F10 وF9 وF5 وواجهة الأونلاين) صارت بألوانه.
+- **فحص ملفات اللعبة:** يخبرك بالملفات المفقودة وغير المكتملة، ويصلحها من نسخة أخرى من لعبتك. ولم تعد تختار ملف التشغيل يدويًا.
+- **الأونلاين VI:MP 0.3.6:** يرى اللاعبون المتقاربون الناس والسيارات نفسها، ويعمل الغش في الأونلاين أيضًا. **يجب أن يكون هذا التحديث عند كل من يلعب معك.**
+- **يد التحكم في الأونلاين عبر Steam:** اتصال Steam صار منفصلًا عن اللعبة حتى لا يأخذ Steam اليد منها.
+- **صفحة الرسوم:** ثلاث بطاقات وبحث وخيارات جديدة، وتحذير عند تشغيل DLSS 5 مع توليد إطارات غير رسمي على بطاقتك (قد تتجمد الشاشة).
+
+---
+
+**Updating from an earlier Sunline?** Open it, press **Check for updates** and update. Your settings and saves stay. If Sunline does not open by itself afterwards, open it. The game's first start builds a part of the shaders once.
+
+**New here?** Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder and press **Play**. The engine comes built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in 3.0
 - **A new look:** a sunset home page with Play in its middle, a side bar with icons, a clearer Arabic font, and the same cards on every page. Your own home picture still takes the sunset's place.

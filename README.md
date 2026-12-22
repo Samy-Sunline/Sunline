@@ -1,7 +1,7 @@
 # Sunline
 
-A simple Windows launcher for running your own Xbox Series copy of the game on PC, with three engines to
-choose from: **Sunline Engine 4.0**, **Sunline CNF Engine** and **Sunline Darner Engine**.
+A simple Windows launcher for running your own Xbox Series copy of the game on PC, on **Sunline Engine 4.0**
+(built from Vodka, with our patch).
 **Download → choose your game folder → PLAY.**
 
 > ⚠️ Experimental. No game files are included: you need your own legally obtained copy of the game
@@ -11,9 +11,11 @@ choose from: **Sunline Engine 4.0**, **Sunline CNF Engine** and **Sunline Darner
 ## How to play
 1. Download `Sunline-v3.0-bN.zip` from **[Releases](../../releases/latest)** and extract it anywhere (an SSD is best).
 2. Open `Sunline.exe`: the first-time setup asks for your game folder and graphics card (found by itself).
-3. On **Home**, pick an engine. On **Graphics and performance**, pick a preset. Press **▶ Play**.
+3. On **Graphics**, pick a preset. Press **Play**.
 
-The engines come built in the zip. The first start of an engine prepares its shaders before the game window
+**Updating:** press **Check for updates** in Sunline. Settings and saves stay.
+
+The engine comes built in the zip. Its first start prepares its shaders before the game window
 appears (a progress bar and a turning tyre show it is working); later starts are quick. If Windows SmartScreen
 warns about the app, click **More info → Run anyway** (it isn't signed).
 
@@ -50,11 +52,11 @@ The **Arabic translation** page installs Kindiboy's full Arabic translation (enm
 from the project's own releases and checked against its published checksum; the translated videos (1.2 GB) are
 optional. Menus all in Arabic, or in English with dialogue and phone in Arabic. With the translation in, an engine
 with no game settings saved yet starts with Arabic chosen, dialogue subtitles on and speaker names shown (a switch
-on the same page). All three engines run the translated game.
+on the same page). The engine runs the translated game.
 
 ## Online
 The **Cheats** page (under Mods) puts Kerosene into the game (its menu: F4) and turns on, at each start, the cheats
-picked there: never dies, infinite fuel and ammo, no police, money that never goes down. Story only.
+picked there: never dies, infinite fuel and ammo, no police, money that never goes down. They work online too.
 
 Hosting also gives a **Steam code**: friends type it in Join and play through Steam's relays, with no port to open
 (Steam open and signed in for everyone).
@@ -120,9 +122,11 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 **طريقة اللعب:**
 1. حمّل `Sunline-v3.0-bN.zip` من صفحة **[Releases](../../releases/latest)** وفك الضغط في أي مكان (يفضّل على SSD).
 2. افتح `Sunline.exe`: إعداد أول تشغيل يطلب مجلد اللعبة وكرت الشاشة (يتعرّف عليه لحاله).
-3. من **الرئيسية** اختر المحرك، ومن **الرسوم والأداء** اختر إعداد جاهز، واضغط **▶ تشغيل**.
+3. من **الرسوم والأداء** اختر إعدادًا جاهزًا، واضغط **تشغيل**.
 
-المحركات تجي مبنية داخل الملف. أول تشغيل لكل محرك يجهّز الشيدرز قبل ما تظهر نافذة اللعبة (فيه شريط تقدّم وكفر
+**التحديث:** اضغط **التحديثات** داخل Sunline، وتبقى إعداداتك وحفظك كما هي.
+
+المحرك يجي مبني داخل الملف. أول تشغيل يجهّز الشيدرز قبل ما تظهر نافذة اللعبة (فيه شريط تقدّم وكفر
 يلف يوضّح إن البرنامج شغّال)، والتشغيلات بعدها سريعة.
 
 **المحرك:** Sunline Engine 4.0 (مبني على Vodka)، الأعلى في الإطارات، ويعمل على NVIDIA وAMD.
@@ -136,9 +140,9 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 
 **التعريب:** صفحة **التعريب** تثبّت تعريب Kindiboy الكامل (enmaworld.com) من مصدر المشروع نفسه بعد التحقق منه،
 والفيديوهات المترجمة اختيارية. ومع التعريب، المحرك اللي ما عنده إعدادات محفوظة يبدأ بالعربي مع ترجمة الحوارات
-واسم المتحدث. يعمل مع المحركات الثلاثة.
+واسم المتحدث.
 
-**الغش:** صفحة تحت المودات تضع Kerosene في اللعبة (قائمته: F4)، وتشغّل عند كل بداية ما تختاره: لا يموت، بنزين وذخيرة لا تنتهي، لا شرطة، وفلوس لا تنقص. للقصة فقط.
+**الغش:** صفحة تحت المودات تضع Kerosene في اللعبة (قائمته: F4)، وتشغّل عند كل بداية ما تختاره: لا يموت، بنزين وذخيرة لا تنتهي، لا شرطة، وفلوس لا تنقص. ويعمل في الأونلاين أيضًا.
 
 **عبر Steam:** تعطيك الاستضافة أيضًا كود Steam، يكتبه أصدقاؤك في الانضمام ويلعبون عبر خوادم Steam الوسيطة بلا منفذ تفتحه (يلزم أن يكون Steam مفتوحًا ومسجّل الدخول عند الجميع).
 
