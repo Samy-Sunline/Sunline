@@ -27,8 +27,8 @@ pub(crate) fn run_step(
     }
     ctx.request_repaint();
     let mut cmd = Command::new(prog);
-    // The Steam bridge makes Sunline a Steam game (Spacewar, 480), and Steam puts its variables
-    // in Sunline's environment, SDL's controller lists among them (only Steam's virtual pad
+    // Sunline opened from Steam (added there as a game) has Steam's variables in its environment,
+    // SDL's controller lists among them (only Steam's virtual pad
     // allowed). The game would inherit them and its SDL would see no controller: they stay out.
     let steam: Vec<String> = std::env::vars_os()
         .filter_map(|(k, _)| k.into_string().ok())

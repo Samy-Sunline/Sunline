@@ -8,14 +8,20 @@
 //!
 //! Only Sunline is let in: a joiner says HELLO first (channel 2); the host carries nothing for one that has not.
 //!
+//! The bridge runs in a second, hidden Sunline.exe (`--steam`, see [`child`]), never in the Sunline that
+//! starts the game: Steam puts its overlay into the process that reaches it, and from there into every
+//! program that process starts, where Steam Input then takes the controller away from the game.
+//! It writes what it knows as lines (`code`, `local`, `peers`, `error`) and ends when its input closes.
+//!
 //! Channels: 0 the game's UDP datagrams; 1 TCP (`id` u32 LE, kind u8 0 open / 1 data / 2 close, data);
 //! 2 HELLO.
 
 use std::collections::HashMap;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::process::{ChildStdin, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use steamworks::networking_types::{NetworkingIdentity, SendFlags};
@@ -42,25 +48,8 @@ pub struct View {
 
 pub struct Bridge {
     pub view: Arc<Mutex<View>>,
-    stop: Arc<AtomicBool>,
-}
-
-impl Drop for Bridge {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
-}
-
-/// Steam, started once for Sunline's life (Steam sees Sunline as Spacewar from then on).
-fn steam() -> Result<Client, String> {
-    static STEAM: OnceLock<Result<Client, String>> = OnceLock::new();
-    STEAM
-        .get_or_init(|| {
-            let c = Client::init_app(480).map_err(|e| format!("Steam: {e}"))?;
-            c.networking_utils().init_relay_network_access();
-            Ok(c)
-        })
-        .clone()
+    /// The bridge's input: it ends when this closes (dropped here, or Sunline gone).
+    _alive: Option<ChildStdin>,
 }
 
 /// A SteamID64 typed by a player (17 digits starting 7656119).
@@ -141,22 +130,103 @@ fn drain(s: &mut TcpStream, buf: &mut [u8]) -> (Vec<u8>, bool) {
     }
 }
 
-fn spawn(work: impl FnOnce(Client, Arc<Mutex<View>>, Arc<AtomicBool>) + Send + 'static, ctx: &eframe::egui::Context) -> Bridge {
+/// Starts the hidden Sunline that reaches Steam, and keeps `view` as it says.
+fn spawn(args: [String; 2], ctx: &eframe::egui::Context) -> Bridge {
     let view = Arc::new(Mutex::new(View::default()));
-    let stop = Arc::new(AtomicBool::new(false));
-    let (v, s, ctx) = (view.clone(), stop.clone(), ctx.clone());
-    std::thread::spawn(move || {
-        match steam() {
-            Ok(c) => {
-                v.lock().unwrap().code = c.user().steam_id().raw().to_string();
-                ctx.request_repaint();
-                work(c, v, s);
-            }
-            Err(e) => v.lock().unwrap().error = e,
+    let mut cmd = match std::env::current_exe() {
+        Ok(me) => Command::new(me),
+        Err(e) => {
+            view.lock().unwrap().error = e.to_string();
+            return Bridge { view, _alive: None };
         }
+    };
+    cmd.arg("--steam").args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            view.lock().unwrap().error = e.to_string();
+            return Bridge { view, _alive: None };
+        }
+    };
+    let (alive, out) = (child.stdin.take(), child.stdout.take());
+    let (v, ctx) = (view.clone(), ctx.clone());
+    std::thread::spawn(move || {
+        for line in out.into_iter().flat_map(|o| BufReader::new(o).lines().map_while(Result::ok)) {
+            hear(&mut v.lock().unwrap(), &line);
+            ctx.request_repaint();
+        }
+        let _ = child.wait();
+        // It ended by itself (Bridge gone: nobody reads this any more).
+        let mut v = v.lock().unwrap();
+        if v.error.is_empty() {
+            v.error = "the Steam connection stopped".into();
+        }
+        drop(v);
         ctx.request_repaint();
     });
-    Bridge { view, stop }
+    Bridge { view, _alive: alive }
+}
+
+/// One line of the bridge into the view.
+fn hear(v: &mut View, line: &str) {
+    let (what, rest) = line.split_once(' ').unwrap_or((line, ""));
+    match what {
+        "code" => v.code = rest.into(),
+        "local" => v.local = rest.into(),
+        "peers" => v.peers = rest.parse().unwrap_or(0),
+        "error" => v.error = rest.into(),
+        _ => {}
+    }
+}
+
+/// The view as lines, for [`hear`]. False when nobody listens any more.
+fn tell(v: &View, out: &mut dyn Write) -> bool {
+    let mut lines = format!("peers {}\n", v.peers);
+    for (what, text) in [("code", &v.code), ("local", &v.local), ("error", &v.error)] {
+        if !text.is_empty() {
+            lines += &format!("{what} {}\n", text.replace(['\r', '\n'], " "));
+        }
+    }
+    out.write_all(lines.as_bytes()).and_then(|_| out.flush()).is_ok()
+}
+
+/// The hidden Sunline's whole work: `--steam host <port>` or `--steam join <code>`. False when Sunline
+/// was not started for that.
+pub fn child() -> bool {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [flag, role, number] = &args[..] else { return false };
+    if flag != "--steam" {
+        return false;
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop2 = stop.clone();
+    std::thread::spawn(move || {
+        let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+        stop2.store(true, Ordering::Relaxed);
+        // Whatever still waits on the network or on Steam does not keep it open.
+        std::thread::sleep(Duration::from_secs(2));
+        std::process::exit(0);
+    });
+    let view = Mutex::new(View::default());
+    let say = || {
+        tell(&view.lock().unwrap(), &mut std::io::stdout());
+    };
+    let result = Client::init_app(480).map_err(|e| format!("Steam: {e}")).and_then(|c| {
+        c.networking_utils().init_relay_network_access();
+        view.lock().unwrap().code = c.user().steam_id().raw().to_string();
+        say();
+        match (role.as_str(), number.parse::<u64>()) {
+            ("host", Ok(port)) => host_loop(&Steam::new(c, None), port as u16, &view, &stop, &say),
+            ("join", Ok(code)) => join_loop(&Steam::new(c, Some(code)), code, &view, &stop, &say),
+            _ => return Err("not a host or a join".into()),
+        }
+        Ok(())
+    });
+    if let Err(e) = result {
+        view.lock().unwrap().error = e;
+    }
+    say();
+    true
 }
 
 struct Peer {
@@ -167,14 +237,12 @@ struct Peer {
 
 /// Host: carries what Sunlines send through Steam to the server on this PC, and back.
 pub fn host(port: u16, ctx: &eframe::egui::Context) -> Bridge {
-    let ctx2 = ctx.clone();
-    spawn(move |c, view, stop| host_loop(&Steam::new(c, None), port, &view, &stop, &|| ctx2.request_repaint()), ctx)
+    spawn(["host".into(), port.to_string()], ctx)
 }
 
 /// Join: the game and the lobby talk to 127.0.0.1:<port> here; it all goes to the host's Sunline.
 pub fn join(code: u64, ctx: &eframe::egui::Context) -> Bridge {
-    let ctx2 = ctx.clone();
-    spawn(move |c, view, stop| join_loop(&Steam::new(c, Some(code)), code, &view, &stop, &|| ctx2.request_repaint()), ctx)
+    spawn(["join".into(), code.to_string()], ctx)
 }
 
 /// Writes all of `data` to a non-blocking stream.
@@ -328,6 +396,16 @@ pub(crate) fn join_loop(net: &dyn Net, host: u64, view: &Mutex<View>, stop: &Ato
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_the_bridge_tells_is_heard() {
+        let said = View { code: "76561198000000001".into(), local: "127.0.0.1:5000".into(), peers: 2, error: "Steam:\nno".into() };
+        let mut lines = Vec::new();
+        assert!(tell(&said, &mut lines));
+        let mut heard = View::default();
+        String::from_utf8(lines).unwrap().lines().for_each(|l| hear(&mut heard, l));
+        assert_eq!((heard.code, heard.local, heard.peers, heard.error), (said.code, said.local, 2, "Steam: no".into()));
+    }
 
     #[test]
     fn codes_and_frames() {

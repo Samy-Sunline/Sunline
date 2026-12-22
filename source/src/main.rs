@@ -4008,8 +4008,8 @@ fn row<R>(ui: &mut egui::Ui, l: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R
 
 /// One server of the public list: its name and lock, how full it is, its version, and Join.
 /// One of the host's server settings: a switch, its name, and what on and off do.
-/// Through Steam, Steam Input takes the controllers for its game (Sunline, as Spacewar) and the
-/// game sees none; only the player can turn that off, in Steam.
+/// Steam is kept away from the game (see steamnet); this stays for a PC where Steam Input still takes
+/// the controller.
 fn steam_pad_note(ui: &mut egui::Ui, l: &str) {
     desc_label(ui, l, tr_wrap(l, "Controller not working online through Steam? In Steam: Settings → Controller → turn off Steam Input for Xbox controllers (and for PlayStation ones), then open Sunline again.", "يد التحكم لا تعمل في الأونلاين عبر Steam؟ في Steam: الإعدادات ← وحدة التحكم ← أطفئ Steam Input لأيدي Xbox (ولأيدي بلايستيشن)، ثم افتح Sunline من جديد.", 80));
 }
@@ -4548,6 +4548,10 @@ fn icon() -> egui::IconData {
 }
 
 fn main() -> eframe::Result<()> {
+    // The hidden Sunline that reaches Steam for the online game (steamnet): before the lock and the update.
+    if steamnet::child() {
+        return Ok(());
+    }
     if single::update_in_place() {
         return Ok(());
     }
