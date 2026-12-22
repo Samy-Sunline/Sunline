@@ -31,7 +31,7 @@ git config core.autocrlf false
 git reset -q --hard %COMMIT% 2>> "%OUT%" || (echo Checkout failed& echo checkout failed>> "%OUT%"& popd& pause& exit /b 1)
 git clean -fdq -e target
 git apply "%PATCH%" 2>> "%OUT%" || (echo Patch failed& echo patch failed>> "%OUT%"& popd& pause& exit /b 1)
-echo === Building Vodka 2.0 - about 20-40 minutes the first time ===
+echo === Building Sunline Engine 4.0 - about 20-40 minutes the first time ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\vodka2-build.log" -Package larp || (echo Build failed - see logs\vodka2-build.log& echo build failed>> "%OUT%"& popd& pause& exit /b 1)
 set "BIN=%REPO%\target\release"
 rem The replacement shaders beside vodka.exe, where it looks for them (as in its release zip), with
@@ -47,7 +47,7 @@ if not exist "%BIN%\vodka.exe" (echo vodka.exe is missing after the build& echo 
 echo %COMMIT% v2e> sunline-build.txt
 echo built>> "%OUT%"
 popd
-echo === Done. Choose Vodka 2.0 in Sunline and press PLAY ===
+echo === Done. Open Sunline and press PLAY ===
 pause
 rem Success: robocopy's 1 (files copied) must not reach the caller as a failure.
 exit /b 0

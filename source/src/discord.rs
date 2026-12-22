@@ -93,9 +93,9 @@ mod tests {
 
     #[test]
     fn the_activity_names_the_engine_and_the_cover() {
-        let a: serde_json::Value = serde_json::from_str(&activity("Sunline Vodka Engine", 42)).unwrap();
+        let a: serde_json::Value = serde_json::from_str(&activity("Sunline Engine 4.0", 42)).unwrap();
         assert_eq!(a["cmd"], "SET_ACTIVITY");
-        assert_eq!(a["args"]["activity"]["details"], "Sunline Vodka Engine");
+        assert_eq!(a["args"]["activity"]["details"], "Sunline Engine 4.0");
         assert_eq!(a["args"]["activity"]["timestamps"]["start"], 42);
         assert_eq!(a["args"]["activity"]["assets"]["large_image"], "cover");
     }

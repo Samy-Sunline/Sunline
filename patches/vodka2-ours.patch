@@ -1,5 +1,5 @@
 diff --git a/apps/larp/build.rs b/apps/larp/build.rs
-index bf8c9d1..58647a6 100644
+index bf8c9d1..88c2d21 100644
 --- a/apps/larp/build.rs
 +++ b/apps/larp/build.rs
 @@ -39,8 +39,88 @@ fn main() {
@@ -12,7 +12,7 @@ index bf8c9d1..58647a6 100644
  }
  
 +/// The file's version resource (RT_VERSION), as a `.res` handed to the linker. Task Manager names
-+/// a process by its `FileDescription`, so the program shows as "Sunline Engine" while the file
++/// a process by its `FileDescription`, so the program shows as "Sunline Engine 4.0" while the file
 +/// keeps its name, vodka.exe: the display driver keys its shader cache on the program's path.
 +fn version() {
 +    fn entry(out: &mut Vec<u8>, kind: u16, id: u16, data: &[u8]) {
@@ -68,11 +68,11 @@ index bf8c9d1..58647a6 100644
 +    };
 +    let strings = [
 +        string("CompanyName", "Sunline"),
-+        string("FileDescription", "Sunline Engine"),
++        string("FileDescription", "Sunline Engine 4.0"),
 +        string("FileVersion", env!("CARGO_PKG_VERSION")),
 +        string("InternalName", "vodka"),
 +        string("OriginalFilename", "vodka.exe"),
-+        string("ProductName", "Sunline Engine (Vodka)"),
++        string("ProductName", "Sunline Engine 4.0 (built from Vodka)"),
 +        string("ProductVersion", env!("CARGO_PKG_VERSION")),
 +    ];
 +    let table = node("040904b0", &[], 0, true, &strings);
@@ -92,9 +92,39 @@ index bf8c9d1..58647a6 100644
  /// and a per-build nonce; `dev` otherwise) as `BUILD_ID` in `main.rs`. The
  /// release script looks for that exact text in the executable it packages,
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
-index b868412..88951c7 100644
+index b868412..5f1054f 100644
 --- a/crates/larp-gpu/src/host.rs
 +++ b/crates/larp-gpu/src/host.rs
+@@ -3921,8 +3921,8 @@ impl DeviceFailure {
+         match self.error.code().0 as u32 {
+             0x887e_0003 => "The D3D12 SDK version configuration of the host exe is invalid. (0x887E0003)".into(),
+             0x887a_0004 if self.missing_barriers =>
+-                "VODKA requires Direct3D 12 enhanced barriers (0x887A0004).".into(),
+-            code => format!("VODKA could not initialize Direct3D 12 (0x{code:08X})."),
++                "Sunline Engine 4.0 requires Direct3D 12 enhanced barriers (0x887A0004).".into(),
++            code => format!("Sunline Engine 4.0 could not initialize Direct3D 12 (0x{code:08X})."),
+         }
+     }
+ }
+@@ -3965,15 +3965,15 @@ mod device_startup_tests {
+         let slot = OnceLock::<Result<(), String>>::new();
+         assert!(initialize_once(&slot, || Err(failure(0x8000_4005))).ok().is_none());
+         let required = initialize_once(&slot, || panic!("retried failed device creation"));
+-        assert_eq!(required, Err("VODKA could not initialize Direct3D 12 (0x80004005)."));
++        assert_eq!(required, Err("Sunline Engine 4.0 could not initialize Direct3D 12 (0x80004005)."));
+     }
+ 
+     #[test]
+     fn only_the_feature_check_diagnoses_missing_barriers() {
+         let mut unsupported = failure(0x887a_0004);
+-        assert_eq!(unsupported.startup_message(), "VODKA could not initialize Direct3D 12 (0x887A0004).");
++        assert_eq!(unsupported.startup_message(), "Sunline Engine 4.0 could not initialize Direct3D 12 (0x887A0004).");
+         unsupported.missing_barriers = true;
+-        assert_eq!(unsupported.startup_message(), "VODKA requires Direct3D 12 enhanced barriers (0x887A0004).");
++        assert_eq!(unsupported.startup_message(), "Sunline Engine 4.0 requires Direct3D 12 enhanced barriers (0x887A0004).");
+         assert_eq!(
+             failure(0x887e_0003).startup_message(),
+             "The D3D12 SDK version configuration of the host exe is invalid. (0x887E0003)"
 @@ -22019,6 +22019,7 @@ impl Meter {
              self.copy_stats_frames += 1;
          }
@@ -1778,7 +1808,7 @@ index 0cd823e..ce27e9e 100644
                      right(&mut canvas, r.right(), y, &version, VALUE, t.muted);
                  }
 diff --git a/crates/larp-overlay/src/settings/draw.rs b/crates/larp-overlay/src/settings/draw.rs
-index e9eb68d..8a5cf8b 100644
+index e9eb68d..2d157ee 100644
 --- a/crates/larp-overlay/src/settings/draw.rs
 +++ b/crates/larp-overlay/src/settings/draw.rs
 @@ -236,7 +236,7 @@ fn footer(c: &mut Canvas, t: &Theme, view: &SettingsView) {
@@ -1786,7 +1816,7 @@ index e9eb68d..8a5cf8b 100644
      let style = TextStyle::new(Face::SemiBold, 14.0);
      let y = FOOT.center().y;
 -    let version = fit(&format!("VODKA {}", view.version), style, 240.0);
-+    let version = fit(&format!("Sunline {}", view.version), style, 240.0);
++    let version = fit("Sunline Engine 4.0", style, 240.0);
      let left = EDGE + text(c, EDGE, y, &version, style, t.muted) + 22.0;
      let mut x = FOOT.right() - EDGE;
      for hint in view.hints.iter().rev() {

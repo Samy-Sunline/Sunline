@@ -1,7 +1,7 @@
 # Sunline
 
 A simple Windows launcher for running your own Xbox Series copy of the game on PC, with three engines to
-choose from: **Sunline Vodka 2.0 Engine**, **Sunline CNF Engine** and **Sunline Darner Engine**.
+choose from: **Sunline Engine 4.0**, **Sunline CNF Engine** and **Sunline Darner Engine**.
 **Download → choose your game folder → PLAY.**
 
 > ⚠️ Experimental. No game files are included: you need your own legally obtained copy of the game
@@ -20,7 +20,7 @@ warns about the app, click **More info → Run anyway** (it isn't signed).
 ## The engines
 | Engine | Based on | In-game menu | Notes |
 |---|---|---|---|
-| Sunline Vodka 2.0 Engine (NVIDIA, and AMD Radeon: experimental) | Vodka `2c10381` (v0.9.0-rc.4) + `patches/vodka2-ours.patch` (v2e), with AMD's FSR | F10 | the most frames so far |
+| Sunline Engine 4.0 (NVIDIA, and AMD Radeon: experimental) | Vodka `2c10381` (v0.9.0-rc.4) + `patches/vodka2-ours.patch` (v2e), with AMD's FSR | F10 | the most frames so far |
 
 Darner and CNF are out of Sunline for now: their sources are offline. Their setup scripts and patches are kept in
 `old-engines\`, to bring them back if they return.
@@ -38,7 +38,7 @@ Inside the engines' own menus they are named Sunline; their licences and credits
   shows every section of the engine's menu, one under the other.
 - Saved profiles of your own are in **Settings → Graphics**.
 
-**VSync** (a switch on the same page): in Vodka 2.0 the screen's refresh paces the frames; in Darner each frame waits
+**VSync** (a switch on the same page): in Sunline Engine 4.0 the screen's refresh paces the frames; in Darner each frame waits
 for the refresh (no tearing); CNF has none.
 
 ## Fixes
@@ -87,7 +87,7 @@ logs. Shaders can be deleted per engine from **Home** or **Settings → Files**.
 | `mods\` | the mods for the Mods page (Protagonist Swap comes with Sunline; mods you add go here too) |
 | `online\` | the Online page: its server and client (built from VI:MP's source), the server's resources and licences |
 | `Sunline.exe` | the launcher |
-| `Vodka2\target\release\vodka.exe` | Vodka 2.0: Vodka with our patch, its replacement shaders, Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS, AMD's FSR and SDL3 (PlayStation pads) |
+| `Vodka2\target\release\vodka.exe` | Sunline Engine 4.0: Vodka with our patch, its replacement shaders, Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS, AMD's FSR and SDL3 (PlayStation pads) |
 | `CNF\target\release\larp.exe` | CNF with our patch, the D3D12 runtime and NVIDIA's files |
 | `Darner\target\release\darner.exe` | Darner with our patch |
 | `Darner\target\release\D3D12\` | Microsoft's D3D12 runtime 1.614 (signed by Microsoft) and its licence |
@@ -114,7 +114,7 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 
 ## بالعربي
 
-**Sunline** مشغّل بسيط لتشغيل نسختك من اللعبة (Xbox Series) على الكمبيوتر، ومحركه **Sunline Vodka 2.0 Engine**.
+**Sunline** مشغّل بسيط لتشغيل نسختك من اللعبة (Xbox Series) على الكمبيوتر، ومحركه **Sunline Engine 4.0**.
 أُزيل محركا Darner وCNF مؤقتًا لأن مصدرهما لم يعد متاحًا، وحُفظت ملفاتهما في `old-engines\` لإعادتهما إن عادا.
 
 **طريقة اللعب:**
@@ -125,7 +125,7 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 المحركات تجي مبنية داخل الملف. أول تشغيل لكل محرك يجهّز الشيدرز قبل ما تظهر نافذة اللعبة (فيه شريط تقدّم وكفر
 يلف يوضّح إن البرنامج شغّال)، والتشغيلات بعدها سريعة.
 
-**المحرك:** Vodka 2.0، الأعلى في الإطارات، ويعمل على NVIDIA وAMD.
+**المحرك:** Sunline Engine 4.0 (مبني على Vodka)، الأعلى في الإطارات، ويعمل على NVIDIA وAMD.
 كل محرك يحفظ ملفات الحفظ والشيدرز في مجلده داخل `%LOCALAPPDATA%`، وأول تشغيل لمحرك جديد ينسخ حفظ المحرك الثاني.
 
 **الرسوم والأداء:** الإعدادات الجاهزة فوق الصفحة تضبط كل خيارات قوائم المحركات دفعة وحدة: الموصى به لجهازك،
@@ -146,7 +146,7 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 
 **أونلاين:** صفحة **أونلاين** تلعب فيها مع ربعك (أونلاين Sunline، مبني من مصدر VI:MP لمود اللعب الجماعي). واحد يستضيف:
 Sunline يشغّل السيرفر مخفي على جهازه طول ما هو مفتوح، ويطلب من الراوتر يفتح المنفذ 7788 (UPnP)، ويعرض العنوان اللي
-ترسله لربعك. والباقي يكتبون العنوان ويضغطون **ادخل والعب**. اللعب يكون على Vodka 2.0 بوضع التجول الحر، وعلى نسخة
+ترسله لربعك. والباقي يكتبون العنوان ويضغطون **ادخل والعب**. اللعب يكون بوضع التجول الحر، وعلى نسخة
 من ملفات الحفظ (حفظ القصة ما يتغير). كلمة السر اختيارية. لو الراوتر ما فتح المنفذ (UPnP مطفي، أو مزود الإنترنت
 يعطي عنوان مشترك)، Sunline يقول لك: وقتها واحد من ربعك يستضيف، أو اللي على نفس الواي فاي يدخلون على عنوان جهازك
 في البيت. أول مرة، ويندوز يسألك إذا sunline-server يقدر يستخدم الشبكة: اختر السماح.

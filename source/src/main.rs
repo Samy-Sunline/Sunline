@@ -1,11 +1,12 @@
 // Sunline: a launcher for VIctory builds (personal use).
-// Reads the game folder only; it never writes into it. Settings live next to
+// Writes into the game folder only when the player asks (the translation, a repair). Settings live next to
 // the launcher in launcher.json; logs go to the logs folder chosen below.
 #![windows_subsystem = "windows"]
 
 use eframe::egui::{self, Color32, RichText, Stroke};
 use serde::{Deserialize, Serialize};
 mod game_settings;
+mod gamecheck;
 mod navigation;
 mod arabic;
 mod cnf_settings;
@@ -60,8 +61,8 @@ impl Build {
 
     fn name(self) -> &'static str {
         match self {
-            Build::Vodka => "Sunline Vodka Engine",
-            Build::Vodka2 => "Sunline Vodka 2.0 Engine",
+            Build::Vodka => "Sunline Engine 4.0",
+            Build::Vodka2 => "Sunline Engine 4.0",
             Build::Cnf => "Sunline CNF Engine",
             Build::Nvidia => "Sunline Darner Engine",
         }
@@ -662,11 +663,24 @@ impl Settings {
         }
     }
 
+    /// The game's EXE from its folder. `under`: the game may be in a folder under the chosen one
+    /// (a player often picks the one above), which then becomes the chosen one.
+    fn find_game(&mut self, under: bool) {
+        let mut dir = PathBuf::from(self.game_dir.trim());
+        if under {
+            if let Some(found) = gamecheck::find(&dir) {
+                self.game_dir = found.to_string_lossy().into_owned();
+                dir = found;
+            }
+        }
+        self.game_exe = find_exe(&dir).map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+    }
+
     fn ready_to_play(&self) -> bool {
         self.gpu_confirmed
             && !self.game_dir.trim().is_empty()
             && Path::new(self.game_dir.trim()).is_dir()
-            && exe_state(&self.game_exe, &self.game_dir) == ExeState::Ok
+            && exe_there(&self.game_exe)
             && missing_game_files(&self.game_exe).is_empty()
             && Path::new(&self.victory_exe()).is_file()
             // CNF or Vodka from an older patch would run without what Sunline asks of it
@@ -736,6 +750,7 @@ impl Settings {
         if s.build != Build::Vodka2 {
             s.build = Build::Vodka2;
         }
+        s.find_game(false);
         // Old defaults (empty, or VIctory's own folders) move to the Sunline folder.
         if s.game.is_empty() {
             s.game_defaults();
@@ -837,10 +852,10 @@ struct App {
     progress: Arc<Mutex<Progress>>,
     child: Arc<Mutex<Option<Child>>>,
     bg: Option<egui::TextureHandle>,
-    /// The game's own cover (`xbs_splash.png` beside its EXE), shown on Home; read on a thread.
-    cover: Option<egui::TextureHandle>,
-    cover_for: String,
-    cover_read: Arc<Mutex<Option<egui::ColorImage>>>,
+    /// Sunline's own picture for the home page.
+    sunset: Option<egui::TextureHandle>,
+    /// When the translation was last looked for in the game folder, and whether it is there.
+    arabic_seen: Option<(f64, bool)>,
     bg_loaded_for: String,
     save_error: Option<String>,
     confirm_reset: bool,
@@ -852,6 +867,9 @@ struct App {
     hidden_for_game: bool,
     /// The Arabic installer's work, and whether its status was asked this session.
     arabic: Arc<Mutex<arabic::Job>>,
+    /// The check of the game's files, and the folder it was last made for.
+    files: Arc<Mutex<gamecheck::Job>>,
+    files_for: String,
     /// Mandy's voice: its download and preparing.
     voice: Arc<Mutex<voice::Job>>,
     /// The Online page's server, while this Sunline hosts.
@@ -918,9 +936,8 @@ impl App {
             presence: None,
             child: Arc::new(Mutex::new(None)),
             bg: None,
-            cover: None,
-            cover_for: String::new(),
-            cover_read: Default::default(),
+            sunset: None,
+            arabic_seen: None,
             bg_loaded_for: String::new(),
             save_error: None,
             confirm_reset: false,
@@ -930,6 +947,8 @@ impl App {
             saved: String::new(),
             hidden_for_game: false,
             arabic: Arc::new(Mutex::new(arabic::Job::default())),
+            files: Arc::new(Mutex::new(gamecheck::Job::default())),
+            files_for: String::new(),
             voice: Arc::new(Mutex::new(voice::Job::default())),
             online: Arc::new(Mutex::new(online::Host::default())),
             public: Arc::new(Mutex::new(online::PublicList::Idle)),
@@ -958,10 +977,8 @@ impl App {
     fn checks(&self) -> Vec<String> {
         let l = &self.s.lang;
         let mut bad = Vec::new();
-        match exe_state(&self.s.game_exe, &self.s.game_dir) {
-            ExeState::Ok => {}
-            ExeState::Missing => bad.push(tr(l, "Game EXE not found: choose where it is", "لم يُعثر على ملف اللعبة: حدّد مكانه")),
-            ExeState::Outside => bad.push(tr(l, "The game EXE is not inside the game folder", "ملف اللعبة ليس داخل مجلد اللعبة")),
+        if !exe_there(&self.s.game_exe) {
+            bad.push(no_exe_text(l));
         }
         if !self.s.game_dir.trim().is_empty() && !Path::new(self.s.game_dir.trim()).is_dir() {
             bad.push(tr(l, "Game folder not found", "لم يُعثر على مجلد اللعبة"));
@@ -1032,7 +1049,7 @@ impl App {
         let warn = Color32::from_rgb(255, 190, 120);
         let target = self.s.vodka_dir().join("target").join("release").join("mods");
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| ui.add_enabled_ui(!running, |ui| {
-            ui.heading(RichText::new(tr(&l, "Cheats", "الغش")).size(28.0));
+            page_title(ui, tr(&l, "Cheats", "الغش"), None);
             if !mods::home().join(mods::CHEATS).join("Kerosene.asi").is_file() {
                 ui.label(RichText::new(tr(&l, "The cheat files are not in Sunline's mods folder: download Sunline again and extract all of it.", "ملفات الغش غير موجودة في مجلد مودات Sunline: نزّل Sunline من جديد وفك الملف كاملًا.")).color(warn));
                 return;
@@ -1092,7 +1109,7 @@ impl App {
         let l = self.s.lang.clone();
         let side = text_align(&l);
         ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
-            ui.heading(RichText::new(tr(&l, "Mods", "المودات")).size(28.0));
+            page_title(ui, tr(&l, "Mods", "المودات"), None);
             desc_label(ui, &l, tr_wrap(&l, "A mod that is on goes into the engine's mods folder when you press Play, and comes out when it is off. Nothing in the game folder changes. Mods work on the game's 1.0.2.1 only.", "يُوضع المود المفعّل في مجلد مودات المحرك عند الضغط على «تشغيل»، ويُزال عند تعطيله، ولا يتغير شيء في مجلد اللعبة. تعمل المودات على نسخة اللعبة 1.0.2.1 فقط.", 90));
             ui.add_space(8.0);
             let mods: Vec<mods::Mod> = mods::list().into_iter().filter(|m| m.id != mods::CHEATS).collect();
@@ -1130,7 +1147,7 @@ impl App {
                         ui.separator();
                         self.voice_section(ui, ctx);
                     } else if tpfov {
-                        desc_label(ui, &l, tr_wrap(&l, "A wider or narrower view in third person, on foot and in cars, as a lens does it (the picture is not stretched). First person keeps its own FOV (Graphics page). Vodka 2.0. After first_person_native's method (gta6-fov-wheel, MIT).", "يوسّع زاوية الرؤية بالمنظور الثالث أو يضيّقها، سيرًا وفي السيارات، كالعدسة (فلا تتمدد الصورة). لمنظور الشخص الأول زاويته الخاصة (صفحة الرسوم). يعمل على Vodka 2.0، ومبني على طريقة first_person_native (من gta6-fov-wheel، رخصة MIT).", 80));
+                        desc_label(ui, &l, tr_wrap(&l, "A wider or narrower view in third person, on foot and in cars, as a lens does it (the picture is not stretched). First person keeps its own FOV (Graphics page). After first_person_native's method (gta6-fov-wheel, MIT).", "يوسّع زاوية الرؤية بالمنظور الثالث أو يضيّقها، سيرًا وفي السيارات، كالعدسة (فلا تتمدد الصورة). لمنظور الشخص الأول زاويته الخاصة (صفحة الرسوم). مبني على طريقة first_person_native (من gta6-fov-wheel، رخصة MIT).", 80));
                         let now = mods::tpfov_scale();
                         let shown = mods::TPFOV_SCALES.iter().find(|c| c.0 == now).map(|c| tr(&l, c.1, c.2)).unwrap_or_else(|| now.clone());
                         row(ui, &l, |ui| {
@@ -1184,7 +1201,7 @@ impl App {
             (j.stage, j.done, j.bytes, j.made_bytes, j.speed, j.note.clone(), j.failed)
         };
         ui.label(RichText::new(tr(&l, "Mandy's voice (optional)", "صوت ماندي (اختياري)")).strong().size(15.0).color(SUNSET_PEACH));
-        desc_label(ui, &l, tr_wrap(&l, &format!("Lucia's lines in Mandy's voice, converted from the game's own dialogue (by JoJohanse). Download about {} MB, then about {} GB is prepared on Sunline's drive. Vodka 2.0 only; the game folder is not changed. Choose Mandy for Lucia above for her look.", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), &format!("كلام لوسيا بصوت ماندي، محوَّل من حوارات اللعبة نفسها (من JoJohanse). تنزيل نحو {} ميغابايت، ثم يُجهَّز نحو {} غيغابايت على قرص Sunline. يعمل على Vodka 2.0 فقط، ولا يتغير مجلد اللعبة. اختر ماندي للوسيا في الأعلى لتأخذ هيئتها.", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), 80));
+        desc_label(ui, &l, tr_wrap(&l, &format!("Lucia's lines in Mandy's voice, converted from the game's own dialogue (by JoJohanse). Download about {} MB, then about {} GB is prepared on Sunline's drive. The game folder is not changed. Choose Mandy for Lucia above for her look.", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), &format!("كلام لوسيا بصوت ماندي، محوَّل من حوارات اللعبة نفسها (من JoJohanse). تنزيل نحو {} ميغابايت، ثم يُجهَّز نحو {} غيغابايت على قرص Sunline. لا يتغير مجلد اللعبة. اختر ماندي للوسيا في الأعلى لتأخذ هيئتها.", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), 80));
         ui.add_space(4.0);
         let game = self.s.game_exe.clone();
         match stage {
@@ -1260,8 +1277,8 @@ impl App {
         let warn = Color32::from_rgb(255, 150, 120);
         let good = Color32::from_rgb(130, 220, 150);
         ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
-            ui.heading(RichText::new(tr(&l, "Online", "أونلاين")).size(28.0));
-            desc_label(ui, &l, tr_wrap(&l, "Play with friends: one of you hosts, the others join at the host's address. Through Vodka 2.0; your story saves are never changed (see Online saves below).", "العب مع أصدقائك: يستضيف أحدكم، ويدخل الباقون على عنوانه. يجري اللعب على Vodka 2.0، ولا يتغير حفظ قصتك أبدًا (انظر «ملفات حفظ الأونلاين» في الأسفل).", 90));
+            page_title(ui, tr(&l, "Online", "أونلاين"), None);
+            desc_label(ui, &l, tr_wrap(&l, "Play with friends: one of you hosts, the others join at the host's address. Your story saves are never changed (see Online saves below).", "العب مع أصدقائك: يستضيف أحدكم، ويدخل الباقون على عنوانه. لا يتغير حفظ قصتك أبدًا (انظر «ملفات حفظ الأونلاين» في الأسفل).", 90));
             ui.add_space(8.0);
             if !online::ready() {
                 ui.label(RichText::new(tr(&l, "The online files are not in Sunline's online folder: download Sunline again and extract all of it.", "ملفات الأونلاين غير موجودة في مجلد online الخاص بـSunline: نزّل Sunline من جديد وفك الملف كاملًا.")).color(warn));
@@ -1298,13 +1315,13 @@ impl App {
             ui.add_enabled_ui(!hosting && !in_lobby, |ui| {
                 row(ui, &l, |ui| {
                     let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
-                    if chip(ui, tr(&l, "🖥 Host", "استضافة 🖥"), self.online_tab == 0, third).clicked() {
+                    if chip(ui, tr(&l, "Host", "استضافة"), self.online_tab == 0, third).clicked() {
                         self.online_tab = 0;
                     }
-                    if chip(ui, tr(&l, "🔗 Join", "انضمام 🔗"), self.online_tab == 1, third).clicked() {
+                    if chip(ui, tr(&l, "Join", "انضمام"), self.online_tab == 1, third).clicked() {
                         self.online_tab = 1;
                     }
-                    if chip(ui, tr(&l, "🌐 Public servers", "سيرفرات عامة 🌐"), self.online_tab == 2, third).clicked() {
+                    if chip(ui, tr(&l, "Public servers", "سيرفرات عامة"), self.online_tab == 2, third).clicked() {
                         self.online_tab = 2;
                         if matches!(*self.public.lock().unwrap(), online::PublicList::Idle | online::PublicList::Failed(_)) {
                             online::public_fetch(&self.public, ui.ctx());
@@ -1679,6 +1696,121 @@ impl App {
         self.s.build = build;
     }
 
+    /// The game's files are checked by themselves once for each folder chosen (a second or two), and
+    /// an EXE put back into the folder is seen.
+    fn watch_files(&mut self, ctx: &egui::Context) {
+        let dir = self.s.game_dir.trim().to_owned();
+        if !exe_there(&self.s.game_exe) && Path::new(&dir).join(gamecheck::EXE).is_file() {
+            self.s.find_game(false);
+        }
+        if dir != self.files_for && !self.files.lock().unwrap().running && Path::new(&dir).is_dir() {
+            self.files_for = dir.clone();
+            self.files.lock().unwrap().bad = None;
+            gamecheck::start(&self.files, dir, self.s.lang.clone(), None, ctx.clone());
+        }
+    }
+
+    /// The game's files: whole or not, which are not, and putting them right from another copy.
+    fn files_card(&mut self, ui: &mut egui::Ui, playing: bool) {
+        use gamecheck::{Fault, Trouble};
+        let l = self.s.lang.clone();
+        let (running, stop) = {
+            let j = self.files.lock().unwrap();
+            (j.running, j.stop.clone())
+        };
+        let mut again = false;
+        let mut repair: Option<Option<PathBuf>> = None;
+        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
+            card(ui, &tr(&l, "The game's files", "ملفات اللعبة"), |ui| {
+                let job = self.files.lock().unwrap();
+                let warn = Color32::from_rgb(255, 190, 90);
+                if !Path::new(self.s.game_dir.trim()).join(gamecheck::EXE).is_file() {
+                    ui.label(bold(no_exe_text(&l), 15.0).color(warn));
+                }
+                if job.running {
+                    if job.total > 0 {
+                        let gb = |n: u64| n as f64 / (1u64 << 30) as f64;
+                        ui.label(tr(&l, &format!("Copying {}: {:.1} of {:.1} GB", job.file, gb(job.done), gb(job.total)), &format!("جارٍ نسخ {}: {:.1} من {:.1} غيغابايت", job.file, gb(job.done), gb(job.total))));
+                        ui.add(egui::ProgressBar::new(job.done as f32 / job.total as f32).desired_height(8.0).fill(SUNSET_ACTION));
+                    } else {
+                        ui.label(tr(&l, "Checking...", "جارٍ الفحص..."));
+                    }
+                } else if let Some(bad) = &job.bad {
+                    let all = gamecheck::count();
+                    if job.repaired > 0 {
+                        ui.label(RichText::new(tr(&l, &format!("Repaired: {}", job.repaired), &format!("تم إصلاح {}", job.repaired))).color(READY_GREEN));
+                    }
+                    match &job.error {
+                        Some(Trouble::NothingThere) => {
+                            ui.label(RichText::new(tr(&l, "No whole copy of these files was found there.", "لم توجد نسخة سليمة من هذه الملفات هناك.")).color(warn));
+                        }
+                        Some(Trouble::NoRoom(mb)) => {
+                            ui.label(RichText::new(tr(&l, &format!("Not enough room on the game's drive: free {} GB more.", mb / 1024 + 1), &format!("لا توجد مساحة كافية على قرص اللعبة: وفّر {} غيغابايت إضافية.", mb / 1024 + 1))).color(warn));
+                        }
+                        Some(Trouble::Copy(e)) => {
+                            ui.label(RichText::new(tr(&l, &format!("The copy stopped: {e}"), &format!("توقف النسخ: {e}"))).color(warn));
+                        }
+                        None => {}
+                    }
+                    if bad.is_empty() {
+                        ui.label(bold(tr(&l, &format!("✔ Complete: all {all} files are in place"), &format!("مكتملة: كل الملفات موجودة ({all}) ✔")), 15.0).color(READY_GREEN));
+                    } else {
+                        ui.label(bold(tr(&l, &format!("{} of {all} files need attention", bad.len()), &format!("ملفات تحتاج إلى مراجعة: {} من {all}", bad.len())), 15.0).color(warn));
+                        for b in bad.iter().take(12) {
+                            let (en, ar) = match b.fault {
+                                Fault::Missing => ("missing", "مفقود"),
+                                Fault::Unfinished => ("unfinished or damaged", "غير مكتمل أو تالف"),
+                                Fault::Changed => ("not the original", "ليس الأصلي"),
+                            };
+                            row(ui, &l, |ui| {
+                                ui.label(RichText::new(b.file).color(TEXT));
+                                ui.label(RichText::new(tr(&l, en, ar)).color(QUIET));
+                            });
+                        }
+                        if bad.len() > 12 {
+                            ui.label(RichText::new(tr(&l, &format!("and {} more", bad.len() - 12), &format!("و{} غيرها", bad.len() - 12))).color(QUIET));
+                        }
+                        if bad.iter().any(|b| b.translation) {
+                            desc_label(ui, &l, tr_wrap(&l, "Some of these belong to the Arabic translation: remove it and install it again from its page, and it puts back the originals it kept.", "بعض هذه الملفات يخص التعريب: أزله ثم ثبّته من صفحته، فيعيد الملفات الأصلية التي احتفظ بها.", 90));
+                        }
+                        if bad.iter().any(|b| !b.translation) {
+                            desc_label(ui, &l, tr_wrap(&l, "Sunline has no game files and downloads none. Show it another copy of your game (1.0.2.1), and it takes from it only the files that are wrong here. The game folder's file is replaced only after its copy is whole.", "لا يحتوي Sunline على ملفات اللعبة ولا ينزّلها. حدّد له نسخة أخرى من لعبتك (1.0.2.1)، فيأخذ منها الملفات التي بها خلل فقط، ولا يستبدل أي ملف إلا بعد اكتمال نسخه.", 90));
+                        }
+                    }
+                }
+                let fixable = job.bad.as_ref().is_some_and(|b| b.iter().any(|b| !b.translation));
+                drop(job);
+                ui.add_space(6.0);
+                row(ui, &l, |ui| {
+                    if running {
+                        if ui.button(tr(&l, "Stop", "إيقاف")).clicked() {
+                            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        return;
+                    }
+                    again = ui.button(tr(&l, "Check the files", "فحص الملفات")).clicked();
+                    if fixable {
+                        ui.add_enabled_ui(!playing, |ui| {
+                            if ui.button(tr(&l, "Repair from another copy", "إصلاح من نسخة أخرى")).clicked() {
+                                if let Some(p) = rfd::FileDialog::new().pick_folder() {
+                                    repair = Some(Some(p));
+                                }
+                            }
+                            // The originals an earlier translation kept, when it left them behind.
+                            let kept = Path::new(self.s.game_dir.trim()).join("arabic-mod-backup").is_dir() && !run::arabic_installed(&self.s.game_dir);
+                            if kept && ui.button(tr(&l, "Repair from the kept originals", "إصلاح من النسخ الأصلية المحفوظة")).clicked() {
+                                repair = Some(None);
+                            }
+                        });
+                    }
+                });
+            });
+        });
+        if again || repair.is_some() {
+            gamecheck::start(&self.files, self.s.game_dir.clone(), l, repair, ui.ctx().clone());
+        }
+    }
+
     fn startup(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
         let bad_c = Color32::from_rgb(255, 130, 120);
@@ -1699,14 +1831,11 @@ impl App {
         let action = |text: String| egui::Button::new(RichText::new(text).strong().color(SUNSET_BG)).fill(SUNSET_ACTION).min_size(egui::vec2(150.0, 32.0));
 
         step(ui, tr(&l, "Game folder", "مجلد اللعبة"), &mut |ui| {
-            // A folder typed by hand: its EXE is found the same way as a chosen one.
             let path = ui.add(egui::TextEdit::singleline(&mut self.s.game_dir).desired_width((ui.available_width() - 175.0).clamp(140.0, 360.0)));
-            if path.lost_focus() && exe_state(&self.s.game_exe, &self.s.game_dir) != ExeState::Ok {
-                if let Some(exe) = find_exe(Path::new(self.s.game_dir.trim())) {
-                    self.s.game_exe = exe.to_string_lossy().into_owned();
-                }
+            if path.lost_focus() {
+                self.s.find_game(true);
             }
-            if ui.add(action(tr(&l, "📁  Choose folder", "اختيار المجلد  📁"))).clicked() {
+            if ui.add(action(tr(&l, "Choose folder", "اختيار المجلد"))).clicked() {
                 self.pick_game_dir();
             }
         });
@@ -1730,34 +1859,8 @@ impl App {
             });
         }
 
-        // The game's EXE: found by itself in the folder; asked for only when it was not.
-        let dir_ok = Path::new(self.s.game_dir.trim()).is_dir();
-        let state = exe_state(&self.s.game_exe, &self.s.game_dir);
-        if dir_ok && state != ExeState::Ok {
-            step(ui, tr(&l, "Game EXE", "ملف تشغيل اللعبة"), &mut |ui| {
-                let message = match state {
-                    ExeState::Outside => tr(&l, "It must be inside the game folder", "يجب أن يكون داخل مجلد اللعبة"),
-                    _ => tr(&l, "Not found automatically", "لم يُعثر على ملف التشغيل تلقائيًا"),
-                };
-                ui.label(RichText::new(message).color(bad_c));
-                let choose = egui::Button::new(RichText::new(tr(&l, "📄  Choose EXE", "اختيار ملف EXE  📄")).strong().color(SUNSET_ACTION))
-                    .fill(Color32::TRANSPARENT).stroke(Stroke::new(1.5_f32, SUNSET_ACTION)).min_size(egui::vec2(150.0, 32.0));
-                if ui.add(choose).clicked() {
-                    self.pick_game_exe();
-                }
-            });
-        }
-
-        let missing = if state == ExeState::Ok { missing_game_files(&self.s.game_exe) } else { Vec::new() };
-        if !missing.is_empty() {
-            step(ui, tr(&l, "Game files", "ملفات اللعبة"), &mut |ui| {
-                ui.add(egui::Label::new(RichText::new(missing_files_text(&l, &missing)).color(bad_c)).wrap());
-                let choose = egui::Button::new(RichText::new(tr(&l, "📄  Choose EXE", "اختيار ملف EXE  📄")).strong().color(SUNSET_ACTION))
-                    .fill(Color32::TRANSPARENT).stroke(Stroke::new(1.5_f32, SUNSET_ACTION)).min_size(egui::vec2(150.0, 32.0));
-                if ui.add(choose).clicked() {
-                    self.pick_game_exe();
-                }
-            });
+        if Path::new(self.s.game_dir.trim()).is_dir() {
+            self.files_card(ui, false);
         }
 
         if !self.s.build_current() {
@@ -1819,7 +1922,7 @@ impl App {
         use cnf_settings::CNF_SECTIONS;
         let l = self.s.lang.clone();
         let vodka = self.s.build.is_vodka();
-        let name = if vodka { "Sunline Vodka 2.0 Engine" } else { "Sunline CNF Engine" };
+        let name = if vodka { "Sunline Engine 4.0" } else { "Sunline CNF Engine" };
         let items = self.s.f10().0;
         self.adopt_f10();
         if self.s.f10().1.is_empty() {
@@ -1832,11 +1935,11 @@ impl App {
         let align = if l == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
         let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
         ui.with_layout(egui::Layout::top_down(align), |ui| {
-            ui.heading(tr(&l, &format!("Graphics and performance ({name})"), &format!("الرسوم والأداء ({name})")));
+            page_title(ui, tr(&l, "Graphics and performance", "الرسوم والأداء"), None);
             if running {
                 ui.label(RichText::new(tr(&l, "The game is running: change these from F10 inside the game. Here they unlock when the game closes.", "اللعبة تعمل الآن: غيّر الإعدادات من قائمة F10 داخل اللعبة، وستُتاح هنا بعد إغلاقها.")).color(Color32::from_rgb(230, 170, 60)));
             } else {
-                desc_label(ui, &l, tr_wrap(&l, &format!("{name}'s F10 menu. Saved as you change them, written for {name} when you press Play; what you change in F10 comes back here."), &format!("قائمة F10 الخاصة بـ{name}. تُحفظ فور تغييرها وتُكتب له عند الضغط على «تشغيل»، وما تغيّره في F10 ينعكس هنا."), 90));
+                desc_label(ui, &l, tr_wrap(&l, "The same options as F10 in the game. Saved as you change them; what you change in F10 comes back here.", "الخيارات نفسها في قائمة F10 داخل اللعبة. تُحفظ فور تغييرها، وما تغيّره في F10 يظهر هنا.", 90));
             }
         });
         ui.add_space(6.0);
@@ -1907,7 +2010,7 @@ impl App {
                 keys.push(tr(&l, "F4 cheats", "F4 الغش"));
             }
             ui.with_layout(egui::Layout::top_down(align), |ui| {
-                ui.label(RichText::new(tr(&l, "Keys in the game", "مفاتيح داخل اللعبة")).strong());
+                ui.label(bold(tr(&l, "Keys in the game", "مفاتيح داخل اللعبة"), 15.0));
                 row_wrap(ui, &l, |ui| {
                     for k in &keys {
                         ui.label(RichText::new(k).color(Color32::GRAY));
@@ -2032,7 +2135,7 @@ impl App {
                     }
                     ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
                 });
-                desc_label(ui, &l, tr_wrap(&l, "On AMD cards (RX 9000 most of all) the sea showed black or pixelated blocks around the player in Vodka 2.0. On: the shaders are made without Vodka's promoted bindings, which brings the water back. A change makes the shaders be built again once (with Shaders before the game, before the window shows); frames may be a little lower.", "على بطاقات AMD (خاصة RX 9000) كانت تظهر في البحر مربعات سوداء أو بكسلات حول اللاعب في Vodka 2.0. عند التفعيل تُبنى الشيدرز دون الربط المختصر الخاص بـVodka، فيعود الماء طبيعيًا. أي تغيير فيه يعيد بناء الشيدرز مرة واحدة (قبل ظهور النافذة)، وقد ينخفض عدد الإطارات قليلًا.", 80));
+                desc_label(ui, &l, tr_wrap(&l, "On AMD cards (RX 9000 most of all) the sea showed black or pixelated blocks around the player. On: the shaders are made without the engine's promoted bindings, which brings the water back. A change makes the shaders be built again once (with Shaders before the game, before the window shows); frames may be a little lower.", "على بطاقات AMD (خاصة RX 9000) كانت تظهر في البحر مربعات سوداء أو بكسلات حول اللاعب. عند التفعيل تُبنى الشيدرز دون الربط المختصر الخاص بالمحرك، فيعود الماء طبيعيًا. أي تغيير فيه يعيد بناء الشيدرز مرة واحدة (قبل ظهور النافذة)، وقد ينخفض عدد الإطارات قليلًا.", 80));
             });
         });
     }
@@ -2076,25 +2179,22 @@ impl App {
         }
     }
 
-    /// One option of the engine's menu: its name and its choices.
+    /// One option of the engine's menu: its name, and its choices on the far side.
     fn f10_option(&mut self, ui: &mut egui::Ui, item: &'static cnf_settings::CnfItem) {
         let l = self.s.lang.clone();
-        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
-        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
-            let now = cnf_settings::value(self.s.f10().1, item.key).to_owned();
-            opt_label(ui, opt_name(&l, item.en, item.ar, now != item.values[0].0))
-                .on_hover_text(tr_wrap(&l, item.desc_en, item.desc_ar, 46));
-            let mut selected = now.clone();
-            let shown = item.values.iter().find(|(v, _, _)| *v == now).map(|(_, en, ar)| tr(&l, en, ar)).unwrap_or_else(|| now.clone());
-            egui::ComboBox::from_id_salt(item.key).width(245.0).selected_text(shown).show_ui(ui, |ui| {
+        let now = cnf_settings::value(self.s.f10().1, item.key).to_owned();
+        let mut selected = now.clone();
+        let shown = item.values.iter().find(|(v, _, _)| *v == now).map(|(_, en, ar)| tr(&l, en, ar)).unwrap_or_else(|| now.clone());
+        opt_row(ui, &l, opt_name(&l, item.en, item.ar, now != item.values[0].0), tr_wrap(&l, item.desc_en, item.desc_ar, 46), |ui| {
+            egui::ComboBox::from_id_salt(item.key).width(210.0).selected_text(shown).show_ui(ui, |ui| {
                 for (v, en, ar) in item.values {
                     ui.selectable_value(&mut selected, v.to_string(), tr(&l, en, ar));
                 }
             });
-            if selected != now {
-                self.s.f10_mut().insert(item.key.into(), selected);
-            }
         });
+        if selected != now {
+            self.s.f10_mut().insert(item.key.into(), selected);
+        }
         // What the card allows, under the frame count: NVIDIA stops RTX 40 at 2x by DLSS; more
         // goes through MFG Unlocker (on by itself).
         if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
@@ -2105,10 +2205,8 @@ impl App {
     /// VSync, as a row among the engine's options.
     fn vsync_row(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
-        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
-            opt_label(ui, opt_name(&l, "VSync", "المزامنة الرأسية (VSync)", self.s.vsync))
-                .on_hover_text(tr_wrap(&l, "Shows whole frames in step with the screen: no tearing, a little more input delay.", "تعرض الإطارات كاملة مع تحديث الشاشة: بلا تقطّع في الصورة، مع تأخير بسيط في الاستجابة.", 46));
+        let about = tr_wrap(&l, "Shows whole frames in step with the screen: no tearing, a little more input delay.", "تعرض الإطارات كاملة مع تحديث الشاشة: بلا تقطّع في الصورة، مع تأخير بسيط في الاستجابة.", 46);
+        opt_row(ui, &l, opt_name(&l, "VSync", "المزامنة الرأسية (VSync)", self.s.vsync), about, |ui| {
             toggle(ui, &mut self.s.vsync);
         });
     }
@@ -2119,7 +2217,7 @@ impl App {
         let best = Preset::for_this_pc_ready();
         let mut chosen = None;
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-            ui.label(RichText::new(tr(&l, "Presets", "إعدادات جاهزة")).size(18.0).strong());
+            ui.label(bold(tr(&l, "Presets", "إعدادات جاهزة"), 17.0));
             row_wrap(ui, &l, |ui| {
                 if let Some(p) = preset_slider(ui, &l, self.s.preset, best) {
                     chosen = Some(p);
@@ -2213,7 +2311,7 @@ impl App {
             .map(|(i, (en, ar))| (*en, *ar, GAME_ITEMS.iter().filter(|item| item.section as usize == i).collect()))
             .collect();
         ui.with_layout(egui::Layout::top_down(align), |ui| {
-            ui.heading(tr(&l, "Graphics and performance", "الرسوم والأداء"));
+            page_title(ui, tr(&l, "Graphics and performance", "الرسوم والأداء"), None);
             if running {
                 ui.label(RichText::new(tr(&l, "The game is running: change these from F1 inside the game. Here they unlock when the game closes.", "اللعبة تعمل الآن: غيّر الإعدادات من قائمة F1 داخل اللعبة، وستُتاح هنا بعد إغلاقها.")).color(Color32::from_rgb(230, 170, 60)));
             } else {
@@ -2356,7 +2454,7 @@ impl App {
             note = tr(&l, en, ar);
         }
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-            ui.heading(RichText::new(tr(&l, "Arabic translation", "التعريب")).size(28.0));
+            page_title(ui, tr(&l, "Arabic translation", "التعريب"), None);
             ui.add_space(6.0);
             // The state, as the home page shows the engine's: its word on the title's line.
             let (en, ar, colour) = match status.state {
@@ -2430,7 +2528,7 @@ impl App {
             });
             // The game's interface language, as two choices like the graphics page's.
             card(ui, &tr(&l, "Game interface", "لغة واجهة اللعبة"), |ui| {
-                desc_label(ui, &l, tr_wrap(&l, "Separate from Sunline's own language (the button at the top).", "منفصلة عن لغة Sunline نفسه (الزر في الأعلى).", 90));
+                desc_label(ui, &l, tr_wrap(&l, "Separate from Sunline's own language (the button at the end of the menu).", "منفصلة عن لغة Sunline نفسه (الزر في أسفل القائمة).", 90));
                 row(ui, &l, |ui| {
                     let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                     if chip(ui, tr(&l, "All in Arabic", "كلها بالعربية"), !self.s.arabic_english_ui, half).clicked() {
@@ -2595,48 +2693,78 @@ impl App {
         } else {
             egui::SidePanel::left("navigation")
         };
-        panel.exact_width(196.0).resizable(false)
-            .frame(egui::Frame::none().fill(SUNSET_PANEL).inner_margin(12.0))
+        panel.exact_width(236.0).resizable(false).show_separator_line(false)
+            .frame(egui::Frame::none().fill(SUNSET_BG).inner_margin(egui::Margin { left: 22.0, right: 22.0, top: 16.0, bottom: 24.0 }))
             .show(ctx, |ui| {
+                ui.painter().rect_filled(ui.max_rect().expand(12.0), 16.0, Color32::from_rgb(28, 20, 39));
+                ui.set_min_height(ui.available_height());
                 let align = if l == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
-                ui.with_layout(egui::Layout::top_down(align), |ui| {
-                    for (page, icon, en, ar) in [
-                        (Page::Home, "🏠", "Home", "الرئيسية"),
-                        (Page::Game, "🖥", "Graphics", "الرسوم والأداء"),
-                        (Page::Arabic, "🌐", "Arabic translation", "التعريب"),
-                        (Page::Mods, "🔧", "Mods", "المودات"),
-                        (Page::Cheats, "⚡", "Cheats", "الغش"),
-                        (Page::Online, "🎮", "Online", "أونلاين"),
-                        (Page::Advanced, "⚙", "Settings", "الإعدادات"),
-                        (Page::Diagnostics, "🔍", "Diagnostics", "التشخيص"),
-                    ] {
-                        let text = tr(&l, &format!("{icon}  {en}"), &format!("{ar}  {icon}"));
-                        if nav_button(ui, self.page == page || (page == Page::Advanced && self.page == Page::Setup), text).clicked() {
-                            if page == Page::Game && !running {
-                                self.s.adopt_menu();
-                            }
-                            self.page = page;
-                        }
+                let go = |app: &mut Self, page: Page| {
+                    if page == Page::Game && !running {
+                        app.s.adopt_menu();
                     }
-                    if self.page == Page::Advanced {
-                        ui.add_space(6.0);
+                    app.page = page;
+                };
+                // What is not play is kept at the bottom.
+                egui::TopBottomPanel::bottom("navigation_end").show_separator_line(false).frame(egui::Frame::none()).show_inside(ui, |ui| {
+                    ui.with_layout(egui::Layout::top_down(align), |ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
                         ui.separator();
-                        for (i, en, ar) in [
-                            (3, "Files", "الملفات"),
-                            (0, "Engine", "المحرك"),
-                            (2, "Graphics", "إعدادات الرسوم"),
-                            (1, "Fixes", "الإصلاحات"),
-                        ] {
-                            if nav_button(ui, self.tab == i, tr(&l, en, ar)).clicked() {
-                                self.tab = i;
-                            }
+                        ui.add_space(4.0);
+                        if nav_item(ui, matches!(self.page, Page::Advanced | Page::Setup), Icon::Gear, tr(&l, "Settings", "الإعدادات")).clicked() {
+                            go(self, Page::Advanced);
+                        }
+                        if nav_item(ui, self.page == Page::Diagnostics, Icon::Pulse, tr(&l, "Diagnostics", "التشخيص")).clicked() {
+                            go(self, Page::Diagnostics);
+                        }
+                        self.update_box(ui, running);
+                        let other = if l == "ar" { "English".to_owned() } else { tr("ar", "", "العربية") };
+                        if nav_item(ui, false, Icon::Letters, other).clicked() {
+                            self.s.lang = if l == "ar" { "en".into() } else { "ar".into() };
+                        }
+                    });
+                });
+                ui.with_layout(egui::Layout::top_down(align), |ui| {
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    let (name, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 52.0), egui::Sense::hover());
+                    let rtl = l == "ar";
+                    if let Some(logo) = &self.logo {
+                        let x = if rtl { name.right() - 24.0 } else { name.left() + 24.0 };
+                        egui::Image::new((logo.id(), egui::vec2(36.0, 36.0))).rounding(10.0).paint_at(ui, egui::Rect::from_center_size(egui::pos2(x, name.center().y), egui::vec2(36.0, 36.0)));
+                    }
+                    let (x, side) = if rtl { (name.right() - 52.0, egui::Align2::RIGHT_CENTER) } else { (name.left() + 52.0, egui::Align2::LEFT_CENTER) };
+                    ui.painter().text(egui::pos2(x, name.center().y), side, "Sunline", egui::FontId::new(20.0, egui::FontFamily::Name("bold".into())), TEXT);
+                    ui.add_space(6.0);
+                    for (page, icon, en, ar) in [
+                        (Page::Home, Icon::Home, "Home", "الرئيسية"),
+                        (Page::Game, Icon::Sliders, "Graphics", "الرسوم والأداء"),
+                        (Page::Arabic, Icon::Letters, "Arabic translation", "التعريب"),
+                        (Page::Mods, Icon::Puzzle, "Mods", "المودات"),
+                        (Page::Cheats, Icon::Bolt, "Cheats", "الغش"),
+                        (Page::Online, Icon::People, "Online", "أونلاين"),
+                    ] {
+                        if nav_item(ui, self.page == page, icon, tr(&l, en, ar)).clicked() {
+                            go(self, page);
                         }
                     }
-                    ui.add_space(14.0);
-                    ui.separator();
-                    self.update_box(ui, running);
                 });
             });
+    }
+
+    /// The settings page's own pages, as a row over it.
+    fn settings_tabs(&mut self, ui: &mut egui::Ui) {
+        let l = self.s.lang.clone();
+        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
+            page_title(ui, tr(&l, "Settings", "الإعدادات"), None);
+            row_wrap(ui, &l, |ui| {
+                for (i, en, ar) in [(3, "Files", "الملفات"), (0, "Engine", "المحرك"), (2, "Graphics", "إعدادات الرسوم"), (1, "Fixes", "الإصلاحات")] {
+                    if chip(ui, tr(&l, en, ar), self.tab == i, 104.0).clicked() {
+                        self.tab = i;
+                    }
+                }
+            });
+        });
+        ui.add_space(8.0);
     }
 
     /// The sidebar's update box: check GitHub, get and put the new release, start it.
@@ -2653,7 +2781,7 @@ impl App {
                 if running {
                     small(ui, tr(&l, "Close the game first.", "أغلق اللعبة أولًا."));
                 }
-                if nav_button(ui, false, tr(&l, "⬇  Update", "تحديث  ⬇")).clicked() && !running {
+                if nav_item(ui, false, Icon::Download, tr(&l, "Update", "تحديث")).clicked() && !running {
                     update::start_install(&self.update, f.clone());
                 }
             }
@@ -2664,13 +2792,13 @@ impl App {
             update::State::Installing => small(ui, tr(&l, "Installing the update...", "جارٍ تثبيت التحديث...")),
             update::State::Ready => {
                 small(ui, tr(&l, "Update installed. Restart Sunline to use it.", "تم تثبيت التحديث. أعد تشغيل Sunline لاستخدامه."));
-                if nav_button(ui, false, tr(&l, "↻  Restart now", "أعد التشغيل الآن  ↻")).clicked() {
+                if nav_item(ui, false, Icon::Refresh, tr(&l, "Restart now", "أعد التشغيل الآن")).clicked() {
                     update::restart();
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
             update::State::Idle | update::State::Latest(_) | update::State::Failed(_) => {
-                if nav_button(ui, false, tr(&l, "🔄  Check for updates", "التحقق من التحديثات  🔄")).clicked() {
+                if nav_item(ui, false, Icon::Refresh, tr(&l, "Check for updates", "التحديثات")).clicked() {
                     update::start_check(&self.update);
                 }
                 match &state {
@@ -2689,7 +2817,7 @@ impl App {
     /// Each engine's shaders folder (its own): size, open and delete.
     fn shaders_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        let engines = [("vodka", "Sunline Vodka 2.0 Engine"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
+        let engines = [("vodka", "Sunline Engine 4.0"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
         if self.shader_sizes.as_ref().is_none_or(|s| s.len() != engines.len()) {
             self.shader_sizes = Some(engines.iter().map(|(e, _)| shaders::size_mb(&shaders::dir(e))).collect());
         }
@@ -2791,7 +2919,7 @@ impl App {
                     ("Errors", "الأخطاء", |s| if s.crashed { format!("{} ⚠", s.errors) } else { s.errors.to_string() }),
                 ];
                 let rtl = l == "ar";
-                let mut head = vec!["", "Vodka 2.0", "CNF", "Darner"];
+                let mut head = vec!["", "Sunline 4.0", "CNF", "Darner"];
                 if rtl {
                     head.reverse();
                 }
@@ -2827,7 +2955,7 @@ impl App {
         // to bring one back, put its line back here:
         //   (Build::Cnf, "cnf", "Sunline CNF Engine  ·  Stable"),
         //   (Build::Nvidia, "darner", "Sunline Darner Engine  ·  Old"),
-        let engines = [(Build::Vodka2, "vodka", "Sunline Vodka 2.0 Engine")];
+        let engines = [(Build::Vodka2, "vodka", "Sunline Engine 4.0")];
         // On a Radeon only Vodka 2.0 plays: an engine chosen before falls back to it.
         if !self.s.engine_on_this_card(self.s.build) {
             self.s.build = Build::Vodka2;
@@ -2835,119 +2963,135 @@ impl App {
         if self.shader_sizes.as_ref().is_none_or(|s| s.len() != engines.len()) {
             self.shader_sizes = Some(engines.iter().map(|(_, e, _)| shaders::size_mb(&shaders::dir(e))).collect());
         }
-        let sizes = self.shader_sizes.clone().unwrap_or_default();
-        let current = engines.iter().position(|(b, _, _)| *b == self.s.build).unwrap_or(0);
-        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-            ui.heading(RichText::new(tr(&l, "Home", "الرئيسية")).size(28.0));
-            ui.add_space(6.0);
-            // The game's cover as a banner: the middle band of it, the page's width, 200 high.
-            if let Some(cover) = &self.cover {
-                let w = ui.available_width();
-                let full = w * 9.0 / 16.0;
-                let h = full.min(200.0);
-                let f = h / full;
-                let uv = egui::Rect::from_min_max(egui::pos2(0.0, (1.0 - f) / 2.0), egui::pos2(1.0, (1.0 + f) / 2.0));
-                ui.add(egui::Image::new((cover.id(), egui::vec2(w, h))).uv(uv).rounding(12.0));
-                ui.add_space(8.0);
+        let size = self.shader_sizes.as_ref().and_then(|s| s.first().copied()).unwrap_or(0);
+        let rtl = l == "ar";
+        let align = text_align(&l);
+        // The picture: the player's own if chosen, else Sunline's sunset (assets/hero.jpg).
+        let wrong = self.files.lock().unwrap().bad.as_ref().map_or(0, |b| b.iter().filter(|b| b.fault != gamecheck::Fault::Changed).count());
+        let below = if running || (ready && wrong == 0) { 112.0 } else { 290.0 };
+        let height = (ui.available_height() - below).clamp(260.0, 620.0);
+        let (hero, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover());
+        if self.sunset.is_none() {
+            if let Ok(img) = image::load_from_memory(include_bytes!("../assets/hero.jpg")) {
+                let img = img.to_rgba8();
+                let pixels = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+                self.sunset = Some(ui.ctx().load_texture("sunset", pixels, egui::TextureOptions::LINEAR));
             }
-            egui::Frame::none()
-                .fill(SUNSET_PANEL)
-                .rounding(12.0)
-                .stroke(Stroke::new(1.0_f32, Color32::from_rgb(58, 46, 81)))
-                .show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
-                    // The title strip: the engine drawing, the title, and whether it is ready.
-                    egui::Frame::none()
-                        .fill(SUNSET_SELECTED)
-                        .rounding(egui::Rounding { nw: 12.0, ne: 12.0, sw: 0.0, se: 0.0 })
-                        .inner_margin(egui::Margin::symmetric(14.0, 10.0))
-                        .show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            row(ui, &l, |ui| {
-                                engine_icon(ui);
-                                ui.label(RichText::new(tr(&l, "Game engine", "محرك التشغيل")).size(21.0).strong());
-                                let (status, color) = if running {
-                                    (tr(&l, "Running", "قيد التشغيل"), SUNSET_PEACH)
-                                } else if ready {
-                                    (tr(&l, "✔ Ready", "جاهز ✔"), READY_GREEN)
-                                } else {
-                                    (tr(&l, "Setup needed", "يلزم الإعداد"), SUNSET_PEACH)
-                                };
-                                ui.label(RichText::new(status).size(16.0).strong().color(color));
-                            });
-                        });
-                    egui::Frame::none().inner_margin(egui::Margin::symmetric(18.0, 12.0)).show(ui, |ui| {
-                        ui.vertical_centered(|ui| {
-                            ui.add_enabled_ui(!running, |ui| {
-                                egui::ComboBox::from_id_salt("home_engine")
-                                    .width(ui.available_width() - 8.0)
-                                    .selected_text(RichText::new(engines[current].2).size(17.0))
-                                    .show_ui(ui, |ui| {
-                                        for (build, _, name) in engines {
-                                            if self.s.engine_on_this_card(build) {
-                                                ui.selectable_value(&mut self.s.build, build, name);
-                                            } else {
-                                                ui.add_enabled(false, egui::SelectableLabel::new(false, format!("{name}  ·  {}", tr(&l, "NVIDIA only", "NVIDIA فقط"))));
-                                            }
-                                        }
-                                    });
-                            });
-                            ui.label(RichText::new(tr(&l, "Current engine", "المحرك الحالي")).color(Color32::GRAY));
-                            let menu = if self.s.build == Build::Nvidia { "F1" } else { "F10" };
-                            ui.label(RichText::new(tr(&l, &format!("Its menu in the game: {menu}"), &format!("قائمته داخل اللعبة: {menu}"))).small().color(Color32::GRAY));
-                        });
-                        ui.separator();
-                        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-                            if !ready && !running {
-                                // What is missing, in the order the setup asks for it.
-                                for (missing, en, ar) in [
-                                    (!Path::new(self.s.game_dir.trim()).is_dir(), "Choose the game folder", "اختر مجلد اللعبة"),
-                                    (exe_state(&self.s.game_exe, &self.s.game_dir) != ExeState::Ok, "Choose the game EXE", "حدّد ملف تشغيل اللعبة"),
-                                    (!self.s.gpu_confirmed, "Choose the graphics card", "اختر بطاقة الرسوميات"),
-                                    (!(self.s.build == Build::Nvidia || self.s.build_current()), "The engine is missing: download Sunline again", "المحرك غير موجود: نزّل Sunline من جديد"),
-                                ] {
-                                    if missing {
-                                        ui.label(RichText::new(tr(&l, &format!("• {en}"), &format!("{ar} •"))).color(SUNSET_PEACH));
-                                    }
-                                }
-                                if ui.link(RichText::new(tr(&l, "Game setup", "إعداد اللعبة")).size(16.0)).clicked() {
-                                    self.page = Page::Setup;
-                                }
-                            }
-                            row(ui, &l, |ui| {
-                                if ui.link(RichText::new(tr(&l, "Game settings", "إعدادات اللعبة")).size(16.0)).clicked() {
-                                    if !running {
-                                        self.s.adopt_menu();
-                                    }
-                                    self.page = Page::Game;
-                                }
-                                ui.separator();
-                                // This engine's shaders: delete them, with a second press to confirm.
-                                let confirm = self.shader_delete == Some(current);
-                                let size = sizes[current];
-                                let label = if confirm {
-                                    tr(&l, "Sure? Delete", "متأكد؟ احذف")
-                                } else {
-                                    tr(&l, &format!("Delete this engine's shaders ({size} MB)"), &format!("حذف شيدرز هذا المحرك ({size} MB)"))
-                                };
-                                let button = egui::Button::new(RichText::new(label).color(if confirm { SUNSET_BG } else { SUNSET_PEACH }))
-                                    .fill(if confirm { SUNSET_ACTION } else { Color32::TRANSPARENT });
-                                if ui.add_enabled(!running && size > 0, button)
-                                    .on_hover_text(tr(&l, "Frees the space; the next start builds them again (it takes a while). Saves are not in it.", "يحرر المساحة، ويعيد أول تشغيل بعدها بناءها (يستغرق وقتًا). ملفات الحفظ ليست فيه."))
-                                    .clicked()
-                                {
-                                    if confirm {
-                                        let _ = std::fs::remove_dir_all(shaders::dir(engines[current].1));
-                                        self.shader_delete = None;
-                                        self.shader_sizes = None;
-                                    } else {
-                                        self.shader_delete = Some(current);
-                                    }
-                                }
-                            });
-                        });
+        }
+        if let Some(t) = self.bg.as_ref().or(self.sunset.as_ref()) {
+            let ts = t.size_vec2();
+            let scale = (hero.width() / ts.x).max(hero.height() / ts.y);
+            let seen = egui::vec2(hero.width() / (ts.x * scale), hero.height() / (ts.y * scale));
+            // The sunset is kept from its left side, where the palms and the sun are.
+            let ours = self.sunset.as_ref().is_some_and(|s| s.id() == t.id());
+            let uv = egui::Rect::from_center_size(egui::pos2(if ours { seen.x / 2.0 } else { 0.5 }, 0.5), seen);
+            egui::Image::new((t.id(), hero.size())).uv(uv).rounding(16.0).paint_at(ui, hero);
+        }
+        // It fades into the page under the words.
+        let fade = |a: f32| Color32::from_rgba_unmultiplied(SUNSET_BG.r(), SUNSET_BG.g(), SUNSET_BG.b(), (a * 255.0) as u8);
+        let mut shade = egui::Mesh::default();
+        let mid = hero.top() + hero.height() * 0.30;
+        shade.colored_vertex(egui::pos2(hero.left(), mid), fade(0.0));
+        shade.colored_vertex(egui::pos2(hero.right(), mid), fade(0.0));
+        shade.colored_vertex(hero.right_bottom(), fade(0.97));
+        shade.colored_vertex(hero.left_bottom(), fade(0.97));
+        shade.add_triangle(0, 1, 2);
+        shade.add_triangle(0, 2, 3);
+        ui.painter().add(egui::Shape::mesh(shade));
+        let mut words = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(egui::pos2(hero.left() + 28.0, hero.bottom() - 178.0), egui::pos2(hero.right() - 28.0, hero.bottom()))).layout(egui::Layout::top_down(align)));
+        {
+            let ui = &mut words;
+            let (status, tint) = if running {
+                (tr(&l, "Running", "اللعبة تعمل"), SUNSET_PEACH)
+            } else if ready && wrong > 0 {
+                (tr(&l, "Game files incomplete", "ملفات اللعبة ناقصة"), SUNSET_PEACH)
+            } else if ready {
+                (tr(&l, "Ready to play", "جاهزة للعب"), READY_GREEN)
+            } else {
+                (tr(&l, "Setup needed", "يلزم الإعداد"), SUNSET_PEACH)
+            };
+            egui::Frame::none().fill(Color32::from_rgba_unmultiplied(20, 14, 29, 200)).rounding(13.0).inner_margin(egui::Margin::symmetric(12.0, 3.0)).show(ui, |ui| {
+                ui.label(bold(status, 13.0).color(tint));
+            });
+            ui.label(bold("Grand Theft Auto VI", 36.0));
+            ui.add_space(6.0);
+            row(ui, &l, |ui| {
+                ui.set_min_height(46.0);
+                if running {
+                    if quiet_button(ui, tr(&l, "Stop", "إيقاف"), 46.0).clicked() {
+                        self.stop();
+                    }
+                } else if ready {
+                    if main_button(ui, true, tr(&l, "Play", "تشغيل"), egui::vec2(170.0, 46.0)).clicked() {
+                        self.start("play", ui.ctx().clone());
+                    }
+                } else if main_button(ui, true, tr(&l, "Finish the setup", "أكمل الإعداد"), egui::vec2(170.0, 46.0)).clicked() {
+                    self.page = Page::Setup;
+                }
+                if quiet_button(ui, tr(&l, "Graphics settings", "إعدادات الرسوم"), 46.0).clicked() {
+                    if !running {
+                        self.s.adopt_menu();
+                    }
+                    self.page = Page::Game;
+                }
+            });
+        }
+        ui.add_space(14.0);
+        if !ready && !running {
+            // What is missing, in the order the setup asks for it.
+            ui.with_layout(egui::Layout::top_down(align), |ui| {
+                card(ui, &tr(&l, "Still missing", "ينقصك"), |ui| {
+                    for (missing, en, ar) in [
+                        (!Path::new(self.s.game_dir.trim()).is_dir(), "Choose the game folder", "اختر مجلد اللعبة"),
+                        (Path::new(self.s.game_dir.trim()).is_dir() && !exe_there(&self.s.game_exe), "The game's EXE (game_scarlett_master.exe) is not in the game folder", "ملف تشغيل اللعبة (game_scarlett_master.exe) غير موجود في مجلد اللعبة"),
+                        (!self.s.gpu_confirmed, "Choose the graphics card", "اختر بطاقة الرسوميات"),
+                        (!(self.s.build == Build::Nvidia || self.s.build_current()), "The engine is missing: download Sunline again", "المحرك غير موجود: نزّل Sunline من جديد"),
+                    ] {
+                        if missing {
+                            ui.label(RichText::new(tr(&l, &format!("• {en}"), &format!("• {ar}"))).color(SUNSET_PEACH));
+                        }
+                    }
+                });
+            });
+        }
+        // The game's files, when the check found some missing or cut short.
+        if wrong > 0 && !running {
+            ui.with_layout(egui::Layout::top_down(align), |ui| {
+                card(ui, "", |ui| {
+                    row(ui, &l, |ui| {
+                        ui.label(RichText::new(tr(&l, &format!("Game files missing or unfinished: {wrong}"), &format!("ملفات اللعبة الناقصة أو غير المكتملة: {wrong}"))).color(SUNSET_PEACH));
+                        if ui.button(tr(&l, "Show and repair", "عرض وإصلاح")).clicked() {
+                            self.page = Page::Advanced;
+                            self.tab = 3;
+                        }
                     });
                 });
+            });
+        }
+        // Three doors: the engine, the translation, playing together.
+        let dir = if rtl { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+        // The translation's state is a small file of the game folder: read every few seconds.
+        let now = ui.input(|i| i.time);
+        if self.arabic_seen.is_none_or(|(at, _)| now - at > 4.0) {
+            self.arabic_seen = Some((now, run::arabic_installed(&self.s.game_dir)));
+        }
+        let arabic = self.arabic_seen.is_some_and(|(_, on)| on);
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 84.0), dir, |ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            let w = (ui.available_width() - 24.0) / 3.0;
+            let built = self.s.build_current();
+            let about = if built { tr(&l, &format!("Ready · shaders {size} MB"), &format!("جاهز · الشيدرز {size} MB")) } else { tr(&l, "Missing", "غير موجود") };
+            if home_card(ui, w, Icon::Chip, "Sunline Engine 4.0".into(), about, if built { READY_GREEN } else { SUNSET_PEACH }).clicked() {
+                self.page = Page::Advanced;
+                self.tab = 0;
+            }
+            let (about, tint) = if arabic { (tr(&l, "In the game", "مركّب في اللعبة"), READY_GREEN) } else { (tr(&l, "Not installed", "غير مركّب"), QUIET) };
+            if home_card(ui, w, Icon::Letters, tr(&l, "Arabic translation", "التعريب"), about, tint).clicked() {
+                self.page = Page::Arabic;
+            }
+            if home_card(ui, w, Icon::People, tr(&l, "Online", "أونلاين"), tr(&l, "Play with your friends", "العب مع أصدقائك"), QUIET).clicked() {
+                self.page = Page::Online;
+            }
         });
         if self.s.build != was {
             backup::take("engine");
@@ -2958,27 +3102,7 @@ impl App {
     fn pick_game_dir(&mut self) {
         if let Some(p) = rfd::FileDialog::new().pick_folder() {
             self.s.game_dir = p.to_string_lossy().into_owned();
-            if exe_state(&self.s.game_exe, &self.s.game_dir) != ExeState::Ok {
-                match find_exe(&p) {
-                    Some(e) => self.s.game_exe = e.to_string_lossy().into_owned(),
-                    None => self.s.game_exe.clear(),
-                }
-            }
-        }
-    }
-
-    fn pick_game_exe(&mut self) {
-        let mut d = rfd::FileDialog::new().add_filter("Game EXE", &["exe"]);
-        if Path::new(self.s.game_dir.trim()).is_dir() {
-            d = d.set_directory(self.s.game_dir.trim());
-        }
-        if let Some(p) = d.pick_file() {
-            self.s.game_exe = p.to_string_lossy().into_owned();
-            if exe_state(&self.s.game_exe, &self.s.game_dir) == ExeState::Outside {
-                if let Some(parent) = p.parent() {
-                    self.s.game_dir = parent.to_string_lossy().into_owned();
-                }
-            }
+            self.s.find_game(true);
         }
     }
 
@@ -2992,13 +3116,13 @@ impl App {
             (p.failed, p.finished_msg.clone(), p.phase.clone())
         };
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-            ui.heading(RichText::new(tr(&l, "Diagnostics", "التشخيص")).size(28.0));
+            page_title(ui, tr(&l, "Diagnostics", "التشخيص"), None);
             ui.add_space(6.0);
             card(ui, &tr(&l, "Ready to play", "جاهزية التشغيل"), |ui| {
                 let engine = self.s.build.name();
                 for (valid, en, ar) in [
                     (Path::new(self.s.game_dir.trim()).is_dir(), "Game folder", "مجلد اللعبة"),
-                    (exe_state(&self.s.game_exe, &self.s.game_dir) == ExeState::Ok, "Game EXE", "ملف تشغيل اللعبة"),
+                    (exe_there(&self.s.game_exe), "Game EXE", "ملف تشغيل اللعبة"),
                     (self.s.gpu_confirmed, "Graphics card", "بطاقة الرسوميات"),
                     (self.s.build == Build::Nvidia || self.s.build_current(), engine, engine),
                 ] {
@@ -3039,7 +3163,7 @@ impl App {
     fn last_play_card(&mut self, ui: &mut egui::Ui, running: bool, failed: bool, message: &str, phase: &str) {
         let l = self.s.lang.clone();
         let logs = Path::new(&self.s.logs_dir);
-        let names = ["Sunline Vodka 2.0 Engine", "Sunline CNF Engine", "Sunline Darner Engine"];
+        let names = ["Sunline Engine 4.0", "Sunline CNF Engine", "Sunline Darner Engine"];
         let newest = ["vodka-run.log", "cnf-run.log", "nvidia-run.log"]
             .iter()
             .enumerate()
@@ -3165,29 +3289,6 @@ impl App {
         }
     }
 
-    /// The cover from the player's own game folder (nothing of it is in Sunline): read again when
-    /// the game EXE changes, decoded and made smaller on a thread so the window never waits.
-    fn load_cover(&mut self, ctx: &egui::Context) {
-        if let Some(img) = self.cover_read.lock().unwrap().take() {
-            self.cover = Some(ctx.load_texture("cover", img, egui::TextureOptions::LINEAR));
-        }
-        if self.cover_for == self.s.game_exe {
-            return;
-        }
-        self.cover_for = self.s.game_exe.clone();
-        self.cover = None;
-        let Some(file) = Path::new(self.s.game_exe.trim()).parent().map(|d| d.join("xbs_splash.png")).filter(|f| f.is_file()) else { return };
-        let (slot, ctx) = (self.cover_read.clone(), ctx.clone());
-        std::thread::spawn(move || {
-            if let Ok(img) = image::open(&file) {
-                let img = img.thumbnail(1280, 720).to_rgba8();
-                let size = [img.width() as usize, img.height() as usize];
-                *slot.lock().unwrap() = Some(egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw()));
-                ctx.request_repaint();
-            }
-        });
-    }
-
     fn load_bg(&mut self, ctx: &egui::Context) {
         if self.bg_loaded_for == self.s.background {
             return;
@@ -3289,26 +3390,9 @@ mod localization_tests {
     }
 }
 
-/// Where the game EXE stands against the game folder.
-#[derive(PartialEq)]
-enum ExeState {
-    Ok,
-    Missing,
-    Outside,
-}
-
-fn exe_state(exe: &str, dir: &str) -> ExeState {
-    let e = Path::new(exe.trim());
-    if exe.trim().is_empty() || !e.is_file() {
-        return ExeState::Missing;
-    }
-    let d = dir.trim();
-    if d.is_empty() {
-        return ExeState::Ok;
-    }
-    let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase();
-    let (e, d) = (norm(e), norm(Path::new(d)));
-    if e.starts_with(&format!("{d}\\")) { ExeState::Ok } else { ExeState::Outside }
+/// The game's EXE is there, in the folder chosen for the game.
+fn exe_there(exe: &str) -> bool {
+    !exe.trim().is_empty() && Path::new(exe.trim()).is_file()
 }
 
 /// What the game needs beside its EXE: its package's config and its 12 archives. Without them
@@ -3327,11 +3411,11 @@ fn missing_game_files(exe: &str) -> Vec<&'static str> {
 
 fn missing_files_text(l: &str, missing: &[&str]) -> String {
     let names = missing.join(", ");
-    tr(
-        l,
-        &format!("The game's files are incomplete: {names} must be in the same folder as the game EXE. Copy the whole game package there, or choose the EXE in the folder that has them."),
-        &format!("ملفات اللعبة ناقصة: يجب أن تكون {names} في نفس مجلد ملف تشغيل اللعبة. انسخ حزمة اللعبة كاملة إليه، أو اختر ملف التشغيل الموجود في المجلد الذي يحتويها."),
-    )
+    tr(l, &format!("The game's files are incomplete. Missing: {names}."), &format!("ملفات اللعبة ناقصة، والمفقود: {names}."))
+}
+
+fn no_exe_text(l: &str) -> String {
+    tr(l, "The game's EXE (game_scarlett_master.exe) is not in the game folder", "ملف تشغيل اللعبة (game_scarlett_master.exe) غير موجود في مجلد اللعبة")
 }
 
 /// The game EXE in a folder, if there is one (the known name first, then any .exe at its top).
@@ -3427,26 +3511,183 @@ fn here(rel: &str) -> String {
         .unwrap_or_else(|| rel.to_string())
 }
 
+/// One typeface for Arabic and English (IBM Plex Sans Arabic, assets/fonts, SIL OFL 1.1), and its
+/// heavier cut for titles and buttons; egui's own fonts stay behind it for symbols.
 fn fonts(ctx: &egui::Context) {
     let mut defs = egui::FontDefinitions::default();
-    let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
-    for name in ["segoeui.ttf", "tahoma.ttf", "arial.ttf"] {
-        if let Ok(bytes) = std::fs::read(Path::new(&windir).join("Fonts").join(name)) {
-            defs.font_data.insert("arabic".into(), egui::FontData::from_owned(bytes));
-            for fam in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-                defs.families.entry(fam).or_default().push("arabic".into());
+    let mut bold = defs.families[&egui::FontFamily::Proportional].clone();
+    for (name, bytes) in [
+        ("plex", &include_bytes!("../assets/fonts/IBMPlexSansArabic-Regular.ttf")[..]),
+        ("plex-bold", &include_bytes!("../assets/fonts/IBMPlexSansArabic-SemiBold.ttf")[..]),
+    ] {
+        defs.font_data.insert(name.into(), egui::FontData::from_static(bytes));
+    }
+    bold.insert(0, "plex-bold".into());
+    bold.push("Hack".into()); // for ▲ ▼ and the like
+    defs.families.insert(egui::FontFamily::Name("bold".into()), bold);
+    let usual = defs.families.entry(egui::FontFamily::Proportional).or_default();
+    usual.insert(0, "plex".into());
+    usual.push("Hack".into());
+    defs.families.entry(egui::FontFamily::Monospace).or_default().push("plex".into());
+    ctx.set_fonts(defs);
+}
+
+/// Text in the heavier cut.
+fn bold(text: impl Into<String>, size: f32) -> RichText {
+    RichText::new(text).font(egui::FontId::new(size, egui::FontFamily::Name("bold".into()))).color(TEXT)
+}
+
+/// A page's title and the quiet line under it.
+fn page_title(ui: &mut egui::Ui, title: String, about: Option<String>) {
+    ui.add_space(6.0);
+    ui.label(bold(title, 30.0));
+    if let Some(about) = about {
+        ui.label(RichText::new(about).color(QUIET));
+    }
+    ui.add_space(8.0);
+}
+
+/// The line drawings of the menu and the home cards, all of one weight.
+#[derive(Clone, Copy, PartialEq)]
+enum Icon {
+    Home,
+    Sliders,
+    Letters,
+    Puzzle,
+    Bolt,
+    People,
+    Gear,
+    Pulse,
+    Refresh,
+    Download,
+    Chip,
+}
+
+fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
+    let s = Stroke::new(1.6_f32, color);
+    let at = |x: f32, y: f32| c + egui::vec2(x, y);
+    let line = |pts: &[(f32, f32)], closed: bool| {
+        let pts: Vec<egui::Pos2> = pts.iter().map(|(x, y)| at(*x, *y)).collect();
+        p.add(if closed { egui::Shape::closed_line(pts, s) } else { egui::Shape::line(pts, s) });
+    };
+    let arc = |x: f32, y: f32, r: f32, from: f32, to: f32| {
+        let pts: Vec<egui::Pos2> = (0..=20).map(|i| (from + (to - from) * i as f32 / 20.0).to_radians()).map(|a| at(x + r * a.cos(), y + r * a.sin())).collect();
+        p.add(egui::Shape::line(pts, s));
+    };
+    match kind {
+        Icon::Home => {
+            line(&[(-8.0, -0.5), (0.0, -7.5), (8.0, -0.5)], false);
+            line(&[(-6.0, -2.0), (-6.0, 7.5), (6.0, 7.5), (6.0, -2.0)], false);
+            line(&[(-2.0, 7.5), (-2.0, 2.5), (2.0, 2.5), (2.0, 7.5)], false);
+        }
+        Icon::Sliders => {
+            for (y, x) in [(-5.0, 3.0), (0.0, -3.0), (5.0, 1.0)] {
+                line(&[(-8.0, y), (x - 2.2, y)], false);
+                line(&[(x + 2.2, y), (8.0, y)], false);
+                p.circle_stroke(at(x, y), 2.2, s);
             }
-            break;
+        }
+        Icon::Letters => {
+            p.circle_stroke(c, 7.8, s);
+            line(&[(-7.8, 0.0), (7.8, 0.0)], false);
+            let half: Vec<(f32, f32)> = (0..=16).map(|i| (i as f32 / 16.0 * 180.0 - 90.0_f32).to_radians()).map(|a| (3.6 * a.cos(), 7.8 * a.sin())).collect();
+            line(&half, false);
+            line(&half.iter().map(|(x, y)| (-x, *y)).collect::<Vec<_>>(), false);
+        }
+        Icon::Puzzle => {
+            for (x, y) in [(-4.3, -4.3), (-4.3, 4.3), (4.3, 4.3)] {
+                p.rect_stroke(egui::Rect::from_center_size(at(x, y), egui::vec2(6.4, 6.4)), 1.5, s);
+            }
+            line(&[(4.3, -8.2), (8.2, -4.3), (4.3, -0.4), (0.4, -4.3)], true);
+        }
+        Icon::Bolt => line(&[(2.0, -8.0), (-6.0, 1.5), (-0.5, 1.5), (-2.0, 8.0), (6.0, -1.8), (0.5, -1.8)], true),
+        Icon::People => {
+            p.circle_stroke(at(-2.5, -3.6), 3.2, s);
+            arc(-2.5, 7.6, 5.8, 180.0, 360.0);
+            arc(3.4, -3.6, 3.2, -80.0, 80.0);
+            arc(3.0, 7.6, 5.8, 290.0, 360.0);
+        }
+        Icon::Gear => {
+            p.circle_stroke(c, 2.6, s);
+            let teeth: Vec<(f32, f32)> = (0..32).map(|i| {
+                let a = (i as f32 * 11.25).to_radians();
+                let r = if i % 4 < 2 { 8.0 } else { 5.8 };
+                (r * a.cos(), r * a.sin())
+            }).collect();
+            line(&teeth, true);
+        }
+        Icon::Pulse => line(&[(-8.5, 1.0), (-4.5, 1.0), (-2.0, -6.5), (2.0, 7.0), (4.2, 1.0), (8.5, 1.0)], false),
+        Icon::Refresh => {
+            arc(0.0, 0.0, 7.0, 200.0, 335.0);
+            arc(0.0, 0.0, 7.0, 20.0, 155.0);
+            line(&[(7.3, -7.3), (7.0, -2.8), (2.6, -3.4)], false);
+            line(&[(-7.3, 7.3), (-7.0, 2.8), (-2.6, 3.4)], false);
+        }
+        Icon::Download => {
+            line(&[(0.0, -7.5), (0.0, 3.0)], false);
+            line(&[(-4.0, -1.0), (0.0, 3.0), (4.0, -1.0)], false);
+            line(&[(-7.0, 7.0), (7.0, 7.0)], false);
+        }
+        Icon::Chip => {
+            p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(11.0, 11.0)), 2.0, s);
+            p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(4.5, 4.5)), 1.0, s);
+            for o in [-3.0, 3.0] {
+                for (a, b) in [((o, -5.5), (o, -8.5)), ((o, 5.5), (o, 8.5)), ((-5.5, o), (-8.5, o)), ((5.5, o), (8.5, o))] {
+                    line(&[a, b], false);
+                }
+            }
         }
     }
-    ctx.set_fonts(defs);
+}
+
+/// A line of the side menu: its drawing on the reading side, then its name.
+fn nav_item(ui: &mut egui::Ui, selected: bool, icon: Icon, text: String) -> egui::Response {
+    let rtl = ui.layout().horizontal_align() == egui::Align::RIGHT;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
+    let fill = if selected { SUNSET_SELECTED } else if response.hovered() { Color32::from_rgb(38, 27, 53) } else { Color32::TRANSPARENT };
+    ui.painter().rect_filled(rect, 10.0, fill);
+    let color = if selected { TEXT } else { Color32::from_rgb(190, 179, 205) };
+    let (x, tx, side) = if rtl { (rect.right() - 22.0, rect.right() - 44.0, egui::Align2::RIGHT_CENTER) } else { (rect.left() + 22.0, rect.left() + 44.0, egui::Align2::LEFT_CENTER) };
+    draw_icon(ui.painter(), egui::pos2(x, rect.center().y), icon, if selected { SUNSET_ACTION } else { color });
+    let family = if selected { egui::FontFamily::Name("bold".into()) } else { egui::FontFamily::Proportional };
+    ui.painter().text(egui::pos2(tx, rect.center().y), side, text, egui::FontId::new(15.0, family), color);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The one button that matters on a page.
+fn main_button(ui: &mut egui::Ui, enabled: bool, text: String, size: egui::Vec2) -> egui::Response {
+    ui.add_enabled(enabled, egui::Button::new(bold(text, 18.0).color(SUNSET_BG)).fill(SUNSET_ACTION).rounding(size.y / 2.0).min_size(size))
+}
+
+/// The quiet ones beside it.
+fn quiet_button(ui: &mut egui::Ui, text: String, height: f32) -> egui::Response {
+    ui.add(egui::Button::new(bold(text, 15.0)).fill(Color32::from_rgba_unmultiplied(30, 20, 44, 190)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(112, 92, 134))).rounding(height / 2.0).min_size(egui::vec2(0.0, height)))
+}
+
+/// A card of the home page: a drawing, a title and a quiet line; the whole of it is one button.
+fn home_card(ui: &mut egui::Ui, width: f32, icon: Icon, title: String, about: String, tint: Color32) -> egui::Response {
+    let rtl = ui.layout().main_dir() == egui::Direction::RightToLeft;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 84.0), egui::Sense::click());
+    ui.painter().rect_filled(rect, 14.0, if response.hovered() { Color32::from_rgb(44, 31, 62) } else { SUNSET_PANEL });
+    let flip = |x: f32| if rtl { rect.right() - x } else { rect.left() + x };
+    let tile = egui::Rect::from_center_size(egui::pos2(flip(38.0), rect.center().y), egui::vec2(44.0, 44.0));
+    ui.painter().rect_filled(tile, 10.0, Color32::from_rgb(52, 37, 72));
+    draw_icon(ui.painter(), tile.center(), icon, SUNSET_PEACH);
+    let side = if rtl { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER };
+    let clip = ui.painter().with_clip_rect(rect.shrink(6.0));
+    clip.text(egui::pos2(flip(74.0), rect.center().y - 12.0), side, title, egui::FontId::new(16.0, egui::FontFamily::Name("bold".into())), TEXT);
+    clip.text(egui::pos2(flip(74.0), rect.center().y + 13.0), side, about, egui::FontId::proportional(13.0), tint);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// The title bar's colour: the header band's own background.
 const TITLE_BG: Color32 = Color32::from_rgb(14, 12, 24);
-const SUNSET_BG: Color32 = Color32::from_rgb(21, 14, 31);
-const SUNSET_PANEL: Color32 = Color32::from_rgb(33, 22, 47);
-const SUNSET_SELECTED: Color32 = Color32::from_rgb(95, 48, 74);
+const SUNSET_BG: Color32 = Color32::from_rgb(20, 14, 29);
+/// Titles and names, and the quiet lines under them.
+const TEXT: Color32 = Color32::from_rgb(246, 240, 250);
+const QUIET: Color32 = Color32::from_rgb(168, 156, 184);
+const SUNSET_PANEL: Color32 = Color32::from_rgb(33, 23, 46);
+const SUNSET_SELECTED: Color32 = Color32::from_rgb(67, 41, 72);
 const SUNSET_ACTION: Color32 = Color32::from_rgb(255, 142, 137);
 const SUNSET_PEACH: Color32 = Color32::from_rgb(255, 173, 134);
 const READY_GREEN: Color32 = Color32::from_rgb(133, 222, 169);
@@ -3501,39 +3742,26 @@ fn spinning_tyre(painter: &egui::Painter, center: egui::Pos2, radius: f32, time:
     painter.circle_filled(center, rim * 0.1, Color32::from_rgb(28, 22, 38));
 }
 
-/// A small engine drawing for the home page's title.
-fn engine_icon(ui: &mut egui::Ui) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(28.0, 22.0), egui::Sense::hover());
-    let stroke = Stroke::new(1.7_f32, SUNSET_PEACH);
-    let point = |x, y| rect.min + egui::vec2(x, y);
-    ui.painter().add(egui::Shape::line(
-        vec![
-            point(4.0, 7.0), point(8.0, 7.0), point(11.0, 4.0), point(18.0, 4.0),
-            point(21.0, 7.0), point(26.0, 7.0), point(26.0, 16.0), point(21.0, 16.0),
-            point(18.0, 19.0), point(10.0, 19.0), point(7.0, 16.0), point(4.0, 16.0),
-            point(4.0, 7.0),
-        ],
-        stroke,
-    ));
-    ui.painter().line_segment([point(1.0, 8.0), point(1.0, 15.0)], stroke);
-    ui.painter().line_segment([point(12.0, 1.0), point(18.0, 1.0)], stroke);
-}
-
-
 fn style(ctx: &egui::Context) {
     let mut v = egui::Visuals::dark();
     let accent = Color32::from_rgb(255, 92, 160);
     v.panel_fill = SUNSET_BG;
     v.window_fill = Color32::from_rgb(22, 18, 36);
     v.extreme_bg_color = Color32::from_rgb(10, 8, 18);
-    v.widgets.inactive.bg_fill = Color32::from_rgb(36, 30, 58);
-    v.widgets.inactive.weak_bg_fill = Color32::from_rgb(36, 30, 58);
-    v.widgets.hovered.bg_fill = Color32::from_rgb(60, 44, 92);
-    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(60, 44, 92);
+    v.widgets.inactive.bg_fill = Color32::from_rgb(51, 38, 70);
+    v.widgets.inactive.weak_bg_fill = Color32::from_rgb(51, 38, 70);
+    v.widgets.hovered.bg_fill = Color32::from_rgb(68, 50, 92);
+    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(68, 50, 92);
     v.widgets.active.bg_fill = accent;
     v.selection.bg_fill = Color32::from_rgb(99, 42, 82);
     v.selection.stroke = Stroke::new(1.0_f32, Color32::WHITE);
     v.hyperlink_color = SUNSET_PEACH;
+    v.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(220, 211, 230);
+    v.widgets.noninteractive.bg_stroke.color = Color32::from_rgb(48, 36, 64);
+    v.widgets.inactive.fg_stroke.color = Color32::from_rgb(232, 224, 240);
+    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.rounding = egui::Rounding::same(9.0);
+    }
     // The same dark colours whatever Windows' light or dark mode is: one style for both,
     // and the dark one always used.
     ctx.options_mut(|o| o.theme_preference = egui::ThemePreference::Dark);
@@ -3649,23 +3877,6 @@ fn resize_edges(ctx: &egui::Context) {
     }
 }
 
-fn nav_button(ui: &mut egui::Ui, selected: bool, text: String) -> egui::Response {
-    // The menu is laid out top-down with the reading side as its cross side.
-    let rtl = ui.layout().horizontal_align() == egui::Align::RIGHT;
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 34.0), egui::Sense::click());
-    let fill = if selected { SUNSET_SELECTED } else if response.hovered() { Color32::from_rgb(45, 32, 62) } else { Color32::TRANSPARENT };
-    ui.painter().rect_filled(rect, 8.0, fill);
-    if selected {
-        // A bar on the reading side marks the open page.
-        let x = if rtl { rect.right() - 3.0 } else { rect.left() };
-        ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(x, rect.top() + 6.0), egui::vec2(3.0, rect.height() - 12.0)), 2.0, SUNSET_ACTION);
-    }
-    let color = if selected { Color32::WHITE } else { Color32::from_rgb(218, 209, 235) };
-    let (pos, anchor) = if rtl { (egui::pos2(rect.right() - 12.0, rect.center().y), egui::Align2::RIGHT_CENTER) } else { (egui::pos2(rect.left() + 12.0, rect.center().y), egui::Align2::LEFT_CENTER) };
-    ui.painter().text(pos, anchor, text, egui::FontId::proportional(15.0), color);
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
-}
-
 /// A choice shown as a button: filled when chosen, outlined when not.
 /// The presets as a slider: four stops, lightest to heaviest (mirrored in Arabic), the chosen
 /// one lit (none while the choices are the player's own), ★ over the one for this PC.
@@ -3731,13 +3942,27 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 }
 
 fn chip(ui: &mut egui::Ui, text: String, on: bool, width: f32) -> egui::Response {
-    let text = RichText::new(text).strong().color(if on { SUNSET_BG } else { Color32::from_rgb(232, 222, 240) });
-    let button = egui::Button::new(text)
-        .fill(if on { SUNSET_ACTION } else { Color32::from_rgb(30, 21, 43) })
-        .stroke(Stroke::new(1.0_f32, if on { SUNSET_ACTION } else { Color32::from_rgb(78, 60, 102) }))
-        .rounding(8.0)
-        .min_size(egui::vec2(width, 32.0));
+    let button = egui::Button::new(bold(text, 14.5).color(if on { TEXT } else { QUIET }))
+        .fill(if on { Color32::from_rgb(92, 50, 84) } else { Color32::from_rgb(43, 31, 59) })
+        .stroke(if on { Stroke::new(1.0_f32, SUNSET_ACTION) } else { Stroke::NONE })
+        .rounding(17.0)
+        .min_size(egui::vec2(width, 34.0));
     ui.add(button)
+}
+
+/// A settings row: the name (its meaning when pointed at) and, on the far side, its control.
+fn opt_row(ui: &mut egui::Ui, l: &str, name: egui::text::LayoutJob, about: String, control: impl FnOnce(&mut egui::Ui)) {
+    let rtl = l == "ar";
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::hover());
+    let name = ui.fonts(|f| f.layout_job(name));
+    let x = if rtl { rect.right() - name.size().x } else { rect.left() };
+    let color = if ui.is_enabled() { TEXT } else { QUIET };
+    ui.painter().galley(egui::pos2(x, rect.center().y - name.size().y / 2.0), name, color);
+    response.on_hover_text(about);
+    let trail = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+    let mut side = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(trail));
+    side.spacing_mut().interact_size.y = 34.0; // a box is placed by this height: level with the name
+    control(&mut side);
 }
 
 /// An option's name in a fixed width, on the reading side of its box.
@@ -3855,18 +4080,17 @@ fn server_tile(ui: &mut egui::Ui, l: &str, sv: &online::Public, named: bool) -> 
 fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::none()
         .fill(SUNSET_PANEL)
-        .rounding(12.0)
-        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(58, 46, 81)))
-        .inner_margin(11.0)
+        .rounding(14.0)
+        .inner_margin(egui::Margin::symmetric(18.0, 14.0))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             if !title.is_empty() {
-                ui.label(RichText::new(title).strong().size(17.0).color(SUNSET_PEACH));
-                ui.add_space(4.0);
+                ui.label(bold(title, 17.0));
+                ui.add_space(6.0);
             }
             add(ui);
         });
-    ui.add_space(4.0);
+    ui.add_space(6.0);
 }
 
 /// Text as the search compares it: small letters, and Arabic without its marks and with one form
@@ -3886,12 +4110,19 @@ fn search_text(t: &str) -> String {
 }
 
 /// An option's name; a changed one (not the default) gets a dot and a warm colour.
-fn opt_name(l: &str, en: &str, ar: &str, changed: bool) -> RichText {
-    if changed {
-        RichText::new(tr(l, &format!("● {en}"), &format!("{ar} ●"))).color(Color32::from_rgb(255, 190, 90))
-    } else {
-        RichText::new(tr(l, en, ar))
+fn opt_name(l: &str, en: &str, ar: &str, changed: bool) -> egui::text::LayoutJob {
+    let font = egui::FontId::proportional(15.0);
+    let mut job = egui::text::LayoutJob::default();
+    let put = |job: &mut egui::text::LayoutJob, t: &str, c: Color32| job.append(t, 0.0, egui::TextFormat::simple(font.clone(), c));
+    // Changed from the default: the same name with a mark beside it (on its far side in both).
+    if changed && l == "ar" {
+        put(&mut job, "• ", SUNSET_ACTION);
     }
+    put(&mut job, &tr(l, en, ar), if changed { TEXT } else { Color32::from_rgb(205, 195, 217) });
+    if changed && l != "ar" {
+        put(&mut job, " •", SUNSET_ACTION);
+    }
+    job
 }
 
 /// The saved settings, key by key: a key whose type changed between versions (or that is
@@ -3931,8 +4162,8 @@ fn pick_file(target: &mut String, what: &str, ext: &[&str]) {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.load_bg(ctx);
-        self.load_cover(ctx);
         self.take_shots(ctx);
+        self.watch_files(ctx);
         let running = self.progress.lock().unwrap().running;
         // Discord: shown from the game's start (after the shaders) to its end.
         let playing = running && self.progress.lock().unwrap().game_started;
@@ -3958,46 +4189,10 @@ impl eframe::App for App {
         }
         title_bar(ctx, &self.logo);
         resize_edges(ctx);
-        egui::TopBottomPanel::top("top").show_separator_line(false).frame(egui::Frame::none().fill(TITLE_BG).inner_margin(egui::Margin { left: 12.0, right: 12.0, top: 2.0, bottom: 10.0 })).show(ctx, |ui| {
-            // Header: the user's own picture if chosen, else a gradient band.
-            let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 56.0), egui::Sense::hover());
-            if let Some(t) = &self.bg {
-                let ts = t.size_vec2();
-                let scale = (rect.width() / ts.x).max(rect.height() / ts.y);
-                let shown = egui::vec2(rect.width() / (ts.x * scale), rect.height() / (ts.y * scale));
-                let uv = egui::Rect::from_center_size(egui::pos2(0.5, 0.5), shown);
-                ui.painter().image(t.id(), rect, uv, Color32::WHITE);
-            } else {
-                let mut gradient = egui::Mesh::default();
-                gradient.colored_vertex(rect.left_top(), Color32::from_rgb(38, 25, 65));
-                gradient.colored_vertex(rect.right_top(), Color32::from_rgb(117, 42, 73));
-                gradient.colored_vertex(rect.right_bottom(), Color32::from_rgb(79, 28, 56));
-                gradient.colored_vertex(rect.left_bottom(), Color32::from_rgb(24, 20, 42));
-                gradient.add_triangle(0, 1, 2);
-                gradient.add_triangle(0, 2, 3);
-                ui.painter().add(egui::Shape::mesh(gradient));
-            }
-            if self.bg.is_some() {
-                ui.painter().rect_filled(rect, 0.0, Color32::from_black_alpha(140));
-            }
-            ui.painter().text(
-                egui::pos2(rect.left() + 18.0, rect.center().y),
-                egui::Align2::LEFT_CENTER,
-                "SUNLINE",
-                egui::FontId::proportional(26.0),
-                Color32::WHITE,
-            );
-            if !self.s.lang.is_empty() {
-                let l = self.s.lang.clone();
-                let language = if l == "ar" { "English".to_owned() } else { tr("ar", "", "العربية") };
-                let place = egui::Rect::from_min_size(egui::pos2(rect.right() - 112.0, rect.center().y - 15.0), egui::vec2(96.0, 30.0));
-                let button = egui::Button::new(RichText::new(language).color(Color32::WHITE)).fill(Color32::from_black_alpha(90)).stroke(Stroke::new(1.0_f32, Color32::from_white_alpha(60)));
-                if ui.put(place, button).clicked() {
-                    self.s.lang = if l == "ar" { "en".into() } else { "ar".into() };
-                }
-            }
-        });
-        egui::TopBottomPanel::bottom("bottom").frame(egui::Frame::none().fill(Color32::from_rgb(18, 14, 30)).inner_margin(12.0)).show(ctx, |ui| {
+        // The home page has Play in its picture: there the bar comes only when it has something to say.
+        let on_home = self.page == Page::Home && !self.s.lang.is_empty();
+        let bar = !on_home || running || self.save_error.is_some() || !self.progress.lock().unwrap().finished_msg.is_empty();
+        egui::TopBottomPanel::bottom("bottom").show_separator_line(false).frame(egui::Frame::none().fill(SUNSET_BG).inner_margin(egui::Margin { left: 20.0, right: 20.0, top: 8.0, bottom: 14.0 })).show_animated(ctx, bar, |ui| {
             let l = self.s.lang.clone();
             if let Some(error) = &self.save_error {
                 ui.label(tr(&l, "Could not save settings", "تعذّر حفظ الإعدادات")).on_hover_text(error.as_str());
@@ -4066,10 +4261,7 @@ impl eframe::App for App {
                 } else {
                     let ready = self.s.ready_to_play();
                     let (en, ar) = if self.page == Page::Setup { ("Finish setup", "إنهاء الإعداد") } else { ("Play", "تشغيل") };
-                    let play = egui::Button::new(RichText::new(tr(&l, en, ar)).size(22.0).strong().color(SUNSET_BG))
-                        .fill(SUNSET_ACTION)
-                        .min_size(egui::vec2(200.0, 48.0));
-                    if ui.add_enabled(ready, play).clicked() {
+                    if !on_home && main_button(ui, ready, tr(&l, en, ar), egui::vec2(180.0, 44.0)).clicked() {
                         if self.page == Page::Setup {
                             self.s.setup_done = true;
                             self.page = Page::Home;
@@ -4077,7 +4269,7 @@ impl eframe::App for App {
                             self.start("play", ctx.clone());
                         }
                     }
-                    if !ready && self.page != Page::Setup && ui.button(tr(&l, "Open setup", "فتح الإعداد")).clicked() {
+                    if !ready && !on_home && self.page != Page::Setup && quiet_button(ui, tr(&l, "Open setup", "فتح الإعداد"), 40.0).clicked() {
                         self.page = Page::Setup;
                     }
                 }
@@ -4088,7 +4280,7 @@ impl eframe::App for App {
         });
         self.navigation(ctx, running);
         egui::CentralPanel::default().frame(
-            egui::Frame::none().fill(ctx.style().visuals.panel_fill).inner_margin(16.0),
+            egui::Frame::none().fill(ctx.style().visuals.panel_fill).inner_margin(egui::Margin { left: 20.0, right: 20.0, top: 8.0, bottom: 8.0 }),
         ).show(ctx, |ui| {
             if self.s.lang.is_empty() {
                 ui.add_space(30.0);
@@ -4128,6 +4320,7 @@ impl eframe::App for App {
             } else {
             {
                 let lang = self.s.lang.clone();
+                self.settings_tabs(ui);
                 ui.with_layout(egui::Layout::top_down(text_align(&lang)), |ui| ui.add_enabled_ui(!running, |ui| match self.tab {
                     0 => {
                         if self.s.build == Build::Nvidia { card(ui, &tr(&lang, "Shaders", "تهيئة الشيدرز"), |ui| {
@@ -4254,7 +4447,7 @@ impl eframe::App for App {
                         if ui.button(tr(&self.s.lang, "Open game setup", "فتح إعداد اللعبة")).clicked() {
                             self.page = Page::Setup;
                         }
-                        card(ui, &tr(&lang, "Game", "ملفات اللعبة"), |ui| {
+                        card(ui, &tr(&lang, "Game folder", "مجلد اللعبة"), |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(tr(&lang, "Folder", "المجلد"));
                                 ui.text_edit_singleline(&mut self.s.game_dir);
@@ -4262,18 +4455,12 @@ impl eframe::App for App {
                                     self.pick_game_dir();
                                 }
                             });
-                            ui.horizontal(|ui| {
-                                ui.label(tr(&lang, "EXE   ", "ملف التشغيل"));
-                                ui.text_edit_singleline(&mut self.s.game_exe);
-                                if ui.button(tr(&lang, "Browse…", "استعراض…")).clicked() {
-                                    pick_file(&mut self.s.game_exe, "Game", &["exe"]);
-                                }
-                            });
-                            ui.label(RichText::new(tr(&lang, "Read only — the launcher never writes into the game folder.", "مجلد اللعبة للقراءة فقط.")).weak());
+                            desc_label(ui, &lang, tr_wrap(&lang, "Sunline writes into the game folder only when you ask it to: the Arabic translation, or a repair.", "لا يكتب Sunline في مجلد اللعبة إلا بطلبك: عند تثبيت التعريب أو إصلاح الملفات.", 90));
                         });
+                        self.files_card(ui, running);
                         card(ui, &tr(&lang, "Look", "المظهر"), |ui| {
                             ui.horizontal(|ui| {
-                                ui.label(tr(&lang, "Header picture (your own image):", "صورة الترويسة"));
+                                ui.label(tr(&lang, "Home page picture (your own image):", "صورة الصفحة الرئيسية"));
                                 ui.text_edit_singleline(&mut self.s.background);
                                 if ui.button(tr(&lang, "Browse…", "استعراض…")).clicked() {
                                     pick_file(&mut self.s.background, "Image", &["png", "jpg", "jpeg"]);
@@ -4383,8 +4570,8 @@ fn main() -> eframe::Result<()> {
     }
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([900.0, 760.0])
-            .with_min_inner_size([760.0, 600.0])
+            .with_inner_size([1120.0, 780.0])
+            .with_min_inner_size([860.0, 620.0])
             .with_title("Sunline")
             .with_decorations(false)
             .with_icon(icon()),

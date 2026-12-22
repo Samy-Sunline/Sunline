@@ -71,3 +71,7 @@ Sunline is GPL-3.0-or-later (LICENSE). No game files are included.
     dlss-unlocked NR-v0.10.11 (https://github.com/ShyVortex/dlss-unlocked) and takes from it NVIDIA's signed
     nvngx_dlssnr.dll (RTX 50) and the openNR build (RTX 20/30/40), each checked against the SHA-256 that Vodka pins
     for its own Get Runtimes. NVIDIA's files are under NVIDIA's licence (nvngx_dlss.license.txt in that package).
+
+14. IBM Plex Sans Arabic (Copyright 2017 IBM Corp., https://github.com/IBM/plex), SIL Open Font License 1.1, inside
+    Sunline.exe as its font; the licence is source\assets\fonts\OFL.txt. The home page's sunset is Sunline's own
+    drawing (source\assets\hero.py).

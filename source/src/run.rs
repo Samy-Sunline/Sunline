@@ -357,7 +357,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             #[cfg(windows)]
             q.creation_flags(CREATE_NO_WINDOW);
             if q.status().ok().and_then(|c| c.code()) == Some(2) {
-                progress.lock().unwrap().log.push(tr(&l, "Sunline Vodka Engine: setting NVIDIA's shader heap (accept the administrator prompt)", "Sunline Vodka Engine: ضبط ذاكرة الشيدرز في تعريف NVIDIA (وافق على طلب صلاحيات المسؤول)"));
+                progress.lock().unwrap().log.push(tr(&l, "Sunline Engine 4.0: setting NVIDIA's shader heap (accept the administrator prompt)", "Sunline Engine 4.0: ضبط ذاكرة الشيدرز في تعريف NVIDIA (وافق على طلب صلاحيات المسؤول)"));
                 let arg = format!("Start-Process -Wait -Verb RunAs -FilePath '{}' -ArgumentList 'nvprofile'", exe.display());
                 let mut e = Command::new("powershell");
                 e.args(["-NoProfile", "-Command", &arg]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
@@ -617,7 +617,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             }
         }
         if !crate::online::place(&mods_dir) {
-            progress.lock().unwrap().log.push(tr(&l, "Online: the online files could not go into Vodka 2.0's mods folder", "أونلاين: تعذّر وضع ملفات الأونلاين في مجلد مودات Vodka 2.0"));
+            progress.lock().unwrap().log.push(tr(&l, "Online: the online files could not go into the engine's mods folder", "أونلاين: تعذّر وضع ملفات الأونلاين في مجلد مودات المحرك"));
             return false;
         }
         for (k, v) in crate::online::env(&s.online_server, &s.online_name, &s.online_password, s.online_story_now, s.online_police_now) {
@@ -674,6 +674,11 @@ fn exe_hash(game_exe: &str) -> Option<String> {
     Some(hasher.finalize().to_hex().to_string())
 }
 
+/// The game's EXE is the original 1.0.2.1.
+pub(crate) fn exe_is_original(game_exe: &str) -> bool {
+    exe_hash(game_exe).is_some_and(|h| h == RETAIL)
+}
+
 /// The game's EXE is one the Arabic translation made: the engines take it as the retail build
 /// (SUNLINE_ARABIC_EXE).
 pub(crate) fn arabic_exe(game_exe: &str, game_dir: &str) -> bool {
@@ -691,8 +696,8 @@ pub(crate) fn exe_problem(l: &str, game_exe: &str, game_dir: &str) -> Option<Str
     }
     Some(tr(
         l,
-        "The game's EXE (game_scarlett_master.exe) is not the original 1.0.2.1: a patch, a mod or another translation changed it, and no engine can run it (Vodka stops, Darner stays on the loading screen). Put back the original from your own copy of the game, or remove what changed it; Sunline's Arabic translation can then be installed on it.",
-        "ملف تشغيل اللعبة (game_scarlett_master.exe) ليس الأصلي 1.0.2.1: عدّله باتش أو مود أو تعريب آخر، ولا يوجد محرك يستطيع تشغيله (يتوقف Vodka، ويعلق Darner على شاشة التحميل). أعد الملف الأصلي من نسختك من اللعبة، أو أزل ما عدّله، ثم يمكنك تثبيت تعريب Sunline عليه.",
+        "The game's EXE (game_scarlett_master.exe) is not the original 1.0.2.1: a patch, a mod or another translation changed it, and the engine cannot run it. Put back the original from your own copy of the game, or remove what changed it; Sunline's Arabic translation can then be installed on it.",
+        "ملف تشغيل اللعبة (game_scarlett_master.exe) ليس الأصلي 1.0.2.1: عدّله باتش أو مود أو تعريب آخر، ولا يستطيع المحرك تشغيله. أعد الملف الأصلي من نسختك من اللعبة، أو أزل ما عدّله، ثم يمكنك تثبيت تعريب Sunline عليه.",
     ))
 }
 

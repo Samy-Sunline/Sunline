@@ -250,7 +250,7 @@ pub fn download(job: Arc<Mutex<Job>>, game_exe: String, ctx: eframe::egui::Conte
 }
 
 /// Free space on the drive of `path`, in bytes (asked through PowerShell; none when it cannot tell).
-fn free_bytes(path: &Path) -> Option<u64> {
+pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
     let arg = format!("(Get-Item -LiteralPath '{}').PSDrive.Free", path.display().to_string().replace('\'', "''"));
     let out = hidden(&mut Command::new("powershell")).args(["-NoProfile", "-Command", &arg]).output().ok()?;
     String::from_utf8_lossy(&out.stdout).trim().parse().ok()
