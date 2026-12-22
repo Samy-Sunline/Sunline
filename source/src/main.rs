@@ -716,6 +716,12 @@ impl Settings {
         }
     }
 
+    /// DLSS 5 beside frames only MFG Unlocker makes: on some PCs the card stops answering then (Vodka
+    /// issues #3123, #3756). The page warns, and the engine is told not to pause DLSS 5 for it.
+    pub(crate) fn nr_risky(&self) -> bool {
+        self.build.is_vodka() && self.gpu != Gpu::Amd && nr_risk(self.f10().1, &gpu_found().flatten().map(|(_, card)| card).unwrap_or_default())
+    }
+
     fn f10_mut(&mut self) -> &mut BTreeMap<String, String> {
         if self.build.is_vodka() {
             &mut self.vodka_game
@@ -1963,14 +1969,20 @@ impl App {
             ui.add_enabled_ui(!running, |ui| self.amd_water_card(ui));
         }
         // What does not work together, said here with its cure.
-        if self.nr_blocked() {
+        if self.s.nr_risky() {
             ui.add_enabled_ui(!running, |ui| {
                 ui.with_layout(egui::Layout::top_down(align), |ui| {
                     card(ui, "", |ui| {
-                        ui.add(egui::Label::new(RichText::new(tr_wrap(&l, "⚠ DLSS 5 stays paused: this card runs it with frame generation at 2x at most.", "⚠ DLSS 5 متوقف: لا يعمل على بطاقتك مع توليد الإطارات إلا على 2x أو أقل.", 80)).color(Color32::from_rgb(255, 190, 90)).strong()));
+                        let old = gpu_found().flatten().is_some_and(|(_, card)| card.contains("RTX 20") || card.contains("RTX 30"));
+                        ui.add(egui::Label::new(RichText::new(tr_wrap(&l, "⚠ DLSS 5 with this frame generation is not official on this card. The screen may freeze, or the game or the PC may stop.", "⚠ تشغيل DLSS 5 مع توليد الإطارات هذا غير رسمي على بطاقتك. قد تتجمد الشاشة، أو تتوقف اللعبة أو الجهاز.", 80)).color(Color32::from_rgb(255, 190, 90)).strong()));
+                        desc_label(ui, &l, tr_wrap(&l, "There is no fix for it yet. If it happens, pick one of the safe choices:", "لا يوجد إصلاح لهذه المشكلة حتى الآن. إذا واجهتها فاختر أحد الخيارين الآمنين:", 90));
                         row(ui, &l, |ui| {
-                            if ui.button(tr(&l, "Frame generation to 2x", "اجعل توليد الإطارات 2x")).clicked() {
+                            let safe = if old { tr(&l, "Frame generation to FSR 2x", "اجعل توليد الإطارات FSR 2x") } else { tr(&l, "Frame generation to 2x", "اجعل توليد الإطارات 2x") };
+                            if ui.button(safe).clicked() {
                                 self.s.f10_mut().insert("frame_generation".into(), "2x".into());
+                                if old {
+                                    self.s.f10_mut().insert("frame_generator".into(), "fsr".into());
+                                }
                             }
                             if ui.button(tr(&l, "Turn DLSS 5 off", "أوقف DLSS 5")).clicked() {
                                 self.s.f10_mut().insert("neural_rendering".into(), "default".into());
@@ -2138,19 +2150,6 @@ impl App {
                 desc_label(ui, &l, tr_wrap(&l, "On AMD cards (RX 9000 most of all) the sea showed black or pixelated blocks around the player. On: the shaders are made without the engine's promoted bindings, which brings the water back. A change makes the shaders be built again once (with Shaders before the game, before the window shows); frames may be a little lower.", "على بطاقات AMD (خاصة RX 9000) كانت تظهر في البحر مربعات سوداء أو بكسلات حول اللاعب. عند التفعيل تُبنى الشيدرز دون الربط المختصر الخاص بالمحرك، فيعود الماء طبيعيًا. أي تغيير فيه يعيد بناء الشيدرز مرة واحدة (قبل ظهور النافذة)، وقد ينخفض عدد الإطارات قليلًا.", 80));
             });
         });
-    }
-
-    /// VSync: one switch, for the engine chosen.
-    /// DLSS 5 asked for with more frames than it runs with: on RTX 20 to 40 the engine pauses it
-    /// when DLSS makes 3x or 4x through MFG Unlocker.
-    fn nr_blocked(&self) -> bool {
-        let (_, chosen) = self.s.f10();
-        let is = |key: &str, any: &[&str]| any.contains(&cnf_settings::value(chosen, key));
-        is("neural_rendering", &["on"])
-            && is("frame_generation", &["3x", "4x"])
-            && is("frame_generator", &["default", "dlss"])
-            && self.s.gpu != Gpu::Amd
-            && !gpu_found().flatten().is_some_and(|(_, card)| card.contains("RTX 50"))
     }
 
     /// Whether an option does anything beside the others as chosen: one that does not is left out.
@@ -3378,7 +3377,16 @@ fn tr(lang: &str, en: &str, ar: &str) -> String {
 
 #[cfg(test)]
 mod localization_tests {
-    use super::tr;
+    use super::{nr_risk, tr, BTreeMap};
+
+    #[test]
+    fn dlss5_is_risky_only_beside_frames_the_unlocker_makes() {
+        let pick = |fg: &str, by: &str| BTreeMap::from([("neural_rendering", "on"), ("frame_generation", fg), ("frame_generator", by)].map(|(k, v)| (k.to_owned(), v.to_owned())));
+        for (card, risky) in [("GeForce RTX 3050", [true, true]), ("GeForce RTX 4070 Ti", [false, true]), ("GeForce RTX 5070", [false, false])] {
+            assert_eq!(["2x", "4x"].map(|fg| nr_risk(&pick(fg, "dlss"), card)), risky, "{card}");
+            assert!(!nr_risk(&pick("2x", "fsr"), card));
+        }
+    }
 
     #[test]
     fn mirrors_parentheses_without_reversing_the_f1_shortcut() {
@@ -3433,6 +3441,16 @@ fn find_exe(dir: &Path) -> Option<PathBuf> {
 /// The graphics cards Windows lists; NVIDIA first if there is one (an AMD
 /// processor's own graphics is listed too on many PCs).
 /// The card, if it has been found yet: never waits (the window's thread must not).
+/// See [`Settings::nr_risky`]. RTX 40 makes 2x by itself, RTX 20 and 30 none, RTX 50 all.
+fn nr_risk(chosen: &BTreeMap<String, String>, card: &str) -> bool {
+    let is = |key: &str, any: &[&str]| any.contains(&cnf_settings::value(chosen, key));
+    let old = card.contains("RTX 20") || card.contains("RTX 30");
+    is("neural_rendering", &["on"])
+        && is("frame_generation", if old { &["2x", "3x", "4x"] } else { &["3x", "4x"] })
+        && is("frame_generator", &["default", "dlss"])
+        && !card.contains("RTX 50")
+}
+
 fn gpu_found() -> Option<Option<(Gpu, String)>> {
     GPU_FOUND.get().cloned()
 }

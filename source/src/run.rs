@@ -567,6 +567,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             }
         }
     }
+    if vodka && s.nr_risky() {
+        // DLSS 5 goes on beside MFG Unlocker's frames: the graphics page has warned the player.
+        env.insert("LARP_NR_DIRECT_LEGACY".into(), "1".into());
+    }
     if vodka && s.vsync {
         env.insert("LARP_VSYNC".into(), "1".into());
     }
