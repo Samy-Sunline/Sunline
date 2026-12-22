@@ -1308,19 +1308,38 @@ impl App {
             // Who you are.
             card(ui, &tr(&l, "You", "أنت"), |ui| {
                 ui.add_enabled_ui(!hosting && !in_lobby, |ui| {
-                    row(ui, &l, |ui| {
-                        opt_label(ui, tr(&l, "Your name (English letters)", "اسمك (بالإنجليزية)"));
-                        let mut n = self.s.online_name.clone();
-                        if ui.add(egui::TextEdit::singleline(&mut n).desired_width(200.0)).changed() {
-                            self.s.online_name = online::name_chars(&n);
-                        }
-                    });
-                    row(ui, &l, |ui| {
-                        opt_label(ui, tr(&l, "Server password (optional)", "كلمة سر السيرفر (اختياري)"));
-                        let mut p = self.s.online_password.clone();
-                        if ui.add(egui::TextEdit::singleline(&mut p).desired_width(200.0)).changed() {
-                            self.s.online_password = online::password_chars(&p);
-                        }
+                    // Side by side: who you are, and the server's password.
+                    let rtl = l == "ar";
+                    let dir = if rtl { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+                    let half = (ui.available_width() - 14.0) / 2.0;
+                    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
+                        ui.spacing_mut().item_spacing.x = 14.0;
+                        ui.allocate_ui_with_layout(egui::vec2(half, 0.0), egui::Layout::top_down(side), |ui| {
+                            // Letters the game cannot take are left out as they are typed: said under it.
+                            let dropped = ui.id().with("name dropped");
+                            let mut n = self.s.online_name.clone();
+                            if field(ui, &l, &tr(&l, "Your name", "اسمك"), &mut n, &tr(&l, "In English letters", "بالأحرف الإنجليزية"), false, None).0.changed() {
+                                self.s.online_name = online::name_chars(&n);
+                                let bad = self.s.online_name != n;
+                                ui.data_mut(|d| d.insert_temp(dropped, bad));
+                            }
+                            if ui.data(|d| d.get_temp(dropped)).unwrap_or(false) {
+                                ui.label(RichText::new(tr(&l, "English letters and numbers only.", "أحرف إنجليزية وأرقام فقط.")).size(13.5).color(warn));
+                            }
+                        });
+                        ui.allocate_ui_with_layout(egui::vec2(half, 0.0), egui::Layout::top_down(side), |ui| {
+                            let shown = ui.id().with("password shown");
+                            let show: bool = ui.data(|d| d.get_temp(shown)).unwrap_or(false);
+                            let mut p = self.s.online_password.clone();
+                            let button = (!p.is_empty()).then(|| if show { tr(&l, "Hide", "إخفاء") } else { tr(&l, "Show", "إظهار") });
+                            let (typed, pressed) = field(ui, &l, &tr(&l, "Server password (optional)", "كلمة سر السيرفر (اختياري)"), &mut p, &tr(&l, "Empty: open to all", "فارغة: مفتوح للجميع"), !show, button);
+                            if typed.changed() {
+                                self.s.online_password = online::password_chars(&p);
+                            }
+                            if pressed {
+                                ui.data_mut(|d| d.insert_temp(shown, !show));
+                            }
+                        });
                     });
                 });
                 desc_label(ui, &l, tr_wrap(&l, "The host's password, the same for everyone. Empty: anyone with the address can join.", "كلمة سر يضعها المستضيف، وهي واحدة للجميع. إذا تُركت فارغة يستطيع الدخول كل من لديه العنوان.", 80));
@@ -1488,9 +1507,10 @@ impl App {
                                 });
                             });
                             ui.add_space(4.0);
-                            egui::Frame::none().fill(Color32::from_rgb(30, 21, 43)).rounding(8.0).stroke(Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102))).inner_margin(egui::Margin::symmetric(8.0, 5.0)).show(ui, |ui| {
-                                ui.add(egui::TextEdit::singleline(&mut self.public_find).hint_text(tr(&l, "🔍 Search by name", "🔍 ابحث بالاسم")).frame(false).desired_width(f32::INFINITY));
-                            });
+                            let button = (!self.public_find.is_empty()).then(|| tr(&l, "Clear", "مسح"));
+                            if field(ui, &l, "", &mut self.public_find, &tr(&l, "Search by name", "ابحث بالاسم"), false, button).1 {
+                                self.public_find.clear();
+                            }
                             ui.add_space(6.0);
                             if refresh {
                                 online::public_fetch(&self.public, ui.ctx());
@@ -1516,11 +1536,32 @@ impl App {
             } else {
                 card(ui, &tr(&l, "Join a friend", "الدخول عند صديق"), |ui| {
                     ui.add_enabled_ui(!in_lobby, |ui| {
-                        row(ui, &l, |ui| {
-                            opt_label(ui, tr(&l, "The host's address or Steam code", "عنوان المستضيف أو كود Steam"));
-                            ui.add(egui::TextEdit::singleline(&mut self.s.online_join).hint_text(tr(&l, "1.2.3.4:7788 or a Steam code", "1.2.3.4:7788 أو كود Steam")).desired_width(240.0));
-                        });
+                        let button = if self.s.online_join.is_empty() { tr(&l, "Paste", "لصق") } else { tr(&l, "Clear", "مسح") };
+                        let (typed, pressed) = field(ui, &l, &tr(&l, "The host's Steam code or address", "كود Steam أو عنوان المستضيف"), &mut self.s.online_join, &tr(&l, "76561198… or 1.2.3.4:7788", "76561198… أو 1.2.3.4:7788"), false, Some(button));
+                        if typed.changed() {
+                            // Arabic digits as they are typed on an Arabic keyboard.
+                            self.s.online_join = self.s.online_join.chars().map(|c| match c { '٠'..='٩' => char::from(b'0' + (c as u32 - '٠' as u32) as u8), c => c }).collect();
+                        }
+                        if pressed {
+                            typed.request_focus();
+                            if self.s.online_join.is_empty() {
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+                            }
+                            self.s.online_join.clear();
+                        }
+                        join |= typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.s.online_name.trim().is_empty() && !self.s.online_join.trim().is_empty();
                     });
+                    let to = self.s.online_join.trim();
+                    if !to.is_empty() {
+                        let (text, tint) = if steamnet::parse_code(to).is_some() {
+                            (tr(&l, "✔ A Steam code", "كود Steam صحيح ✔"), READY_GREEN)
+                        } else if to.chars().all(|c| c.is_ascii_digit()) {
+                            (tr(&l, "A Steam code has 17 digits and starts with 7656119.", "كود Steam مكوّن من 17 رقمًا ويبدأ بـ7656119."), warn)
+                        } else {
+                            (tr(&l, &format!("Address: {}", online::address(to)), &format!("العنوان: {}", online::address(to))), QUIET)
+                        };
+                        ui.label(RichText::new(text).size(13.5).color(tint));
+                    }
                     if steamnet::parse_code(&self.s.online_join).is_some() {
                         steam_pad_note(ui, &l);
                     }
@@ -1617,18 +1658,17 @@ impl App {
                     }
                 }
                 ui.add_space(4.0);
-                row(ui, &l, |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.new_save).hint_text(tr(&l, "New save's name", "اسم الحفظ الجديد")).desired_width(180.0));
-                    if ui.add_enabled(!online::name_chars(&self.new_save).trim().is_empty(), egui::Button::new(tr(&l, "+ New save from my story", "+ حفظ جديد من قصتي"))).clicked() {
-                        match online::saves_new(&data, &self.new_save) {
-                            Ok(n) => {
-                                self.s.online_save = n;
-                                self.new_save.clear();
-                            }
-                            Err(e) => self.online_note = online_error(&l, &e),
+                let named = !online::name_chars(&self.new_save).trim().is_empty();
+                let (typed, pressed) = field(ui, &l, &tr(&l, "New save from my story", "حفظ جديد من قصتي"), &mut self.new_save, &tr(&l, "Its name, in English letters", "اسمه بالأحرف الإنجليزية"), false, named.then(|| tr(&l, "Add", "إضافة")));
+                if named && (pressed || typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                    match online::saves_new(&data, &self.new_save) {
+                        Ok(n) => {
+                            self.s.online_save = n;
+                            self.new_save.clear();
                         }
+                        Err(e) => self.online_note = online_error(&l, &e),
                     }
-                });
+                }
                 desc_label(ui, &l, tr_wrap(&l, "A named save keeps what you play on it; choose it above to load it next time.", "الحفظ المسمّى يحتفظ بتقدّمك، فاختره في الأعلى ليُحمَّل في المرة القادمة.", 80));
             });
             if !self.online_note.is_empty() {
@@ -2052,7 +2092,7 @@ impl App {
             egui::Frame::none().fill(Color32::from_rgb(30, 21, 43)).rounding(8.0).stroke(Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102))).inner_margin(egui::Margin::symmetric(8.0, 5.0)).show(ui, |ui| {
                 // egui draws typed Arabic letter by letter from the left: shown joined, right to left.
                 let mut joined = |ui: &egui::Ui, t: &str, _wrap: f32| {
-                    let shown = if t.chars().any(|c| ('\u{600}'..='\u{6FF}').contains(&c)) { tr("ar", "", t) } else { t.to_owned() };
+                    let shown = typed_text(t);
                     ui.fonts(|f| f.layout_no_wrap(shown, egui::TextStyle::Body.resolve(ui.style()), ui.visuals().text_color()))
                 };
                 ui.add(egui::TextEdit::singleline(&mut self.option_find).layouter(&mut joined).hint_text(tr(&l, "🔍 Search the settings", "🔍 ابحث في الإعدادات")).horizontal_align(align).frame(false).desired_width(f32::INFINITY));
@@ -4095,6 +4135,53 @@ fn opt_label(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Resp
     }).inner
 }
 
+/// Text a person wrote (typed here, or a server's name): Arabic joined and right to left, the rest as it is.
+fn typed_text(t: &str) -> String {
+    if t.chars().any(|c| ('\u{600}'..='\u{6FF}').contains(&c)) { tr("ar", "", t) } else { t.to_owned() }
+}
+
+/// A box to write in: its name above it, a hint while it is empty, a lit edge while it is written in, and
+/// a button inside its far end. Gives the text's response, and whether the button was pressed.
+fn field(ui: &mut egui::Ui, l: &str, name: &str, text: &mut String, hint: &str, secret: bool, button: Option<String>) -> (egui::Response, bool) {
+    if !name.is_empty() {
+        ui.label(RichText::new(name).size(13.5).color(QUIET));
+    }
+    let rtl = l == "ar";
+    let id = egui::Id::new(("field", name));
+    let (rect, back) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 42.0), egui::Sense::click());
+    let edge = if ui.memory(|m| m.has_focus(id)) {
+        Stroke::new(1.6_f32, SUNSET_ACTION)
+    } else if back.hovered() && ui.is_enabled() {
+        Stroke::new(1.0_f32, Color32::from_rgb(128, 104, 156))
+    } else {
+        Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102))
+    };
+    ui.painter().rect(rect, 10.0, Color32::from_rgb(18, 12, 27), edge);
+    let dir = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(6.0, 5.0))).layout(dir));
+    let pressed = button.is_some_and(|b| inside.add(egui::Button::new(RichText::new(b).size(13.0)).rounding(7.0).min_size(egui::vec2(0.0, 30.0))).clicked());
+    // Typed Arabic is shown joined and right to left (egui draws it letter by letter).
+    let mut joined = |ui: &egui::Ui, t: &str, _wrap: f32| {
+        let shown = if secret { "•".repeat(t.chars().count()) } else { typed_text(t) };
+        ui.fonts(|f| f.layout_no_wrap(shown, egui::FontId::proportional(16.0), TEXT))
+    };
+    let edit = egui::TextEdit::singleline(text)
+        .id(id)
+        .layouter(&mut joined)
+        .hint_text(RichText::new(hint).size(14.5).color(Color32::from_rgb(120, 106, 140)))
+        .horizontal_align(if rtl { egui::Align::Max } else { egui::Align::Min })
+        .vertical_align(egui::Align::Center)
+        .frame(false)
+        .margin(egui::Margin::symmetric(8.0, 0.0))
+        .min_size(egui::vec2(0.0, 32.0))
+        .desired_width(f32::INFINITY);
+    let typed = inside.add(edit);
+    if back.clicked() {
+        typed.request_focus();
+    }
+    (typed, pressed)
+}
+
 /// A section's bar on the full settings view: its name on the reading side, an arrow on the other.
 fn section_bar(ui: &mut egui::Ui, l: &str, title: &str, open: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 38.0), egui::Sense::click());
@@ -4172,7 +4259,7 @@ fn server_tile(ui: &mut egui::Ui, l: &str, sv: &online::Public, named: bool) -> 
                 ui.allocate_ui_with_layout(egui::vec2(w, 44.0), col, |ui| {
                     ui.set_width(w);
                     let lock = if sv.locked { "🔒 " } else { "" };
-                    ui.add(egui::Label::new(RichText::new(format!("{lock}{}", sv.name)).strong().size(15.5).color(Color32::WHITE)).truncate());
+                    ui.add(egui::Label::new(RichText::new(typed_text(&format!("{lock}{}", sv.name))).strong().size(15.5).color(Color32::WHITE)).truncate());
                     ui.allocate_ui_with_layout(egui::vec2(w, 18.0), lead, |ui| {
                         ui.label(RichText::new(tr(l, &format!("{} / {} players", sv.players, sv.max), &format!("{} من {} لاعب", sv.players, sv.max))).size(12.5).color(tint));
                         ui.label(RichText::new("·").color(Color32::GRAY));
@@ -4752,5 +4839,43 @@ mod game_files_tests {
         assert_eq!(super::missing_game_files(&exe), vec!["common.rpf"]);
         assert!(super::missing_game_files("").is_empty());
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod field_tests {
+    use super::*;
+
+    /// A click anywhere in the box writes in it, and its button is pressed without losing the text.
+    #[test]
+    fn a_field_takes_typing_and_its_button() {
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0));
+        let (mut text, mut presses, mut time) = (String::new(), 0, 0.0);
+        let mut frame = |text: &mut String, events: Vec<egui::Event>| {
+            time += 0.1;
+            let input = egui::RawInput { screen_rect: Some(screen), time: Some(time), events, focused: true, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
+                    presses += field(ui, "ar", "", text, "hint", true, Some("Show".to_owned())).1 as u32;
+                });
+            });
+        };
+        let click = |x: f32, y: f32, pressed| {
+            let pos = egui::pos2(x, y);
+            vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]
+        };
+        frame(&mut text, vec![]);
+        // The very edge of the box, outside the text itself.
+        frame(&mut text, click(200.0, 2.0, true));
+        frame(&mut text, click(200.0, 2.0, false));
+        frame(&mut text, vec![egui::Event::Text("abc".to_owned())]);
+        frame(&mut text, vec![egui::Event::Paste("1.2".to_owned())]);
+        assert_eq!(text, "abc1.2");
+        frame(&mut text, click(15.0, 21.0, true));
+        frame(&mut text, click(15.0, 21.0, false));
+        assert_eq!(text, "abc1.2");
+        drop(frame);
+        assert_eq!(presses, 1);
     }
 }
