@@ -6,6 +6,7 @@
 
 ### الجديد في هذا التحديث
 - **قائمة F10 ولوحة F9 بالعربية:** إعدادات الرسوم داخل اللعبة ولوحة الأداء والتنبيهات صارت بالعربية ومن اليمين إلى اليسار. تطفئها أو تشغّلها من صفحة الرسوم.
+- **صفحات أنظف:** صار شرح كل خيار خلف علامة تعجب بجانبه، ويظهر عند وضع المؤشر عليها. وتبقى التحذيرات والخطوات المهمة ظاهرة.
 - **خانات الكتابة في الأونلاين أوضح وأكبر:** زر لصق لكود Steam مع التنبيه إن كان ناقصًا، وكلمة السر مخفية ولها زر إظهار. وأسماء السيرفرات العربية لم تعد تظهر معكوسة.
 - **ملابس ماندي وبقية الشخصيات:** تحديث «تبديل الشخصية» إلى Alpha 2.5.1. تغيّر ملابسها من خزانة اللعبة والمحلات فور التبديل، بلا حفظ وتحميل، وتختار زيّها من صفحة المودات.
 - **عدّاد سرعة جديد (اختياري):** السرعة والغيار ودورات المحرك بخمسة أشكال، من صفحة المودات. يحتاج إلى تفعيل صفحة الغش.
@@ -25,6 +26,7 @@
 
 ### New in 3.0
 - **The F10 menu and the F9 panel in Arabic:** the engine's settings, performance panel and notices, right to left, with a switch on the Graphics page (when Sunline is in Arabic).
+- **Cleaner pages:** what each option does is behind an exclamation mark beside it, shown when you point at it. Warnings and steps you need stay in sight.
 - **Clearer boxes to write in on the Online page:** larger, with a Paste button for the Steam code (and a note when it is not complete), and a hidden password with a Show button. Arabic server names in the public list are no longer shown reversed.
 - **Clothes for Mandy and the others:** Protagonist Swap is now alpha 2.5.1. The game's wardrobe and shops dress the character right after the change, with no save and load, and the Mods page also picks one of their own outfits.
 - **A speedometer (optional):** speed, gear and engine speed in five looks (Better Speedometer), on the Mods page. It needs the Cheats page on.
