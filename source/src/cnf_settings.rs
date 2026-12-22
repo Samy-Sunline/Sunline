@@ -5,6 +5,59 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// What an option is for in one short line, by its key; empty: its name says it. The full texts stay in the
+/// tables (they come from the engine).
+const BRIEF: &[(&str, &str, &str)] = &[
+    ("resolution", "Applies at the next start.", "يُطبَّق في التشغيل التالي."),
+    ("display_mode", "", ""),
+    ("frame_rate", "", ""),
+    ("upscaler_sharpening", "", ""),
+    ("first_person", "", ""),
+    ("first_person_fov", "", ""),
+    ("hud_scale", "", ""),
+    ("upscaler", "DLSS for NVIDIA cards, FSR for any card.", "DLSS لكروت NVIDIA، وFSR لأي كرت."),
+    ("upscaler_mode", "Quality is clearer, performance is faster.", "الجودة أوضح، والأداء أسرع."),
+    ("upscaler_sharpener", "What sharpens the picture after DLSS.", "الأداة التي تزيد حدة الصورة بعد DLSS."),
+    ("neural_rendering", "More lifelike light and materials, at fewer frames. RTX cards with driver 610.88 or newer; downloaded once (745 MB).", "إضاءة ومواد أقرب للواقع، لكن بإطارات أقل. لكروت RTX بتعريف 610.88 أو أحدث، ويُنزَّل مرة واحدة (745 ميغابايت)."),
+    ("neural_rendering_scale", "Lower is faster, with less detail.", "الأقل أسرع، وبتفاصيل أقل."),
+    ("neural_rendering_strength", "Lower keeps more of the game's own light.", "الأقل يُبقي إضاءة اللعبة الأصلية أكثر."),
+    ("neural_rendering_style", "Natural keeps the game's colours; the others add contrast.", "الطبيعي يحافظ على ألوان اللعبة، والبقية تزيد التباين."),
+    ("neural_rendering_detail", "Lower is smoother.", "الأقل أنعم."),
+    ("neural_rendering_preset", "B is lighter and faster than A.", "B أخف وأسرع من A."),
+    ("ray_reconstruction", "Cleaner light and reflections, but heavier.", "إضاءة وانعكاسات أنظف، لكنها أثقل."),
+    ("frame_generation", "Smoother motion. Needs the upscaler on.", "حركة أنعم. يحتاج إلى تشغيل رافع الدقة."),
+    ("frame_generator", "DLSS for RTX cards, FSR (2x) for any card, XeSS up to 4x on Intel Arc (after restarting the game).", "DLSS لكروت RTX، وFSR ‏(2x) لأي كرت، وXeSS حتى 4x على Intel Arc (بعد إعادة تشغيل اللعبة)."),
+    ("reflex", "Less input delay. NVIDIA cards only.", "يقلل تأخير الاستجابة. لكروت NVIDIA فقط."),
+    ("texture_detail", "Lighter textures save the card's memory.", "الخامات الأخف توفّر ذاكرة الكرت."),
+    ("draw_scale", "Lower is lighter on the PC.", "الأقل أخف على الجهاز."),
+    ("crowd_density", "Lower is lighter on the processor.", "الأقل أخف على المعالج."),
+    ("traffic_density", "Lower is lighter on the processor.", "الأقل أخف على المعالج."),
+    ("frame_pacing", "Smoother motion when frames drop under the cap; may add a little delay.", "حركة أنعم عندما تقل الإطارات عن الحد، وقد يزيد التأخير قليلًا."),
+    ("rain_fix", "Brings back the rain missing in free roam.", "يعيد المطر المفقود في التجول الحر."),
+    ("hdr", "Turn HDR on in Windows first. Applies at the next start.", "فعّل HDR في ويندوز أولًا. يُطبَّق في التشغيل التالي."),
+    ("hdr_peak_brightness", "Set it to your screen's highest brightness.", "اجعله بقدر أقصى سطوع لشاشتك."),
+    ("perf_alerts", "Tells you when memory or shaders cost you frames.", "ينبهك عندما تنقص إطاراتك بسبب الذاكرة أو الشيدرز."),
+    ("record_threads", "Prepares the drawing on more cores.", "يجهّز الرسم على أنوية أكثر."),
+    ("compute_queue", "Runs the game's calculations beside the drawing.", "يشغّل حسابات اللعبة بجانب الرسم."),
+    ("shared_allocators", "Less work for the processor.", "يخفف العمل على المعالج."),
+    ("enhanced_barriers", "Less work sending to the card.", "يخفف الإرسال إلى الكرت."),
+    ("dstorage_cache", "Keeps textures on the drive (up to 32 GB) so that they load faster.", "يحفظ الخامات على القرص (حتى 32 غيغابايت) فتُحمَّل أسرع."),
+    ("residency_high", "Fewer hitches when the card's memory is full.", "يقلل التعليق عند امتلاء ذاكرة الكرت."),
+];
+
+/// The short text for `key`; without one, the first sentence of its full text, and nothing for the game's own
+/// settings whose full text only says that they were not tested.
+pub fn brief(key: &str, en: &'static str, ar: &'static str) -> (&'static str, &'static str) {
+    if let Some((_, en, ar)) = BRIEF.iter().find(|b| b.0 == key) {
+        return (en, ar);
+    }
+    if ar.contains("لم يُختبر أثرها") {
+        return ("", "");
+    }
+    let first = |t: &'static str| t.find(". ").map_or(t, |i| &t[..=i]);
+    (first(en), first(ar))
+}
+
 pub struct CnfItem {
     pub key: &'static str,
     pub section: u8,

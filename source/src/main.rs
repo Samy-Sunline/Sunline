@@ -1085,13 +1085,13 @@ impl App {
             if banner(ui, &l, Icon::Bolt, tr(&l, "Cheats menu", "قائمة الغش"), state, tint, &mut on) {
                 self.s.mods_on.insert(mods::CHEATS.to_owned(), on);
             }
-            about(ui, &l, tr_wrap(&l, "Kerosene (by ACDevkit, MIT): its whole menu opens in the game with F4, or L1+R1+L3+R3 together on a pad. The cheats below turn on by themselves about 5 seconds after you are in control, and what you change in the game's menu shows here. Online too: money, looks and the like are yours alone; the others see your character, your car and where you are.", "Kerosene (من ACDevkit، رخصة MIT): تفتح قائمته الكاملة داخل اللعبة بـ F4، أو بالضغط على L1+R1+L3+R3 معًا في اليد. الخيارات أدناه تعمل وحدها بعد نحو 5 ثوانٍ من تحكمك بالشخصية، وما تغيّره من قائمة اللعبة يظهر هنا. وتعمل في الأونلاين أيضًا: الكاش والمظهر وأمثالها لك وحدك، والآخرون يرون شخصيتك وسيارتك ومكانك.", 60));
+            about(ui, &l, tr_wrap(&l, "In the game, F4 opens it, or L1+R1+L3+R3 on a pad. The cheats start about 5 seconds after you are in control.", "تفتحها داخل اللعبة بـ F4، أو L1+R1+L3+R3 في اليد. يبدأ الغش بعد نحو 5 ثوانٍ من تحكمك بالشخصية.", 60));
             ui.add_space(12.0);
             ui.add_enabled_ui(on, |ui| {
                 // Ready sets.
                 let title = ui.label(bold(tr(&l, "Ready sets", "أوضاع جاهزة"), 17.0)).rect;
                 anchor(ui, HINT_TITLE, title);
-                about(ui, &l, tr_wrap(&l, "Easy story: running, fuel and ammo never end, and the danger stays. Chaos: every player, vehicle and weapon cheat, with the police still after you. No cheats: turns off everything on this page; what you turned on in the game's menu and is not here stays.", "راحة في القصة: ركض وبنزين وذخيرة لا تنتهي، ويبقى الخطر. فوضى: كل غش اللاعب والمركبة والسلاح، وتبقى الشرطة خلفك. بدون غش: يطفئ كل ما في هذه الصفحة، ويبقى ما فعّلته من قائمة اللعبة وليس هنا.", 60));
+                about(ui, &l, tr_wrap(&l, "Easy story: running, fuel and ammo. Chaos: every cheat, with the police after you.", "راحة في القصة: ركض وبنزين وذخيرة. فوضى: كل الغش، والشرطة خلفك.", 60));
                 row(ui, &l, |ui| {
                     let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
                     for (set, en, ar) in [(mods::CheatSet::Story, "Easy story", "راحة في القصة"), (mods::CheatSet::Chaos, "Chaos", "فوضى"), (mods::CheatSet::Off, "No cheats", "بدون غش")] {
@@ -1137,12 +1137,7 @@ impl App {
                         cheat_row(ui, &l, &target, lock, now.contains(lock.key));
                         let i = mods::cheat_amount(&target, bank).min(steps.len() - 1);
                         let mut pick = i;
-                        let how = if bank {
-                            tr_wrap(&l, "To get it, in the game: F4 → Player → Cash & Bank → Set BuckMe. The amount chosen here is already picked there.", "للحصول عليه داخل اللعبة: F4 ← اللاعب ← الكاش والبنك ← اضبط BuckMe. يكون المبلغ الذي تختاره هنا محددًا هناك.", 60)
-                        } else {
-                            tr_wrap(&l, "To get it, in the game: F4 → Player → Cash & Bank → Set Cash. The amount chosen here is already picked there. $20,000 at most.", "للحصول عليه داخل اللعبة: F4 ← اللاعب ← الكاش والبنك ← اضبط الكاش. يكون المبلغ الذي تختاره هنا محددًا هناك. الحد الأعلى 20,000$.", 60)
-                        };
-                        opt_row(ui, &l, opt_name(&l, "Amount", "المبلغ", false), how, |ui| {
+                        opt_row(ui, &l, opt_name(&l, "Amount", "المبلغ", false), String::new(), |ui| {
                             egui::ComboBox::from_id_salt(("cheat money", bank)).width(130.0).selected_text(mods::money(steps[i])).show_ui(ui, |ui| {
                                 for (k, a) in steps.iter().enumerate() {
                                     ui.selectable_value(&mut pick, k, mods::money(*a));
@@ -1165,7 +1160,6 @@ impl App {
         let side = text_align(&l);
         ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
             page_title(ui, tr(&l, "Mods", "المودات"), None);
-            about(ui, &l, tr_wrap(&l, "A mod that is on goes into the engine's mods folder when you press Play, and comes out when it is off. Nothing in the game folder changes. Mods work on the game's 1.0.2.1 only.", "يُوضع المود المفعّل في مجلد مودات المحرك عند الضغط على «تشغيل»، ويُزال عند تعطيله، ولا يتغير شيء في مجلد اللعبة. تعمل المودات على نسخة اللعبة 1.0.2.1 فقط.", 60));
             ui.add_space(8.0);
             let mods: Vec<mods::Mod> = mods::list().into_iter().filter(|m| m.id != mods::CHEATS).collect();
             let mut remove: Option<String> = None;
@@ -1182,7 +1176,7 @@ impl App {
                         ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
                     });
                     if swap {
-                        about(ui, &l, tr_wrap(&l, "Lucia or Jason plays as another story character, in missions and cutscenes too (by Sweet-Victory). More characters and looks in its menu in the game: F5. Before turning it off for good: turn it off, load your save and save again, so the leads get their own looks back.", "تتحوّل لوسيا أو جيسون إلى شخصية أخرى من القصة، حتى في المهام والمشاهد (من Sweet-Victory). وفي قائمته داخل اللعبة شخصيات وملابس أكثر: F5. قبل تعطيله نهائيًا: عطّله، ثم حمّل حفظك واحفظ، لتعود لكل شخصية هيئتها.", 60));
+                        about(ui, &l, tr_wrap(&l, "Play as another character of the story. More of them in F5, in the game.", "العب بشخصية أخرى من القصة. المزيد في قائمة F5 داخل اللعبة.", 60));
                         if !on && ["lucia_was_swapped", "jason_was_swapped"].iter().any(|k| mods::swap_value(k).as_deref() == Some("yes")) {
                             desc_label(ui, &l, tr_wrap(&l, "Turned off for good? Load your save and save again, so the leads get their own looks back.", "عطّلته نهائيًا؟ حمّل حفظك واحفظ من جديد، لتعود لكل شخصية هيئتها.", 80));
                         }
@@ -1222,14 +1216,12 @@ impl App {
                                         }
                                     });
                                 });
-                                hint(ui, &l, tr_wrap(&l, "The game's wardrobe and shops: dress them there as usual, right after the change. Own outfits: the character's, numbered as in F5.", "«خزانة اللعبة والمحلات»: غيّر الملابس منها كالمعتاد فور تبديل الشخصية. «زيّ الشخصية»: ملابسها هي، بالأرقام التي في قائمة F5.", 60));
                             }
                         }
                         ui.add_space(6.0);
                         ui.separator();
                         self.voice_section(ui, ctx);
                     } else if tpfov {
-                        about(ui, &l, tr_wrap(&l, "A wider or narrower view in third person, on foot and in cars, as a lens does it (the picture is not stretched). First person keeps its own FOV (Graphics page). After first_person_native's method (gta6-fov-wheel, MIT).", "يوسّع زاوية الرؤية بالمنظور الثالث أو يضيّقها، سيرًا وفي السيارات، كالعدسة (فلا تتمدد الصورة). لمنظور الشخص الأول زاويته الخاصة (صفحة الرسوم). مبني على طريقة first_person_native (من gta6-fov-wheel، رخصة MIT).", 60));
                         let now = mods::tpfov_scale();
                         let shown = mods::TPFOV_SCALES.iter().find(|c| c.0 == now).map(|c| tr(&l, c.1, c.2)).unwrap_or_else(|| now.clone());
                         row(ui, &l, |ui| {
@@ -1242,17 +1234,14 @@ impl App {
                                 }
                             });
                         });
-                        hint(ui, &l, tr(&l, "Changes apply in the game within a few seconds.", "يُطبَّق التغيير داخل اللعبة خلال ثوانٍ."));
                     } else if m.id == mods::GOALS {
-                        about(ui, &l, tr_wrap(&l, "Press F7 in the game: achievements, what is left for 100%, and a map of the collectibles with an arrow to the one you choose (by Kindeeer). It only reads the game: your saves are not changed. Its texts are in English. Borderless window only.", "اضغط F7 داخل اللعبة: الإنجازات، وما بقي للوصول إلى 100%، وخريطة للمقتنيات مع سهم يدلّك على ما تختاره (من Kindeeer). يقرأ من اللعبة فقط ولا يغيّر حفظك. نصوصه بالإنجليزية. يظهر في وضع النافذة بلا حدود فقط.", 60));
+                        about(ui, &l, tr_wrap(&l, "Press F7 in the game. In English, and in a borderless window only.", "اضغط F7 داخل اللعبة. نصوصه بالإنجليزية، ويظهر في وضع النافذة بلا حدود فقط.", 60));
                     } else if m.id == mods::SPEEDO {
-                        about(ui, &l, tr_wrap(&l, "Speed, gear and engine speed while you drive, in five looks (by Yannam-Builds). Its options are in the cheats menu (F4), under Better Speedometer. Borderless window only.", "السرعة والغيار ودورات المحرك أثناء القيادة، بخمسة أشكال (من Yannam-Builds). خياراته في قائمة الغش (F4) تحت «عدّاد السرعة». يظهر في وضع النافذة بلا حدود فقط.", 60));
+                        about(ui, &l, tr_wrap(&l, "Its options are in F4, under Better Speedometer. Borderless window only.", "خياراته في قائمة F4 تحت «عدّاد السرعة». يظهر في وضع النافذة بلا حدود فقط.", 60));
                         if on && !self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
                             ui.label(RichText::new(tr(&l, "It works through the cheats menu: turn on the Cheats page (you may leave every cheat off).", "يعمل من خلال قائمة الغش: فعّل صفحة الغش، ويمكنك ترك كل الغش مطفأ.")).color(Color32::from_rgb(255, 150, 120)));
                         }
                     } else {
-                        let names: Vec<String> = m.files.iter().filter_map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
-                        about(ui, &l, format!("{}: {}", tr(&l, "Files", "الملفات"), names.join(", ")));
                         if ui.button(tr(&l, "Remove this mod", "إزالة المود")).clicked() {
                             remove = Some(m.id.clone());
                         }
@@ -1266,8 +1255,7 @@ impl App {
                 }
             }
             card(ui, &tr(&l, "Add a mod", "إضافة مود"), |ui| {
-                about(ui, &l, tr_wrap(&l, "A mod that is one .dll or .asi file for the game's 1.0.2.1. It gets a switch above, off at first. A mod is a program that runs with the game: add only one from a source you trust.", "المود ملف واحد .dll أو .asi لنسخة اللعبة 1.0.2.1. يُضاف في الأعلى بمفتاح تشغيل، ويكون معطّلًا في البداية. المود برنامج يعمل مع اللعبة، فلا تُضف إلا من مصدر تثق به.", 60));
-                desc_label(ui, &l, tr(&l, "A mod is a program: add only one from a source you trust.", "المود برنامج، فلا تُضفه إلا من مصدر تثق به."));
+                desc_label(ui, &l, tr(&l, "One .dll or .asi file. A mod is a program: add only one from a source you trust.", "ملف واحد .dll أو .asi. المود برنامج، فلا تُضفه إلا من مصدر تثق به."));
                 if ui.button(tr(&l, "Choose the mod's file…", "اختر ملف المود…")).clicked() {
                     if let Some(p) = rfd::FileDialog::new().add_filter("Mod", &["dll", "asi"]).pick_file() {
                         if let Ok(id) = mods::add(&p) {
@@ -1290,9 +1278,7 @@ impl App {
             let j = self.voice.lock().unwrap();
             (j.stage, j.done, j.bytes, j.made_bytes, j.speed, j.note.clone(), j.failed)
         };
-        let title = ui.label(RichText::new(tr(&l, "Mandy's voice (optional)", "صوت ماندي (اختياري)")).strong().size(15.0).color(SUNSET_PEACH)).rect;
-        anchor(ui, HINT_LINE, title);
-        hint(ui, &l, tr_wrap(&l, &format!("Lucia's lines in Mandy's voice, converted from the game's own dialogue (by JoJohanse). Download about {} MB, then about {} GB is prepared on Sunline's drive. The game folder is not changed. Choose Mandy for Lucia above for her look.", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), &format!("كلام لوسيا بصوت ماندي، محوَّل من حوارات اللعبة نفسها (من JoJohanse). تنزيل نحو {} ميغابايت، ثم يُجهَّز نحو {} غيغابايت على قرص Sunline. لا يتغير مجلد اللعبة. اختر ماندي للوسيا في الأعلى لتأخذ هيئتها.", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), 60));
+        ui.label(RichText::new(tr(&l, "Mandy's voice (optional)", "صوت ماندي (اختياري)")).strong().size(15.0).color(SUNSET_PEACH));
         ui.add_space(4.0);
         let game = self.s.game_exe.clone();
         match stage {
@@ -1314,7 +1300,7 @@ impl App {
                         voice::stop(&self.voice);
                     }
                 });
-                hint(ui, &l, tr(&l, "Stopped, it starts again from the beginning next time (the download stays).", "إذا أوقفته، يبدأ من البداية مرة أخرى (ويبقى التنزيل)."));
+                hint(ui, &l, tr_wrap(&l, "If you stop it, it starts from the beginning next time.", "إذا أوقفته، يبدأ من البداية في المرة القادمة.", 60));
                 ctx.request_repaint_after(std::time::Duration::from_millis(500));
             }
             voice::Stage::Ready => {
@@ -1372,7 +1358,6 @@ impl App {
         let good = Color32::from_rgb(130, 220, 150);
         ui.with_layout(egui::Layout::top_down(side), |ui| ui.add_enabled_ui(!running, |ui| {
             page_title(ui, tr(&l, "Online", "أونلاين"), None);
-            about(ui, &l, tr_wrap(&l, "Play with friends: one of you hosts, the others join at the host's address. Your story saves are never changed (see Online saves below).", "العب مع أصدقائك: يستضيف أحدكم، ويدخل الباقون على عنوانه. لا يتغير حفظ قصتك أبدًا (انظر «ملفات حفظ الأونلاين» في الأسفل).", 60));
             ui.add_space(8.0);
             if !online::ready() {
                 ui.label(RichText::new(tr(&l, "The online files are not in Sunline's online folder: download Sunline again and extract all of it.", "ملفات الأونلاين غير موجودة في مجلد online الخاص بـSunline: نزّل Sunline من جديد وفك الملف كاملًا.")).color(warn));
@@ -1421,7 +1406,6 @@ impl App {
                         });
                     });
                 });
-                hint(ui, &l, tr_wrap(&l, "The host's password, the same for everyone. Empty: anyone with the address can join.", "كلمة سر يضعها المستضيف، وهي واحدة للجميع. إذا تُركت فارغة يستطيع الدخول كل من لديه العنوان.", 60));
             });
             ui.add_space(6.0);
             // Host or Join.
@@ -1458,9 +1442,9 @@ impl App {
                             }
                         });
                         if self.s.online_story {
-                            about(ui, &l, tr_wrap(&l, "Each player plays their own save and its missions; you see each other, a mission is not shared. The police as the story has them.", "يلعب كل لاعب حفظه ومهامه، وترون بعضكم، لكن المهمة لا تُشارَك. الشرطة كما في القصة.", 60));
+                            about(ui, &l, tr_wrap(&l, "Everyone plays their own missions, and you see each other.", "كل لاعب يلعب مهامه وحده، وترون بعضكم.", 60));
                         } else {
-                            about(ui, &l, tr_wrap(&l, "Everyone starts at the same place, the story's missions are hidden.", "يبدأ الجميع في المكان نفسه، ومهام القصة مخفية.", 60));
+                            about(ui, &l, tr_wrap(&l, "Everyone starts at the same place, with no missions.", "يبدأ الجميع في المكان نفسه، بلا مهام.", 60));
                         }
                         ui.add_space(4.0);
                         // The host's settings, folded away (the page is long enough).
@@ -1471,19 +1455,18 @@ impl App {
                             self.s.online_more = !self.s.online_more;
                         }
                         if self.s.online_more {
-                            hint(ui, &l, tr_wrap(&l, "Getting into a car someone drives puts you in a free seat; nobody is pulled out (Z, or the game's own button).", "ركوب سيارة يقودها لاعب يضعك في مقعد فارغ، ولا يُخرَج أحد (Z، أو زر الركوب في اللعبة).", 60));
                             let mut world = self.s.online_world;
-                            if host_switch(ui, &l, &mut world, ("People and traffic", "الناس والزحمة"), ("The game's own people, cars and police around each player. Players near each other see the same ones.", "ناس اللعبة وسياراتها وشرطتها حول كل لاعب، واللاعبون القريبون من بعضهم يرون الناس والسيارات نفسها."), ("Off: an empty city, players only.", "مطفأ: مدينة فارغة، لاعبون فقط.")) {
+                            if host_switch(ui, &l, &mut world, ("People and traffic", "الناس والزحمة"), ("", "")) {
                                 self.s.online_world = world;
                             }
                             if !self.s.online_story {
                                 let mut police = self.s.online_police;
-                                if host_switch(ui, &l, &mut police, ("Police", "الشرطة"), ("Wanted stars and the police come after crimes, as in the story.", "نجوم المطلوبية والشرطة تأتي بعد الجرائم، كما في القصة."), ("Off: no wanted stars.", "مطفأ: لا مطلوبية.")) {
+                                if host_switch(ui, &l, &mut police, ("Police", "الشرطة"), ("", "")) {
                                     self.s.online_police = police;
                                 }
                             }
                             let mut pvp = self.s.online_pvp;
-                            if host_switch(ui, &l, &mut pvp, ("Fighting open to all", "القتال مفتوح للجميع"), ("Players can hurt each other at any time.", "يستطيع اللاعبون إيذاء بعضهم في أي وقت."), ("Off: only between players who typed /pvp in the chat.", "مطفأ: بين من كتبوا /pvp في الدردشة فقط.")) {
+                            if host_switch(ui, &l, &mut pvp, ("Fighting open to all", "القتال مفتوح للجميع"), ("Off: only between players who typed /pvp in the chat.", "عند الإيقاف: فقط بين من كتبوا /pvp في الدردشة.")) {
                                 self.s.online_pvp = pvp;
                             }
                         }
@@ -1495,7 +1478,6 @@ impl App {
                 ui.add_space(6.0);
                 card(ui, &tr(&l, "Your server", "سيرفرك"), |ui| {
                     if !hosting {
-                        about(ui, &l, tr_wrap(&l, "This PC runs the server while Sunline is open (it takes very little).", "يشغّل جهازك السيرفر ما دام Sunline مفتوحًا، ولا يستهلك شيئًا يُذكر.", 60));
                         desc_label(ui, &l, tr_wrap(&l, "The first time, Windows asks about the network: choose Allow, or friends cannot reach you.", "في المرة الأولى يسألك ويندوز عن الشبكة: اختر السماح، وإلا فلن يصل إليك أصدقاؤك.", 80));
                         if !ended.is_empty() {
                             ui.label(RichText::new(format!("{} {ended}", tr(&l, "The server stopped:", "توقف السيرفر:"))).color(warn));
@@ -1564,7 +1546,7 @@ impl App {
                 let list = self.public.lock().unwrap().clone();
                 let named = !self.s.online_name.trim().is_empty();
                 card(ui, &tr(&l, "Public servers", "سيرفرات عامة"), |ui| {
-                    about(ui, &l, tr_wrap(&l, "Servers open now on VI:MP's public list. You join them directly, with no lobby and no port to open. A 🔒 server needs its password in the password box above.", "سيرفرات مفتوحة الآن في قائمة VI:MP العامة. تدخلها مباشرة، بلا غرفة انتظار ولا منفذ تفتحه. السيرفر الذي عليه 🔒 يحتاج كلمة سره في خانة كلمة السر في الأعلى.", 60));
+                    about(ui, &l, tr_wrap(&l, "You join them directly. A 🔒 server: write its password above.", "تدخلها مباشرة. السيرفر الذي عليه 🔒: اكتب كلمة سره في الأعلى.", 60));
                     if !named {
                         ui.label(RichText::new(tr(&l, "Write your name above first.", "اكتب اسمك في الأعلى أولًا.")).color(warn));
                     }
@@ -1714,7 +1696,7 @@ impl App {
             ui.add_space(6.0);
             let data = cnf_settings::data_dir("vodka");
             card(ui, &tr(&l, "Online saves", "ملفات حفظ الأونلاين"), |ui| {
-                about(ui, &l, tr_wrap(&l, "What the online game plays on and saves to. Your story saves are never changed.", "الحفظ الذي يُحمَّل ويُحفظ فيه تقدّمك أثناء اللعب أونلاين. لا يتغير حفظ قصتك الأصلي أبدًا.", 60));
+                about(ui, &l, tr_wrap(&l, "Your story saves are never changed.", "لا يتغير حفظ قصتك أبدًا.", 60));
                 if ui.radio(self.s.online_save.is_empty(), tr(&l, "A new copy of my story save each time (nothing kept)", "نسخة جديدة من حفظ قصتي في كل مرة (لا يُحفظ شيء)")).clicked() {
                     self.s.online_save.clear();
                 }
@@ -1751,7 +1733,6 @@ impl App {
                         Err(e) => self.online_note = online_error(&l, &e),
                     }
                 }
-                hint(ui, &l, tr_wrap(&l, "A named save keeps what you play on it; choose it above to load it next time.", "الحفظ المسمّى يحتفظ بتقدّمك، فاختره في الأعلى ليُحمَّل في المرة القادمة.", 60));
             });
             if !self.online_note.is_empty() {
                 ui.label(RichText::new(&self.online_note).color(warn));
@@ -2059,7 +2040,6 @@ impl App {
         use cnf_settings::CNF_SECTIONS;
         let l = self.s.lang.clone();
         let vodka = self.s.build.is_vodka();
-        let name = if vodka { "Sunline Engine 4.0" } else { "Sunline CNF Engine" };
         let items = self.s.f10().0;
         self.adopt_f10();
         if self.s.f10().1.is_empty() {
@@ -2076,7 +2056,6 @@ impl App {
             if running {
                 ui.label(RichText::new(tr(&l, "The game is running: change these from F10 inside the game. Here they unlock when the game closes.", "اللعبة تعمل الآن: غيّر الإعدادات من قائمة F10 داخل اللعبة، وستُتاح هنا بعد إغلاقها.")).color(Color32::from_rgb(230, 170, 60)));
             } else {
-                about(ui, &l, tr_wrap(&l, "The same options as F10 in the game. Saved as you change them; what you change in F10 comes back here.", "الخيارات نفسها في قائمة F10 داخل اللعبة. تُحفظ فور تغييرها، وما تغيّره في F10 يظهر هنا.", 60));
             }
         });
         ui.add_space(6.0);
@@ -2217,7 +2196,7 @@ impl App {
                             card(ui, "", |ui| {
                                 if open < CNF_SECTIONS.len() {
                                     if (2..8).contains(&open) {
-                                        about(ui, &l, tr_wrap(&l, &format!("The game's own settings, as {name} offers them (its \"untested\" pages): their effect on PC was not measured. Default: as the game has it."), &format!("إعدادات اللعبة نفسها كما يعرضها {name} (صفحاته «غير المختبرة»)، ولم يُقَس أثرها على الكمبيوتر. الافتراضي: كما في اللعبة."), 60));
+                                        desc_label(ui, &l, tr(&l, "The game's own options; their effect on PC was not measured.", "خيارات اللعبة نفسها، ولم يُقَس أثرها على الكمبيوتر."));
                                     }
                                     for item in items.iter().filter(of_page) {
                                         self.f10_row(ui, item);
@@ -2232,7 +2211,6 @@ impl App {
                                         }
                                     }
                                 } else {
-                    about(ui, &l, tr_wrap(&l, &format!("Settings {name} takes from Sunline (it has no F10 option for them)."), &format!("إعدادات يأخذها {name} من Sunline (لا خيار لها في F10)."), 60));
                     for item in GAME_ITEMS.iter().filter(|i| game_settings::from_sunline(vodka).contains(&i.var)) {
                         ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
                             let now = self.s.game_value(item.var);
@@ -2287,7 +2265,7 @@ impl App {
                     }
                     ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
                 });
-                about(ui, &l, tr_wrap(&l, "On AMD cards (RX 9000 most of all) the sea showed black or pixelated blocks around the player. On: the shaders are made without the engine's promoted bindings, which brings the water back. A change makes the shaders be built again once (with Shaders before the game, before the window shows); frames may be a little lower.", "على كروت AMD (خاصة RX 9000) كانت تظهر في البحر مربعات سوداء أو بكسلات حول اللاعب. عند التفعيل تُبنى الشيدرز دون الربط المختصر الخاص بالمحرك، فيعود الماء طبيعيًا. أي تغيير فيه يعيد بناء الشيدرز مرة واحدة (قبل ظهور النافذة)، وقد ينخفض عدد الإطارات قليلًا.", 60));
+                about(ui, &l, tr_wrap(&l, "Removes the black squares in the sea on AMD cards. The shaders are built again once.", "يزيل المربعات السوداء من البحر على كروت AMD. تُبنى الشيدرز من جديد مرة واحدة.", 60));
             });
         });
     }
@@ -2324,7 +2302,13 @@ impl App {
         let now = cnf_settings::value(self.s.f10().1, item.key).to_owned();
         let mut selected = now.clone();
         let shown = item.values.iter().find(|(v, _, _)| *v == now).map(|(_, en, ar)| tr(&l, en, ar)).unwrap_or_else(|| now.clone());
-        opt_row(ui, &l, opt_name(&l, item.en, item.ar, now != item.values[0].0), tr_wrap(&l, item.desc_en, item.desc_ar, 46), |ui| {
+        let (en, ar) = cnf_settings::brief(item.key, item.desc_en, item.desc_ar);
+        let mut meaning = tr_wrap(&l, en, ar, 60);
+        // What the card allows: NVIDIA stops RTX 40 at 2x by DLSS; more goes through MFG Unlocker (on by itself).
+        if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
+            meaning = format!("{meaning}\n{}", tr(&l, "On RTX 40, 3x and more use MFG Unlocker.", "على RTX 40، يعمل 3x وما فوقه عبر MFG Unlocker."));
+        }
+        opt_row(ui, &l, opt_name(&l, item.en, item.ar, now != item.values[0].0), meaning, |ui| {
             egui::ComboBox::from_id_salt(item.key).width(210.0).selected_text(shown).show_ui(ui, |ui| {
                 for (v, en, ar) in item.values {
                     ui.selectable_value(&mut selected, v.to_string(), tr(&l, en, ar));
@@ -2333,11 +2317,6 @@ impl App {
         });
         if selected != now {
             self.s.f10_mut().insert(item.key.into(), selected);
-        }
-        // What the card allows, under the frame count: NVIDIA stops RTX 40 at 2x by DLSS; more
-        // goes through MFG Unlocker (on by itself).
-        if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
-            hint(ui, &l, tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself.", "على كروت RTX 40 يقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا.", 60));
         }
     }
 
@@ -2454,7 +2433,6 @@ impl App {
             if running {
                 ui.label(RichText::new(tr(&l, "The game is running: change these from F1 inside the game. Here they unlock when the game closes.", "اللعبة تعمل الآن: غيّر الإعدادات من قائمة F1 داخل اللعبة، وستُتاح هنا بعد إغلاقها.")).color(Color32::from_rgb(230, 170, 60)));
             } else {
-                about(ui, &l, tr_wrap(&l, "Saved as you change them, and used when you press Play. While playing, the same options are in F1 inside the game.", "تُحفظ فور تغييرها وتُطبَّق عند الضغط على «تشغيل»، والخيارات نفسها متاحة أثناء اللعب في قائمة F1.", 60));
             }
         });
         ui.add_space(6.0);
@@ -2485,7 +2463,6 @@ impl App {
             ui.with_layout(egui::Layout::top_down(align), |ui| {
             let mut page = |ui: &mut egui::Ui| {
                 if en.starts_with("Engine") {
-                    about(ui, &l, tr_wrap(&l, "The game's own graphics settings, changed in its code before it starts (from VIctory-Hydra, checked against this game's file). Not in the F1 menu. The game's: as the console has it.", "إعدادات الرسوم الأصلية للعبة، تُعدَّل في شفرتها قبل بدء التشغيل (مأخوذة من VIctory-Hydra ومُتحقَّق منها على ملف لعبتك). غير موجودة في قائمة F1. «إعداد اللعبة» يعني كما هو على Xbox.", 60));
                 }
                 for item in &items {
                     if !game_settings::option_visible(&self.s.game, item.var) {
@@ -2575,7 +2552,7 @@ impl App {
             } else {
                 tr_wrap(&l, "For adults only: everyday Egyptian, with its swearing.", "للكبار فقط: بالعامية المصرية وفيها شتائم.", 90)
             }).color(warn));
-            about(ui, &l, tr_wrap(&l, &format!("By {}, downloaded from its own page. It goes in with the game at Play and changes no game file. The videos stay in English.", d.by), &format!("من عمل {}، ويُنزَّل من صفحته. يدخل مع اللعبة عند التشغيل ولا يغيّر أي ملف فيها. تبقى الفيديوهات بالإنجليزية.", d.by), 60));
+            about(ui, &l, tr(&l, &format!("By {}. The videos stay in English.", d.by), &format!("من عمل {}. تبقى الفيديوهات بالإنجليزية.", d.by)));
             let (loading, got, of, error) = {
                 let j = self.dialect.lock().unwrap();
                 (j.running, j.got, j.of, j.error.clone())
@@ -2747,7 +2724,6 @@ impl App {
             });
             // The game's interface language, as two choices like the graphics page's.
             card(ui, &tr(&l, "Game interface", "لغة واجهة اللعبة"), |ui| {
-                about(ui, &l, tr_wrap(&l, "Separate from Sunline's own language (the button at the end of the menu).", "منفصلة عن لغة Sunline نفسه (الزر في أسفل القائمة).", 60));
                 row(ui, &l, |ui| {
                     let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                     if chip(ui, tr(&l, "All in Arabic", "كلها بالعربية"), !self.s.arabic_english_ui, half).clicked() {
@@ -2760,11 +2736,6 @@ impl App {
                         self.s.arabic_english_ui = true;
                     }
                 });
-                about(ui, &l, if self.s.arabic_english_ui {
-                    tr_wrap(&l, "Menus, objectives and help in English; dialogue and phone in Arabic.", "القوائم والمهام والمساعدة بالإنجليزية، والحوار والهاتف بالعربية.", 90)
-                } else {
-                    tr_wrap(&l, "Menus, dialogue, phone and help all in Arabic.", "القوائم والحوار والهاتف والمساعدة كلها بالعربية.", 90)
-                });
             });
             card(ui, &tr(&l, "When the game starts", "عند بدء اللعبة"), |ui| {
                 row(ui, &l, |ui| {
@@ -2774,7 +2745,7 @@ impl App {
                         self.s.arabic_start = !on;
                     }
                 });
-                about(ui, &l, tr_wrap(&l, "The game's language set to Arabic, the dialogue subtitles on and the speaker's name shown, without choosing them in the game. Only when the game has saves but no settings yet; settings you already chose in the game stay as they are. A new player (no saves yet) picks Arabic once in the game: put in an empty save, the settings hold the game on an empty screen. The three go together: the game keeps them in one file.", "تُضبط لغة اللعبة على العربية، وتُفعَّل ترجمة الحوارات ويظهر اسم المتحدث دون اختيارها داخل اللعبة. يحدث هذا حين يوجد حفظ بلا إعدادات، وتبقى الإعدادات التي اخترتها في اللعبة كما هي. اللاعب الجديد (بلا حفظ) يختار العربية مرة واحدة من داخل اللعبة، لأن الإعدادات في حفظ فارغ تُبقي اللعبة معلّقة على شاشة فارغة. الثلاثة مرتبطة معًا لأن اللعبة تحفظها في ملف واحد.", 60));
+                about(ui, &l, tr_wrap(&l, "Works when you have a save and no settings yet. A new player picks Arabic in the game.", "يعمل إذا كان لديك حفظ بلا إعدادات. اللاعب الجديد يختار العربية من داخل اللعبة.", 60));
             });
             card(ui, &tr(&l, "Translated videos", "الفيديوهات المترجمة"), |ui| {
                 row(ui, &l, |ui| {
@@ -4397,31 +4368,41 @@ fn about(ui: &mut egui::Ui, l: &str, text: String) {
     mark(ui, l, HINT_TITLE, text);
 }
 
-/// The same for the line just drawn (a row, or a field's name).
+/// The same for the line just drawn (a row's name), with no mark: its text shows when the mouse rests on it.
 fn hint(ui: &mut egui::Ui, l: &str, text: String) {
-    mark(ui, l, HINT_LINE, text);
+    let Some(line) = ui.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(HINT_LINE))) else { return };
+    if text.is_empty() {
+        return;
+    }
+    let response = ui.interact(line, egui::Id::new((HINT_LINE, &text)), egui::Sense::hover());
+    let tip = |ui: &mut egui::Ui| tip(ui, l, text.clone());
+    response.on_hover_ui(tip).on_disabled_hover_ui(tip);
 }
 
-/// An exclamation mark in a circle at the end of `which`, taking no room of its own; its text shows at once
+/// A description's text in its tooltip, its lines set on the reading side.
+fn tip(ui: &mut egui::Ui, l: &str, text: String) {
+    let mut job = egui::text::LayoutJob::simple(text, egui::FontId::proportional(14.5), TEXT, if l == "ar" { f32::INFINITY } else { 420.0 });
+    job.halign = text_align(l);
+    let galley = ui.fonts(|f| f.layout_job(job));
+    let (space, _) = ui.allocate_exact_size(galley.size(), egui::Sense::hover());
+    ui.painter().galley(if l == "ar" { space.right_top() } else { space.left_top() }, galley, TEXT);
+}
+
+/// A small exclamation mark in a circle at the end of `which`, taking no room of its own; its text shows at once
 /// when the mouse is on it, also while the card is locked.
 fn mark(ui: &mut egui::Ui, l: &str, which: &'static str, text: String) {
     let Some(line) = ui.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(which))) else { return };
-    let x = if l == "ar" { line.left() - 17.0 } else { line.right() + 17.0 };
-    let rect = egui::Rect::from_center_size(egui::pos2(x, line.center().y), egui::vec2(24.0, 24.0));
+    let x = if l == "ar" { line.left() - 14.0 } else { line.right() + 14.0 };
+    let rect = egui::Rect::from_center_size(egui::pos2(x, line.center().y + 1.0), egui::vec2(22.0, 22.0));
     anchor(ui, which, line.union(rect));
     let response = ui.interact(rect, egui::Id::new((which, &text)), egui::Sense::hover());
     let on = response.contains_pointer();
-    let color = if on { SUNSET_ACTION } else { QUIET };
-    ui.painter().circle(rect.center(), 8.0, if on { Color32::from_rgb(68, 42, 74) } else { Color32::TRANSPARENT }, Stroke::new(1.3_f32, color));
-    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "!", egui::FontId::new(12.0, egui::FontFamily::Name("bold".into())), color);
+    // Quiet until it is pointed at.
+    let color = if on { SUNSET_ACTION } else { Color32::from_rgb(104, 90, 124) };
+    ui.painter().circle_stroke(rect.center(), 6.5, Stroke::new(1.0_f32, color));
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "!", egui::FontId::new(9.5, egui::FontFamily::Name("bold".into())), color);
     if on {
-        egui::show_tooltip_for(ui.ctx(), ui.layer_id(), response.id, &rect, |ui| {
-            let mut job = egui::text::LayoutJob::simple(text, egui::FontId::proportional(14.5), TEXT, if l == "ar" { f32::INFINITY } else { 420.0 });
-            job.halign = text_align(l);
-            let galley = ui.fonts(|f| f.layout_job(job));
-            let (space, _) = ui.allocate_exact_size(galley.size(), egui::Sense::hover());
-            ui.painter().galley(if l == "ar" { space.right_top() } else { space.left_top() }, galley, TEXT);
-        });
+        egui::show_tooltip_for(ui.ctx(), ui.layer_id(), response.id, &rect, |ui| tip(ui, l, text));
     }
 }
 
@@ -4432,17 +4413,16 @@ fn mark(ui: &mut egui::Ui, l: &str, which: &'static str, text: String) {
 fn steam_pad_note(ui: &mut egui::Ui, l: &str) {
     let asked = ui.label(RichText::new(tr(l, "Controller not working online?", "يد التحكم لا تعمل في الأونلاين؟")).color(QUIET)).rect;
     anchor(ui, HINT_LINE, asked);
-    hint(ui, l, tr_wrap(l, "In Steam: Settings → Controller → turn off Steam Input for Xbox controllers (and for PlayStation ones), then open Sunline again.", "في Steam: الإعدادات ← وحدة التحكم ← أطفئ Steam Input لأيدي Xbox (ولأيدي بلايستيشن)، ثم افتح Sunline من جديد.", 60));
+    mark(ui, l, HINT_LINE, tr_wrap(l, "In Steam: Settings → Controller → turn off Steam Input for Xbox controllers (and for PlayStation ones), then open Sunline again.", "في Steam: الإعدادات ← وحدة التحكم ← أطفئ Steam Input لأيدي Xbox (ولأيدي بلايستيشن)، ثم افتح Sunline من جديد.", 60));
 }
 
-fn host_switch(ui: &mut egui::Ui, l: &str, on: &mut bool, name: (&str, &str), when_on: (&str, &str), when_off: (&str, &str)) -> bool {
+fn host_switch(ui: &mut egui::Ui, l: &str, on: &mut bool, name: (&str, &str), about: (&str, &str)) -> bool {
     let mut changed = false;
     row(ui, l, |ui| {
         changed = toggle(ui, on).changed();
         ui.label(RichText::new(tr(l, name.0, name.1)).strong());
     });
-    let (en, ar) = if *on { when_on } else { when_off };
-    hint(ui, l, tr_wrap(l, en, ar, 60));
+    hint(ui, l, tr_wrap(l, about.0, about.1, 60));
     changed
 }
 
@@ -4760,7 +4740,6 @@ impl eframe::App for App {
                                     self.s.discord = !on;
                                 }
                             });
-                            about(ui, &lang, tr_wrap(&lang, "While you play, Discord shows \"Playing Grand Theft Auto VI\" with the engine and the time played. Through the Discord app on this PC; nothing happens when it is closed.", "أثناء اللعب يظهر في ديسكورد \"يلعب Grand Theft Auto VI\" مع اسم المحرك ومدة اللعب. عن طريق برنامج ديسكورد على هذا الجهاز، ولا يحدث شيء إذا كان مغلقًا.", 60));
                         });
                         if self.s.build == Build::Nvidia && Path::new(&self.s.victory_exe()).is_file() {
             card(ui, &tr(&lang, "Performance lab", "مختبر الأداء"), |ui| {
@@ -4785,7 +4764,7 @@ impl eframe::App for App {
                         let build = self.s.build;
                         let engine = build.name();
                         card(ui, &tr(&lang, &format!("Our fixes on {engine}"), &format!("إصلاحاتنا على {engine}")), |ui| { ui.with_layout(egui::Layout::top_down(side), |ui| {
-                            about(ui, &lang, tr_wrap(&lang, "Each fix has its switch and applies the next time you play; off gives the engine's own behaviour. Built in: the engine always does it.", "لكل إصلاح مفتاح تشغيل وإيقاف، ويُطبَّق في التشغيل التالي، وعند إيقافه يعود سلوك المحرك الأصلي. «مدمج»: يعمل في المحرك دائمًا.", 60));
+                            about(ui, &lang, tr_wrap(&lang, "A change applies at the next start. Built in: always on.", "يُطبَّق التغيير في التشغيل التالي. «مدمج»: يعمل دائمًا.", 60));
                             ui.add_space(4.0);
                             // Sunline's own: on every engine.
                             let mut drain = self.s.drain_on;
@@ -4794,7 +4773,7 @@ impl eframe::App for App {
                                     self.s.drain_on = drain;
                                 }
                             });
-                            hint(ui, &lang, tr_wrap(&lang, "Under 4 GB of free RAM, memory the game has not touched for a while goes back to Windows, a little at a time. Above that it does nothing.", "عندما تقل الذاكرة المتاحة عن 4 غيغابايت، تُعاد إلى ويندوز تدريجيًا الذاكرةُ التي لم تستخدمها اللعبة منذ مدة. وفوق ذلك لا يفعل شيئًا.", 60));
+                            hint(ui, &lang, tr_wrap(&lang, "Gives unused memory back to Windows when less than 4 GB is free.", "يعيد الذاكرة غير المستخدمة إلى ويندوز عندما يقل المتاح عن 4 غيغابايت.", 60));
                             ui.add_space(6.0);
                             if build != Build::Nvidia {
                                 let mut first = self.s.shaders_first;
@@ -4803,12 +4782,11 @@ impl eframe::App for App {
                                         self.s.shaders_first = first;
                                     }
                                 });
-                                hint(ui, &lang, tr_wrap(&lang, "The game's window stays hidden while the shaders of earlier sessions load, their progress shows in Sunline, then the game appears ready. Off: the engine's own bar at the top of the game's menu.", "تبقى نافذة اللعبة مخفية أثناء تحميل شيدرز الجلسات السابقة، ويظهر التقدّم في Sunline، ثم تظهر اللعبة جاهزة. عند الإيقاف: شريط المحرك نفسه أعلى قائمة اللعبة.", 60));
+                                hint(ui, &lang, tr_wrap(&lang, "The game shows once its shaders are ready.", "لا تظهر اللعبة حتى تجهز الشيدرز.", 60));
                                 ui.add_space(6.0);
                             }
                             let line = ui.label(RichText::new(format!("✔ {} · {}", tr(&lang, "The Arabic game's executable is recognised", "التعرف على ملف اللعبة المعرّبة"), tr(&lang, "built in", "مدمج"))).strong()).rect;
                                 anchor(ui, HINT_LINE, line);
-                            hint(ui, &lang, tr_wrap(&lang, "After the Arabic translation the game's executable changes; the engine still takes it as the retail one.", "بعد التعريب يتغير ملف تشغيل اللعبة، ويبقى المحرك يتعرف عليه كالنسخة الأصلية.", 60));
                             ui.add_space(8.0);
                             for patch in PATCHES {
                                 let name = tr(&lang, patch.en, patch.ar);
@@ -4833,7 +4811,8 @@ impl eframe::App for App {
                                         });
                                     }
                                 }
-                                hint(ui, &lang, tr_wrap(&lang, patch.desc_en, patch.desc_ar, 60));
+                                let (en, ar) = cnf_settings::brief(patch.key, patch.desc_en, patch.desc_ar);
+                                hint(ui, &lang, tr_wrap(&lang, en, ar, 60));
                                 ui.add_space(6.0);
                             }
                             if ui.button(tr(&lang, "Back to the recommended fixes", "استعادة الإصلاحات الموصى بها")).clicked() {
@@ -4876,7 +4855,6 @@ impl eframe::App for App {
                                     self.pick_game_dir();
                                 }
                             });
-                            about(ui, &lang, tr_wrap(&lang, "Sunline writes into the game folder only when you ask it to: the Arabic translation, or a repair.", "لا يكتب Sunline في مجلد اللعبة إلا بطلبك: عند تثبيت التعريب أو إصلاح الملفات.", 60));
                         });
                         self.files_card(ui, running);
                         card(ui, &tr(&lang, "Look", "المظهر"), |ui| {
@@ -5098,6 +5076,25 @@ mod field_tests {
 #[cfg(test)]
 mod hint_tests {
     use super::*;
+
+    /// A row's text lies over its switch: the switch is still pressed.
+    #[test]
+    fn a_row_with_a_text_is_still_pressed() {
+        let ctx = egui::Context::default();
+        let mut on = false;
+        let pos = egui::pos2(20.0, 13.0);
+        for pressed in [None, Some(true), Some(false)] {
+            let mut events = vec![egui::Event::PointerMoved(pos)];
+            events.extend(pressed.map(|pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }));
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))), events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
+                    host_switch(ui, "en", &mut on, ("Fighting", ""), ("what off does", ""));
+                });
+            });
+        }
+        assert!(on);
+    }
 
     /// The mark sits beside the title, takes no room, and opens its text only while it is pointed at, on a locked card too.
     #[test]

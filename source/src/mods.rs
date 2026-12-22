@@ -57,7 +57,7 @@ pub struct Cheat {
     pub key: &'static str,
     pub en: &'static str,
     pub ar: &'static str,
-    /// What it does, on its mark ("": its name says it).
+    /// What its name does not say, shown when the mouse rests on it.
     pub about: (&'static str, &'static str),
     /// In the "Easy story" set: comfort, with the danger left in.
     pub story: bool,
@@ -68,24 +68,24 @@ const fn cheat(key: &'static str, en: &'static str, ar: &'static str, about: (&'
 }
 
 pub const CHEATS_PLAYER: [Cheat; 6] = [
-    cheat("remember.player.God Mode", "Never dies", "لا يموت", ("Nothing hurts you.", "لا يؤذيك شيء."), false),
-    cheat("remember.player.Unlimited Stamina", "Never tires", "ركض بلا تعب", ("Sprint as long as you like.", "اركض كما تشاء."), true),
-    cheat("remember.player.Unlimited Focus", "Endless Focus", "تركيز لا ينتهي", ("The aiming slow motion never runs out, once the story has given it to you.", "لا ينتهي التصويب البطيء، بعد أن تمنحك القصة هذه القدرة."), false),
-    cheat("remember.player.Fast Health Regeneration", "Fast healing", "تعافٍ سريع", ("Health fills again in about 13 seconds after the last hit.", "تمتلئ الصحة خلال نحو 13 ثانية بعد آخر إصابة."), false),
-    cheat("remember.player.No Ragdoll", "Never falls over", "لا يسقط أرضًا", ("Hits and explosions do not knock you down.", "لا تُسقطك الضربات ولا الانفجارات."), false),
-    cheat("remember.player.Super Jump", "Super jump", "قفزة عالية", ("You land unhurt. Its height is in the menu (F4), under Movement.", "تهبط دون أذى. يُضبط ارتفاعها من القائمة (F4) في صفحة الحركة."), false),
+    cheat("remember.player.God Mode", "Never dies", "لا يموت", ("", ""), false),
+    cheat("remember.player.Unlimited Stamina", "Never tires", "ركض بلا تعب", ("", ""), true),
+    cheat("remember.player.Unlimited Focus", "Endless Focus", "تركيز لا ينتهي", ("Works once the story has given it to you.", "يعمل بعد أن تمنحك القصة هذه القدرة."), false),
+    cheat("remember.player.Fast Health Regeneration", "Fast healing", "تعافٍ سريع", ("", ""), false),
+    cheat("remember.player.No Ragdoll", "Never falls over", "لا يسقط أرضًا", ("", ""), false),
+    cheat("remember.player.Super Jump", "Super jump", "قفزة عالية", ("Its height is in F4, under Movement.", "يُضبط ارتفاعها من F4 في صفحة الحركة."), false),
 ];
 pub const CHEATS_VEHICLE: [Cheat; 5] = [
     cheat("remember.vehicle_options.Infinite Fuel", "Infinite fuel", "بنزين لا ينتهي", ("", ""), true),
-    cheat("remember.vehicle_options.Indestructible", "Cannot be damaged", "لا تتضرر", ("The vehicle you are in, its tyres too.", "المركبة التي تقودها، وإطاراتها أيضًا."), false),
-    cheat("remember.vehicle_options.Auto Repair", "Repairs itself", "تصليح تلقائي", ("The vehicle you are in is repaired as soon as it is damaged.", "تُصلَح المركبة التي تقودها فور تضررها."), false),
-    cheat(NITROUS, "Endless nitrous", "نيترو لا ينتهي", ("Cars without nitrous get it while this is on.", "تحصل السيارات التي بلا نيترو عليه ما دام هذا مفعّلًا."), false),
-    cheat("remember.player.No Vehicle Ejection", "Stays on the bike", "لا يسقط من الدراجة", ("A crash does not throw you off motorcycles and bicycles.", "لا يرميك الاصطدام عن الدراجات النارية والهوائية."), false),
+    cheat("remember.vehicle_options.Indestructible", "Cannot be damaged", "لا تتضرر", ("", ""), false),
+    cheat("remember.vehicle_options.Auto Repair", "Repairs itself", "تصليح تلقائي", ("", ""), false),
+    cheat(NITROUS, "Endless nitrous", "نيترو لا ينتهي", ("", ""), false),
+    cheat("remember.player.No Vehicle Ejection", "Stays on the bike", "لا يسقط من الدراجة", ("", ""), false),
 ];
 pub const CHEATS_POLICE: [Cheat; 3] = [
-    cheat("remember.wanted.Never Wanted", "No wanted stars", "لا مطلوبية", ("Your wanted level stays at zero.", "يبقى مستوى المطلوبية صفرًا."), false),
+    cheat("remember.wanted.Never Wanted", "No wanted stars", "لا مطلوبية", ("", ""), false),
     cheat("remember.player.Police Ignore You", "Police ignore you", "الشرطة تتجاهلك", ("", ""), false),
-    cheat("remember.player.Everyone Ignores You", "Everyone ignores you", "الكل يتجاهلك", ("Nobody reacts to you. Some missions may not go on with it.", "لا يتفاعل معك أحد. قد تتعطل به بعض المهام."), false),
+    cheat("remember.player.Everyone Ignores You", "Everyone ignores you", "الكل يتجاهلك", ("Some missions may not go on with it.", "قد تتعطل به بعض المهام."), false),
 ];
 pub const CHEATS_WEAPONS: [Cheat; 2] = [
     cheat("remember.ammo.Infinite Ammo", "Infinite ammo", "ذخيرة لا تنتهي", ("", ""), true),
@@ -93,8 +93,8 @@ pub const CHEATS_WEAPONS: [Cheat; 2] = [
 ];
 /// The money that stays: cash, then the bank.
 pub const CHEATS_MONEY: [Cheat; 2] = [
-    cheat("remember.Cash & Bank.Lock Cash", "Never goes down", "لا ينقص", ("Your cash stays at what it is: money spent comes back, money picked up is not added.", "يبقى الكاش على ما هو عليه: يعود ما تصرفه، ولا يُضاف ما تكسبه."), false),
-    cheat("remember.Cash & Bank.Lock BuckMe", "Never goes down", "لا ينقص", ("What you spend from the bank comes back.", "يعود ما تصرفه من البنك."), false),
+    cheat("remember.Cash & Bank.Lock Cash", "Never goes down", "لا ينقص", ("Money you pick up is not added either.", "ولا يُضاف إليه ما تكسبه أيضًا."), false),
+    cheat("remember.Cash & Bank.Lock BuckMe", "Never goes down", "لا ينقص", ("", ""), false),
 ];
 const NITROUS: &str = "remember.vehicle_mods.Unlimited Nitrous";
 
