@@ -75,3 +75,8 @@ Sunline is GPL-3.0-or-later (LICENSE). No game files are included.
 14. IBM Plex Sans Arabic (Copyright 2017 IBM Corp., https://github.com/IBM/plex), SIL Open Font License 1.1, inside
     Sunline.exe as its font; the licence is source\assets\fonts\OFL.txt. The home page's sunset is Sunline's own
     drawing (source\assets\hero.py).
+
+15. Arabic dialects (the Arabic page): not in the Sunline download. When the player asks, Sunline downloads one from its
+    author's own release and checks it against a SHA-256 kept in source\src\dialect.rs: Saudi, by DVR Launcher
+    (https://github.com/godfathermurphy/DVR-Launcher, release arabic-2); Egyptian, by ERROR404
+    (https://github.com/ERROR404-OG/GTA6-Egyptian-Arabic, release v2.3.0), after Tetn_5's GTA6-Arabic.

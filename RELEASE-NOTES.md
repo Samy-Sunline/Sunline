@@ -5,6 +5,7 @@
 **لأول مرة؟** حمّل `Sunline-v3.0-bN.zip`، وفكّه في أي مكان (الأفضل على SSD)، ثم افتح `Sunline.exe` واختر مجلد اللعبة واضغط **تشغيل**.
 
 ### الجديد في هذا التحديث
+- **التعريب باللهجات (اختياري):** في صفحة التعريب تختار الفصحى أو **السعودية** (من DVR Launcher) أو **المصرية** (من ERROR404). اللهجتان للكبار فقط (+18)، وتدخلان كمود دون تغيير ملفات اللعبة.
 - **Sunline Engine 4.0:** الاسم الجديد للمحرك، وهو مبني على Vodka 0.9.0-rc.4 (إصدار تجريبي من مطوّريه): إطارات أكثر انتظامًا، وتقطيع أقل في القيادة السريعة، واستهلاك أقل للمعالج وذاكرة البطاقة.
 - **شكل جديد لـSunline،** وكل قوائم الإضافات داخل اللعبة (F10 وF9 وF5 وواجهة الأونلاين) صارت بألوانه.
 - **فحص ملفات اللعبة:** يخبرك بالملفات المفقودة وغير المكتملة، ويصلحها من نسخة أخرى من لعبتك. ولم تعد تختار ملف التشغيل يدويًا.
@@ -19,6 +20,7 @@
 **New here?** Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder and press **Play**. The engine comes built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in 3.0
+- **Arabic dialects (optional):** the Arabic page now offers Saudi (by DVR Launcher) and Egyptian (by ERROR404) beside Modern Standard Arabic. Both are for adults only (18+); each is downloaded from its author's own release and checked, and goes in as a mod without changing the game's files.
 - **A new look:** a sunset home page with Play in its middle, a side bar with icons, a clearer Arabic font, and the same cards on every page. Your own home picture still takes the sunset's place.
 - **The engine is now called Sunline Engine 4.0** in Sunline, in the game's F10 menu and in Discord. It is still built from Vodka's source with our patch (credits in `THIRD-PARTY-NOTICES.txt`). Older notes below call it Vodka 2.0.
 - **Every menu in the game in Sunline's colours:** the F10 settings, the F9 panel and the engine's notices (with Sunline's own mark in place of Vodka's), the online interface, and Protagonist Swap's F5 menu, like the cheats menu before them.

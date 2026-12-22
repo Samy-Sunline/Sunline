@@ -54,6 +54,9 @@ optional. Menus all in Arabic, or in English with dialogue and phone in Arabic. 
 with no game settings saved yet starts with Arabic chosen, dialogue subtitles on and speaker names shown (a switch
 on the same page). The engine runs the translated game.
 
+A dialect in its place, if you like (adults only): **Saudi**, by DVR Launcher, or **Egyptian**, by ERROR404. Sunline downloads it
+from its author's own release, checks it, and puts it in with the game at Play; the game folder is not changed.
+
 ## Online
 The **Cheats** page (under Mods) puts Kerosene into the game (its menu: F4) and turns on, at each start, the cheats
 picked there: never dies, infinite fuel and ammo, no police, money that never goes down. They work online too.
@@ -141,6 +144,8 @@ Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's 
 **التعريب:** صفحة **التعريب** تثبّت تعريب Kindiboy الكامل (enmaworld.com) من مصدر المشروع نفسه بعد التحقق منه،
 والفيديوهات المترجمة اختيارية. ومع التعريب، المحرك اللي ما عنده إعدادات محفوظة يبدأ بالعربي مع ترجمة الحوارات
 واسم المتحدث.
+
+**اللهجات (اختيارية، للكبار فقط):** بدل الفصحى تقدر تختار **السعودية** (من DVR Launcher) أو **المصرية** (من ERROR404)، وتنزل من صفحة صاحبها وتدخل كمود بدون تغيير ملفات اللعبة.
 
 **الغش:** صفحة تحت المودات تضع Kerosene في اللعبة (قائمته: F4)، وتشغّل عند كل بداية ما تختاره: لا يموت، بنزين وذخيرة لا تنتهي، لا شرطة، وفلوس لا تنقص. ويعمل في الأونلاين أيضًا.
 

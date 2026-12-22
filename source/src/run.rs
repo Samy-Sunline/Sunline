@@ -606,6 +606,14 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         crate::mods::cheats_language(&mods_dir, l == "ar");
         *c = tr(&l, "Cheats (F4 / L1+R1+L3+R3)", "الغش (F4 / L1+R1+L3+R3)");
     }
+    if let Some(d) = crate::dialect::find(&s.arabic_dialect).filter(|_| vodka) {
+        // Never beside the translation in the game's own files.
+        if !arabic_exe(&s.game_exe, &s.game_dir) && crate::dialect::place(&mods_dir, d, s.arabic_english_ui) {
+            on.push(if d.id == "saudi" { tr(&l, "Saudi dialect", "اللهجة السعودية") } else { tr(&l, "Egyptian dialect", "اللهجة المصرية") });
+        } else {
+            progress.lock().unwrap().log.push(tr(&l, "The dialect did not go in: see the Arabic page", "لم تدخل اللهجة: راجع صفحة التعريب"));
+        }
+    }
     if vodka && crate::voice::place(&mods_dir, s.voice_on) {
         on.push(tr(&l, "Mandy's voice", "صوت ماندي"));
     }

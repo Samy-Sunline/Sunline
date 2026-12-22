@@ -6,6 +6,7 @@
 use eframe::egui::{self, Color32, RichText, Stroke};
 use serde::{Deserialize, Serialize};
 mod game_settings;
+mod dialect;
 mod gamecheck;
 mod navigation;
 mod arabic;
@@ -107,6 +108,8 @@ struct Settings {
     drain_shader_min: u32,
     /// The Arabic translation's videos (1.2 GB) with it.
     arabic_videos: bool,
+    /// A dialect in place of the translation in Modern Standard Arabic (dialect.rs); empty: none.
+    arabic_dialect: String,
     /// Menus, objectives and help in English, dialogue and phone in Arabic.
     arabic_english_ui: bool,
     /// With the translation in, an engine with no player settings starts in Arabic with the
@@ -228,6 +231,7 @@ impl Default for Settings {
             drain_warn_min: 30,
             drain_shader_min: 10,
             arabic_videos: false,
+            arabic_dialect: String::new(),
             arabic_start: true,
             discord: true,
             arabic_english_ui: false,
@@ -873,6 +877,7 @@ struct App {
     hidden_for_game: bool,
     /// The Arabic installer's work, and whether its status was asked this session.
     arabic: Arc<Mutex<arabic::Job>>,
+    dialect: Arc<Mutex<dialect::Job>>,
     /// The check of the game's files, and the folder it was last made for.
     files: Arc<Mutex<gamecheck::Job>>,
     files_for: String,
@@ -953,6 +958,7 @@ impl App {
             saved: String::new(),
             hidden_for_game: false,
             arabic: Arc::new(Mutex::new(arabic::Job::default())),
+            dialect: Default::default(),
             files: Arc::new(Mutex::new(gamecheck::Job::default())),
             files_for: String::new(),
             voice: Arc::new(Mutex::new(voice::Job::default())),
@@ -2424,6 +2430,52 @@ impl App {
         });
     }
 
+    /// A dialect: whose it is, its download, and what to pick in the game.
+    fn dialect_card(&mut self, ui: &mut egui::Ui, d: &'static dialect::Dialect, busy: bool, running: bool, ctx: &egui::Context) {
+        let l = self.s.lang.clone();
+        let saudi = d.id == "saudi";
+        card(ui, &if saudi { tr(&l, "Saudi dialect", "اللهجة السعودية") } else { tr(&l, "Egyptian dialect", "اللهجة المصرية") }, |ui| {
+            let warn = Color32::from_rgb(255, 190, 90);
+            ui.label(RichText::new(if saudi {
+                tr_wrap(&l, "For adults only: a literal translation, with the game's swearing, sexual and racist language as it is.", "للكبار فقط: ترجمة حرفية فيها ما في اللعبة من شتائم وكلام جنسي وعنصري دون تخفيف.", 90)
+            } else {
+                tr_wrap(&l, "For adults only: everyday Egyptian, with its swearing.", "للكبار فقط: بالعامية المصرية وفيها شتائم.", 90)
+            }).color(warn));
+            desc_label(ui, &l, tr_wrap(&l, &format!("By {}, downloaded from its own page. It goes in with the game at Play and changes no game file. The videos stay in English.", d.by), &format!("من عمل {}، ويُنزَّل من صفحته. يدخل مع اللعبة عند التشغيل ولا يغيّر أي ملف فيها. تبقى الفيديوهات بالإنجليزية.", d.by), 90));
+            let (loading, got, of, error) = {
+                let j = self.dialect.lock().unwrap();
+                (j.running, j.got, j.of, j.error.clone())
+            };
+            ui.add_space(4.0);
+            if loading {
+                ui.label(tr(&l, &format!("Downloading: {} of {} MB", got >> 20, of >> 20), &format!("جارٍ التنزيل: {} من {} ميغابايت", got >> 20, of >> 20)));
+                ui.add(egui::ProgressBar::new(got as f32 / of.max(1) as f32).desired_height(8.0).fill(SUNSET_ACTION));
+            } else if d.ready() {
+                ui.label(bold(tr(&l, "✔ Ready: it goes in at Play", "جاهزة وتدخل عند التشغيل ✔"), 15.0).color(READY_GREEN));
+                desc_label(ui, &l, tr_wrap(&l, "In the game's settings choose English as the language and turn the subtitles on.", "في إعدادات اللعبة اختر English للغة، وفعّل ترجمة الحوارات.", 90));
+            } else {
+                if !error.is_empty() {
+                    ui.label(RichText::new(tr(&l, &format!("The download failed: {error}"), &format!("تعذّر التنزيل: {error}"))).color(warn));
+                }
+                let go = egui::Button::new(RichText::new(tr(&l, &format!("Download ({} MB)", d.size() >> 20), &format!("تنزيل ({} ميغابايت)", d.size() >> 20))).strong().color(SUNSET_BG)).fill(SUNSET_ACTION).min_size(egui::vec2(170.0, 32.0));
+                if ui.add_enabled(!busy && !running, go).clicked() {
+                    dialect::start(d, &self.dialect, ctx.clone());
+                }
+            }
+            if !saudi {
+                ui.add_space(4.0);
+                row(ui, &l, |ui| {
+                    let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                    for (english, en, ar) in [(false, "All in Arabic", "كلها بالعربية"), (true, "English menus", "القوائم بالإنجليزية")] {
+                        if chip(ui, tr(&l, en, ar), self.s.arabic_english_ui == english, half).clicked() {
+                            self.s.arabic_english_ui = english;
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     fn arabic_card(&mut self, ui: &mut egui::Ui, running: bool, ctx: &egui::Context) {
         use arabic::{Action, State};
         let l = self.s.lang.clone();
@@ -2455,6 +2507,40 @@ impl App {
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
             page_title(ui, tr(&l, "Arabic translation", "التعريب"), None);
             ui.add_space(6.0);
+            card(ui, &tr(&l, "Dialect", "اللهجة"), |ui| {
+                ui.add_enabled_ui(!busy && !running && !self.dialect.lock().unwrap().running, |ui| {
+                    row(ui, &l, |ui| {
+                        let third = (ui.available_width() - ui.spacing().item_spacing.x * 2.0) / 3.0;
+                        for (id, en, ar) in [("", "Modern Standard", "الفصحى"), ("saudi", "Saudi (18+)", "السعودية (+18)"), ("egyptian", "Egyptian (18+)", "المصرية (+18)")] {
+                            if chip(ui, tr(&l, en, ar), self.s.arabic_dialect == id, third).clicked() {
+                                self.s.arabic_dialect = id.into();
+                                self.dialect.lock().unwrap().error.clear();
+                            }
+                        }
+                    });
+                });
+            });
+            if let Some(d) = dialect::find(&self.s.arabic_dialect) {
+                self.dialect_card(ui, d, busy, running, ctx);
+                if bar.is_some() || run::arabic_installed(&game) {
+                    // The other translation is in the game's files: it goes out first.
+                    card(ui, "", |ui| {
+                        let warn = Color32::from_rgb(255, 190, 90);
+                        ui.label(RichText::new(if bar.is_some() { tr(&l, "Removing the translation... This can take several minutes.", "جارٍ إزالة التعريب الفصيح... قد يستغرق بضع دقائق.") } else { tr(&l, "The translation in Modern Standard Arabic is in the game: remove it first, the two do not work together.", "التعريب الفصيح مثبّت في اللعبة: أزله أولًا، فلا يعمل الاثنان معًا.") }).color(warn));
+                        if !note.is_empty() && failed {
+                            ui.label(RichText::new(&note).color(warn));
+                        }
+                        if self.s.voice_on && voice::ready() {
+                            desc_label(ui, &l, tr_wrap(&l, "Mandy's voice was prepared from the translated game: prepare it again afterwards, from the Mods page.", "جُهّز صوت ماندي من اللعبة المعرّبة: جهّزه من جديد بعد الإزالة من صفحة المودات.", 90));
+                        }
+                        if ui.add_enabled(!busy && !running, egui::Button::new(tr(&l, "Remove it and put the original files back", "إزالته وإعادة الملفات الأصلية"))).clicked() {
+                            backup::take("arabic");
+                            arabic::run(game.clone(), Action::Uninstall, self.arabic.clone(), ctx.clone());
+                        }
+                    });
+                }
+                return;
+            }
             // The state, as the home page shows the engine's: its word on the title's line.
             let (en, ar, colour) = match status.state {
                 _ if busy => ("Working…", "جارٍ العمل…", SUNSET_PEACH),
@@ -3084,7 +3170,10 @@ impl App {
                 self.page = Page::Advanced;
                 self.tab = 0;
             }
-            let (about, tint) = if arabic { (tr(&l, "In the game", "مركّب في اللعبة"), READY_GREEN) } else { (tr(&l, "Not installed", "غير مركّب"), QUIET) };
+            let dialect = dialect::find(&self.s.arabic_dialect).filter(|d| !arabic && self.arabic_seen.is_some() && d.ready());
+            let (about, tint) = if let Some(d) = dialect {
+                (if d.id == "saudi" { tr(&l, "Saudi dialect", "اللهجة السعودية") } else { tr(&l, "Egyptian dialect", "اللهجة المصرية") }, READY_GREEN)
+            } else if arabic { (tr(&l, "In the game", "مركّب في اللعبة"), READY_GREEN) } else { (tr(&l, "Not installed", "غير مركّب"), QUIET) };
             if home_card(ui, w, Icon::Letters, tr(&l, "Arabic translation", "التعريب"), about, tint).clicked() {
                 self.page = Page::Arabic;
             }
