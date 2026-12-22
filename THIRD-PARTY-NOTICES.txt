@@ -74,7 +74,8 @@ Sunline is GPL-3.0-or-later (LICENSE). No game files are included.
 
 14. IBM Plex Sans Arabic (Copyright 2017 IBM Corp., https://github.com/IBM/plex), SIL Open Font License 1.1, inside
     Sunline.exe as its font; the licence is source\assets\fonts\OFL.txt. The home page's sunset is Sunline's own
-    drawing (source\assets\hero.py).
+    drawing (source\assets\hero.py). Its Arabic letters alone are also in vodka.exe, as "Overlay Arabic", for the
+    F9 and F10 panels (crates\larp-overlay\assets in patches\vodka2-ours.patch).
 
 15. Arabic dialects (the Arabic page): not in the Sunline download. When the player asks, Sunline downloads one from its
     author's own release and checks it against a SHA-256 kept in source\src\dialect.rs: Saudi, by DVR Launcher

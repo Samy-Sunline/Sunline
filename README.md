@@ -22,7 +22,7 @@ warns about the app, click **More info → Run anyway** (it isn't signed).
 ## The engines
 | Engine | Based on | In-game menu | Notes |
 |---|---|---|---|
-| Sunline Engine 4.0 (NVIDIA, and AMD Radeon: experimental) | Vodka `2c10381` (v0.9.0-rc.4) + `patches/vodka2-ours.patch` (v2f), with AMD's FSR | F10 | the most frames so far |
+| Sunline Engine 4.0 (NVIDIA, and AMD Radeon: experimental) | Vodka `2c10381` (v0.9.0-rc.4) + `patches/vodka2-ours.patch` (v2g), with AMD's FSR | F10 | the most frames so far |
 
 Darner and CNF are out of Sunline for now: their sources are offline. Their setup scripts and patches are kept in
 `old-engines\`, to bring them back if they return.

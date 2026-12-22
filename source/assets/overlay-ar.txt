@@ -1,0 +1,637 @@
+Graphics	الرسوم
+Display	الشاشة
+Controls	التحكم
+Key bindings	المفاتيح
+Advanced	متقدم
+Engine overrides	إعدادات المحرك
+Console settings that were never tested on PC. Some do nothing, and some can break the picture.	إعدادات من جهاز الألعاب لم تُختبر على الكمبيوتر. بعضها بلا أثر، وبعضها قد يفسد الصورة.
+Mouse	الماوس
+Driving	القيادة
+Aircraft	الطائرات
+On foot	على الأقدام
+Combat	القتال
+Vehicles	المركبات
+Minigames	الألعاب المصغّرة
+Defaults	الإعدادات الأصلية
+Upscaling	رفع الدقة
+Rebuilds a sharp image from fewer pixels. TAAU is the game's own upscaler. DLSS needs an RTX GPU.	يبني صورة حادة من بكسلات أقل. TAAU هو رافع الدقة الخاص باللعبة، ويحتاج DLSS إلى كرت RTX.
+Lower modes render fewer pixels for more FPS. Native renders at full resolution.	الأوضاع الأقل ترسم بكسلات أقل فتزيد الإطارات. الوضع الأصلي يرسم بالدقة الكاملة.
+Sharpness	الحدّة
+Raise it for crisper detail. Too high adds bright halos around edges.	ارفعها لتفاصيل أوضح. الزيادة الكبيرة تُظهر هالات حول الحواف.
+Sharpening filter	مرشح الحدّة
+RCAS and NIS work with DLSS and FSR. CAS needs DLSS.	يعمل RCAS وNIS مع DLSS وFSR، ويحتاج CAS إلى DLSS.
+Uses DLSS to clean up noise in ray-traced reflections and shadows. Uses more VRAM.	ينظّف DLSS به تشويش انعكاسات وظلال تتبع الأشعة. يستهلك ذاكرة كرت أكثر.
+Smoothness and response	السلاسة والاستجابة
+Adds frames for smoother motion. Needs DLSS, FSR or XeSS upscaling. It adds input delay, so turn it on when the game already runs at 40 FPS or more.	يضيف إطارات لحركة أسلس. يحتاج إلى رفع الدقة بـDLSS أو FSR أو XeSS. يزيد تأخر الاستجابة، ففعّله حين تعمل اللعبة على 40 إطارًا أو أكثر.
+Frame generation type	مولّد الإطارات
+DLSS works on RTX 40 and 50. On RTX 20 and 30 it needs Unlock frame generation or DLSS INT8 in the launcher. FSR and XeSS give 2x on NVIDIA and AMD GPUs. XeSS applies after a restart.	يعمل DLSS على RTX 40 و50، ويحتاج على RTX 20 و30 إلى MFG Unlocker من Sunline. يعطي FSR وXeSS ‏2x على كروت NVIDIA وAMD. يُطبَّق XeSS بعد إعادة تشغيل اللعبة.
+Makes the game react faster to your input. Boost also keeps the GPU clock high, which uses more power.	يجعل اللعبة تستجيب أسرع. وضع Boost يُبقي سرعة الكرت عالية أيضًا ويستهلك طاقة أكثر.
+Experimental. Shifts each frame to your latest aim. Needs an RTX GPU and an upscaler. Works with DLSS frame generation or with frame generation off.	تجريبي. يحرّك كل إطار إلى آخر تصويب لك. يحتاج إلى كرت RTX ورفع الدقة، ويعمل مع توليد إطارات DLSS أو دون توليد.
+Smooth frame pacing	انتظام الإطارات
+Detail	التفاصيل
+Lower this first if you run out of VRAM. Each step down halves the resolution of streamed textures.	خفّضها أولًا إذا امتلأت ذاكرة الكرت. كل درجة تُنصّف دقة الخامات.
+Draw distance	مسافة الرسم
+How far away objects and grass keep their detail. Below 100%, the game also hides more small objects.	المسافة التي تحتفظ فيها الأشياء والعشب بتفاصيلها. تحت 100% تُخفي اللعبة أشياء صغيرة أكثر.
+Pedestrian density	كثافة المشاة
+Fewer pedestrians take load off the CPU in busy areas.	مشاة أقل يخففون الحمل عن المعالج في الأماكن المزدحمة.
+Traffic density	كثافة السيارات
+Fewer moving and parked vehicles take load off the CPU in busy areas.	سيارات أقل تخفف الحمل عن المعالج في الأماكن المزدحمة.
+Blurs fast movement.	يضبّب الحركة السريعة.
+Blurs whatever is outside the camera's focus, mostly in cutscenes.	يضبّب ما هو خارج تركيز الكاميرا، وغالبًا في المشاهد.
+Aim and speed vignette	تعتيم الأطراف عند التصويب والسرعة
+Darkens the borders of the picture. If the edges look blocky with this off, turn it back on.	يعتّم حواف الصورة. إذا ظهرت الحواف مربعات عند إيقافه فأعد تفعيله.
+Shimmer above hot roads and engines.	تموّج الهواء فوق الطرق والمحركات الساخنة.
+Brings back missing rain in free roam. Missions and cutscenes keep their own rain.	يعيد المطر المفقود في التجول الحر. تبقى المهمات والمشاهد على مطرها.
+Neural Rendering	DLSS 5
+DLSS 5 lighting for RTX GPUs. Needs Windows and an upscaler. Uses a lot of GPU power and VRAM. Download the runtimes on the launcher's System page first.	إضاءة DLSS 5 لكروت RTX. يحتاج إلى رفع الدقة، ويستهلك كثيرًا من قوة الكرت وذاكرته. ينزّل Sunline ملفه عند تفعيله من صفحة الرسوم.
+Neural Rendering resolution	دقة DLSS 5
+Lower values reduce GPU work and soften fine detail. Your display resolution stays the same.	القيم الأقل أخف على الكرت وتنعّم التفاصيل الدقيقة. تبقى دقة الشاشة كما هي.
+Neural Rendering passes	مرات تطبيق DLSS 5
+Extra passes cost GPU time and VRAM. Cards with 8 GB or low available memory run at 1x even when you choose 2x or 3x.	كل مرة إضافية تكلّف وقتًا وذاكرة. الكروت بذاكرة 8 GB أو قليلة الذاكرة تعمل على 1x حتى لو اخترت أكثر.
+Neural Rendering style	أسلوب DLSS 5
+Natural keeps the game's exposure and colours. Standard and cinematic add stronger contrast and shadow darkening.	«طبيعي» يحافظ على إضاءة اللعبة وألوانها. «قياسي» و«سينمائي» يزيدان التباين وتعتيم الظلال.
+Neural Rendering strength	قوة DLSS 5
+Blends the neural picture with the game's own picture in linear light. Lower values keep more of the original lighting.	مقدار مزج صورة DLSS 5 بصورة اللعبة. القيم الأقل تُبقي إضاءة اللعبة أكثر.
+Neural Rendering detail	تفاصيل DLSS 5
+Fine surface detail and micro-contrast added by DLSS 5. Lower values reduce sharpening without lowering resolution.	التفاصيل الدقيقة التي يضيفها DLSS 5. القيم الأقل تخفف الحدّة دون خفض الدقة.
+Neural Rendering local tone	التباين الموضعي لـDLSS 5
+Local contrast and tone mapping strength applied by DLSS 5 (default 0%). Updates live without recreating the model.	قوة التباين الموضعي الذي يطبّقه DLSS 5 (الأصل 0%). يُطبَّق فورًا.
+Neural Rendering skin detail	تفاصيل البشرة لـDLSS 5
+Detail strength on character skin: Auto follows the model default, or set 0% to 100% live without recreating the model.	قوة التفاصيل على بشرة الشخصيات: «تلقائي» يتبع النموذج، أو اختر من 0% إلى 100%.
+Neural Rendering auto mask	تمييز الشخصيات لـDLSS 5
+Lets DLSS 5 automatically mask characters and foreground elements (default on). Updates live.	يتيح لـDLSS 5 تمييز الشخصيات والأشياء القريبة وحده. يُطبَّق فورًا.
+Neural Rendering preset	نموذج DLSS 5
+Model variant: Auto lets the driver choose, A is the main model, and B is the lighter, faster model.	«تلقائي» يترك الاختيار للتعريف، وA هو الأساسي، وB أخف وأسرع.
+Screen	الشاشة
+Alt+Enter switches between them while you play.	يبدّل Alt+Enter بينها أثناء اللعب.
+The game sets this once when it starts. Change it in the launcher before you play.	تضبطها اللعبة مرة واحدة عند البدء. غيّرها من Sunline قبل اللعب.
+Frame rate limit	حد الإطارات
+A steady lower limit can feel smoother than a higher frame rate that jumps around.	الحد الثابت الأقل قد يكون أسلس من إطارات أعلى متقلبة.
+Higher values look darker.	القيم الأعلى أغمق.
+Turn on HDR in the Windows display settings first.	فعّل HDR أولًا من إعدادات الشاشة في ويندوز.
+Peak brightness	أقصى سطوع
+Set this to your display's maximum brightness. Too high can turn highlights plain white.	اضبطه على أقصى سطوع لشاشتك. الزيادة قد تجعل المناطق المضيئة بيضاء تمامًا.
+Overall brightness in HDR.	السطوع العام في HDR.
+Black level	مستوى الأسود
+Lower it for deeper blacks. Raise it if dark areas lose detail.	خفّضه لأسود أعمق، وارفعه إذا ضاعت تفاصيل المناطق المظلمة.
+HUD brightness	سطوع الواجهة
+Brightness of the HUD, the menus and these overlays.	سطوع واجهة اللعبة والقوائم وهذه اللوحات.
+Shows your character's view on foot and in vehicles. F7 switches views while you play. Requires game version 1.0.2.1.	يعرض اللعبة من منظور شخصيتك على الأقدام وفي المركبات. يبدّل F7 المنظور أثناء اللعب.
+First-person field of view	مجال رؤية الشخص الأول
+How wide the view is, measured horizontally at 16:9. Zoom still works.	عرض مجال الرؤية أفقيًا على 16:9. يبقى التقريب يعمل.
+Overlays	اللوحات فوق اللعبة
+Performance overlay size	حجم لوحة الأداء
+Size of the performance overlay. Large sizes shrink to fit your screen.	حجم لوحة الأداء. الأحجام الكبيرة تصغر لتناسب شاشتك.
+Performance overlay key	مفتاح لوحة الأداء
+Cycle the performance overlay between Off, Simple and Full. Choose Off to disable the shortcut.	يبدّل لوحة الأداء بين الإيقاف والبسيطة والكاملة. اختر «إيقاف» لتعطيل المفتاح.
+Performance overlay position	مكان لوحة الأداء
+Choose which corner of the screen shows the performance overlay.	زاوية الشاشة التي تظهر فيها لوحة الأداء.
+Settings menu size	حجم قائمة الإعدادات
+Resize the F10 menu and its text. The menu stays centered.	حجم قائمة F10 ونصوصها. تبقى القائمة في الوسط.
+Overlay opacity	عتامة اللوحات
+Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.	القيم الأقل تُظهر اللعبة أكثر خلف اللوحات والتنبيهات. تبقى النصوص واضحة.
+Auto warns you when VRAM, memory or shader compilation lowers your FPS. Always shows what is holding your FPS back at the top of the screen.	«تلقائي» ينبهك حين تُنقص ذاكرة الكرت أو الرام أو بناء الشيدرز إطاراتك. «دائمًا» يعرض أعلى الشاشة ما يحدّ إطاراتك.
+Controller	يد التحكم
+Below 100% also reduces movement speed and steering at full tilt.	تحت 100% تقل أيضًا سرعة الحركة والتوجيه عند أقصى ميل.
+Left stick response	استجابة العصا اليسرى
+Quadratic gives finer control near the center of the stick.	«تربيعي» يعطي دقة أكبر قرب مركز العصا.
+Below 100% also lowers the top turn speed.	تحت 100% تقل أيضًا أقصى سرعة التفاف.
+Right stick response	استجابة العصا اليمنى
+Rendering	الرسم
+Render scale	مقياس دقة الرسم
+Render resolution when upscaling is TAAU.	دقة الرسم حين يكون رفع الدقة TAAU.
+Smooths jagged edges by blending several frames. Set to 0 to turn it off.	ينعّم الحواف المتعرجة بمزج عدة إطارات. اختر 0 لإيقافه.
+The longest streak the blur can make.	أطول أثر تتركه الضبابية.
+Motion blur strength	قوة ضبابية الحركة
+How strong the blur is.	مدى قوة الضبابية.
+Frame Warp reach	مدى Frame Warp
+The most Frame Warp can turn the view in one frame. Above 1.9° the screen edges can blur.	أقصى التفاف يصنعه Frame Warp في إطار واحد. فوق 1.9° قد تتضبب الحواف.
+How many display refreshes each frame lasts. Only sets the frame rate when the game's limit is zero.	عدد تحديثات الشاشة لكل إطار. يؤثر فقط حين يكون حد اللعبة صفرًا.
+Quality of the sun's shadows.	جودة ظلال الشمس.
+Local light shadows	ظلال الأضواء القريبة
+Quality of shadows cast by nearby lights.	جودة ظلال الأضواء القريبة.
+Quality of ray-traced shadows cast by the sun.	جودة ظلال الشمس بتتبع الأشعة.
+Ray-traced local shadows	الظلال القريبة بتتبع الأشعة
+Quality of ray-traced shadows cast by nearby lights.	جودة ظلال الأضواء القريبة بتتبع الأشعة.
+Uses ray tracing for shadows cast by distant lights.	يستخدم تتبع الأشعة لظلال الأضواء البعيدة.
+Uses ray tracing for shadows of moving objects.	يستخدم تتبع الأشعة لظلال الأشياء المتحركة.
+Ray-tracing detail	تفاصيل تتبع الأشعة
+Quality of the structures the game uses to trace rays through the scene.	جودة البنية التي تتبّع اللعبة الأشعة عبرها في المشهد.
+On-screen sun shadows	ظلال الشمس من الشاشة
+Quality of sun shadows calculated from what is visible on screen.	جودة ظلال الشمس المحسوبة مما يظهر على الشاشة.
+Terrain shadows	ظلال التضاريس
+Quality of shadows calculated from the height of the terrain.	جودة الظلال المحسوبة من ارتفاع التضاريس.
+See-through shadows	ظلال الأسطح الشفافة
+Quality of shadows cast by see-through surfaces.	جودة ظلال الأسطح الشفافة.
+Tinted shadows	الظلال الملونة
+Lets see-through surfaces tint their shadows.	تتلوّن ظلال الأسطح الشفافة بلونها.
+Quality of shadows cast by grass.	جودة ظلال العشب.
+Lets objects cast long shadows.	تلقي الأشياء ظلالًا طويلة.
+Lets particles cast shadows.	تلقي الجسيمات ظلالًا.
+Quality of the soft edges of shadows.	جودة الحواف الناعمة للظلال.
+Quality of light that bounces off surfaces.	جودة الضوء المرتد عن الأسطح.
+Fog and light shafts	الضباب وأشعة الضوء
+Quality of effects such as fog and shafts of light.	جودة الضباب وأشعة الضوء.
+Lighting	الإضاءة
+Quality of the lighting in the scene.	جودة إضاءة المشهد.
+Fog lighting	إضاءة الضباب
+Quality of the lighting in fog and other effects in the air.	جودة الإضاءة في الضباب ومؤثرات الهواء.
+Uncapped fog resolution	دقة ضباب بلا حد
+Removes the resolution limit when tracing light through fog and similar effects.	يزيل حد الدقة عند تتبع الضوء في الضباب.
+Light through thin surfaces	الضوء عبر الأسطح الرقيقة
+Quality of light passing through leaves, cloth and other thin surfaces.	جودة الضوء المار عبر الأوراق والقماش.
+Light under the skin	الضوء تحت البشرة
+Quality of light scattered just below surfaces such as skin.	جودة الضوء المتشتت تحت سطح البشرة.
+Lens flare resolution	دقة وهج العدسة
+Resolution of lens flares as a fraction of the screen size.	دقة وهج العدسة نسبةً إلى حجم الشاشة.
+Time of day	وقت اليوم
+Quality of lighting and other effects that change with the time of day.	جودة الإضاءة والمؤثرات التي تتغير مع وقت اليوم.
+Water and reflections	الماء والانعكاسات
+Water	الماء
+Quality of the water in the scene.	جودة الماء في المشهد.
+Quality of reflections.	جودة الانعكاسات.
+Quality of reflections in mirrors.	جودة انعكاس المرايا.
+Water lighting	إضاءة الماء
+Quality of the lighting on water.	جودة الإضاءة على الماء.
+Water reflection width	عرض انعكاس الماء
+Width of the reflection on water, in pixels.	عرض الانعكاس على الماء بالبكسل.
+Water reflection height	ارتفاع انعكاس الماء
+Height of the reflection on water, in pixels.	ارتفاع الانعكاس على الماء بالبكسل.
+On-screen reflections on water	انعكاسات الماء من الشاشة
+Uses what is visible on screen to draw reflections on water.	يرسم انعكاس الماء مما يظهر على الشاشة.
+Water movement	حركة الماء
+Quality of the water simulation.	جودة محاكاة الماء.
+Surface waves	أمواج السطح
+Quality of waves on the surface of the water.	جودة الأمواج على سطح الماء.
+Water surface detail	تفاصيل سطح الماء
+How finely the game divides the water surface into shapes.	مدى دقة تقسيم سطح الماء.
+Reflection and shading samples	عينات الانعكاس والتظليل
+How many samples the game takes from the screen for reflections and shading where light is blocked.	عدد العينات المأخوذة من الشاشة للانعكاسات والتظليل.
+Grass distance	مسافة العشب
+How far away grass keeps its detail.	المسافة التي يحتفظ فيها العشب بتفاصيله.
+Object distance	مسافة الأشياء
+How far away objects keep their detail.	المسافة التي تحتفظ فيها الأشياء بتفاصيلها.
+Texture distance	مسافة الخامات
+How far away textures keep their detail.	المسافة التي تحتفظ فيها الخامات بتفاصيلها.
+High-detail material distance	مسافة المواد عالية التفاصيل
+How far away textures on high-detail materials keep their detail.	مسافة تفاصيل خامات المواد العالية.
+Medium-detail material distance	مسافة المواد متوسطة التفاصيل
+How far away textures on medium-detail materials keep their detail.	مسافة تفاصيل خامات المواد المتوسطة.
+Low-detail material distance	مسافة المواد منخفضة التفاصيل
+How far away textures on low-detail materials keep their detail.	مسافة تفاصيل خامات المواد المنخفضة.
+Building texture distance	مسافة خامات المباني
+How far away building textures keep their detail.	المسافة التي تحتفظ فيها خامات المباني بتفاصيلها.
+Object texture distance	مسافة خامات الأشياء
+How far away object textures keep their detail.	المسافة التي تحتفظ فيها خامات الأشياء بتفاصيلها.
+Detailed model texture distance	مسافة خامات النماذج المفصّلة
+How far away textures on high-detail models keep their detail.	مسافة تفاصيل خامات النماذج المفصّلة.
+Standalone model texture distance	مسافة خامات النماذج المستقلة
+How far away textures keep their detail on high-detail models without a parent model.	مسافة تفاصيل خامات النماذج المفصّلة المستقلة.
+Distant model textures	خامات النماذج البعيدة
+How far away textures on distant models keep their detail.	مسافة تفاصيل خامات النماذج البعيدة.
+Far model textures, level {}	خامات النماذج الأبعد، المستوى {}
+How far away textures keep their detail on the {} level of far models.	مسافة تفاصيل الخامات على مستوى من مستويات النماذج الأبعد.
+No part of the game is known to read this texture quality setting.	لا يُعرف جزء في اللعبة يقرأ هذا الإعداد.
+Texture streaming	تحميل الخامات
+Quality of texture loading as you move through the world.	جودة تحميل الخامات أثناء تنقلك في العالم.
+Texture upgrades per frame	ترقيات الخامات في الإطار
+How many textures can switch to a higher level of detail in one frame.	عدد الخامات التي ترتفع تفاصيلها في إطار واحد.
+Texture detail bias	إزاحة تفاصيل الخامات
+Negative values sharpen textures and positive values soften them.	القيم السالبة تزيد حدّة الخامات، والموجبة تنعّمها.
+Resolution of decoration textures as a fraction of their full size.	دقة خامات الزخارف نسبةً إلى حجمها الكامل.
+Small object cutoff	إخفاء الأشياء الصغيرة
+Objects smaller than this are hidden, so lower values keep more objects visible.	تُخفى الأشياء الأصغر من هذا الحد، والقيم الأقل تُظهر أشياء أكثر.
+Distant stand-ins	بدائل الأشياء البعيدة
+Quality of the flat images that stand in for distant objects.	جودة الصور المسطحة التي تحل محل الأشياء البعيدة.
+Engine sharpening	حدّة المحرك
+No part of the game is known to read this extra sharpening strength.	لا يُعرف جزء في اللعبة يقرأ هذا الإعداد.
+Quality of particles such as smoke, sparks and dust.	جودة الجسيمات كالدخان والشرر والغبار.
+Quality of the trees in the scene.	جودة الأشجار في المشهد.
+How many vehicles can appear in high detail at once.	عدد المركبات التي تظهر بتفاصيل عالية معًا.
+Vehicle detail bias	إزاحة تفاصيل المركبات
+Adjusts the level of detail the game chooses for vehicles.	يضبط مستوى التفاصيل الذي تختاره اللعبة للمركبات.
+Highest texture quality allowed for vehicles.	أعلى جودة خامات مسموحة للمركبات.
+Shows damage to vehicles and objects.	يُظهر الضرر على المركبات والأشياء.
+Character texture limit	حد خامات الشخصيات
+Highest texture quality allowed for people.	أعلى جودة خامات مسموحة للناس.
+Accessory texture limit	حد خامات الإكسسوارات
+Highest texture quality allowed for people's accessories.	أعلى جودة خامات مسموحة لإكسسوارات الناس.
+Highest texture quality allowed for weapons.	أعلى جودة خامات مسموحة للأسلحة.
+Hair memory budget	ذاكرة الشعر
+How much GPU memory the game sets aside for hair.	ذاكرة الكرت المخصصة للشعر.
+Hair movement	حركة الشعر
+Quality of the hair simulation.	جودة محاكاة الشعر.
+Fur	الفرو
+Quality of the fur the game draws.	جودة رسم الفرو.
+Extra tree geometry	تفاصيل إضافية للأشجار
+Divides tree surfaces into smaller shapes for finer detail.	يقسم أسطح الأشجار إلى أشكال أصغر لتفاصيل أدق.
+Surface detail	تفاصيل الأسطح
+How finely the game divides surfaces into smaller shapes.	مدى دقة تقسيم الأسطح إلى أشكال أصغر.
+Surface depth	عمق الأسطح
+Quality of the depth effect that makes flat textures look uneven.	جودة تأثير العمق الذي يُظهر الخامات المسطحة بارزة.
+Decals	الملصقات
+Quality of markings applied to surfaces.	جودة العلامات على الأسطح.
+Snow, mud and sand	الثلج والطين والرمل
+Quality of surfaces that change shape, such as snow, mud and sand.	جودة الأسطح التي يتغير شكلها كالثلج والطين والرمل.
+Smooth map edges	تنعيم حواف الخريطة
+Uses multiple samples per pixel to smooth edges on the map.	يستخدم عدة عينات لكل بكسل لتنعيم حواف الخريطة.
+Lets the GPU shade different parts of the picture at different levels of detail.	يتيح للكرت تظليل أجزاء الصورة بتفاصيل متفاوتة.
+Lets the game send calculations to a separate GPU queue.	يتيح إرسال الحسابات إلى طابور مستقل في الكرت.
+Transfer queues	طوابير النقل
+Lets the game use separate queues for data transfers.	يتيح استخدام طوابير مستقلة لنقل البيانات.
+No part of the game is known to read this second frame rate setting.	لا يُعرف جزء في اللعبة يقرأ هذا الإعداد.
+Engine graphics preset	إعداد الرسوم الجاهز للمحرك
+No part of the game is known to read this graphics preset number.	لا يُعرف جزء في اللعبة يقرأ هذا الرقم.
+Page Up	Page Up
+Page Down	Page Down
+Scroll Lock	Scroll Lock
+Print Screen	Print Screen
+Top left	أعلى اليسار
+Top right	أعلى اليمين
+Bottom left	أسفل اليسار
+Bottom right	أسفل اليمين
+Half	نصف
+Quarter	ربع
+Full	كاملة
+Off	إيقاف
+On	تشغيل
+Boost	Boost
+Native	الأصلي
+Ultra quality	جودة فائقة
+Quality	جودة
+Performance	أداء
+Ultra performance	أداء فائق
+{} nits	{} شمعة
+Aim sensitivity	حساسية التصويب
+The [ and ] keys also change this while you play.	يغيّرها أيضًا المفتاحان [ و] أثناء اللعب.
+Mouse speed in the weapon wheel and while the mouse moves the right stick.	سرعة الماوس في عجلة الأسلحة وحين يحرّك العصا اليمنى.
+Invert Y axis	عكس المحور الرأسي
+Moving the mouse up looks down.	تحريك الماوس إلى الأعلى ينظر إلى الأسفل.
+Scroll wheel switches weapons	تبديل الأسلحة ببكرة الماوس
+Also changes items inside the weapon wheel. Requires Extra PC keys.	يغيّر أيضًا العناصر داخل عجلة الأسلحة. يحتاج إلى «مفاتيح إضافية للكمبيوتر».
+Sprint input	طريقة الركض
+How the optional Auto-sprint key works while you move. Match your controller layout in the game.	كيف يعمل مفتاح الركض التلقائي أثناء الحركة. اجعله مطابقًا لتخطيط اليد في اللعبة.
+Tap {}	ضغط متكرر {}
+Hold {}	ضغط مطوّل {}
+Click {}	نقرة {}
+Separate keys for actions that share one controller button, such as headlights, diving and quick throw.	مفاتيح منفصلة لأفعال تشترك في زر واحد على اليد، كالمصابيح والغوص والرمي السريع.
+Aircraft bumper yaw	انعراج الطائرة بأزرار الكتف
+Classic PC flight layout. Xbox LB/RB or DualSense L1/R1 yaw. Hold X or Square for the weapon wheel. A or Cross fires and confirms. Controller remapping requires Extra PC keys.	تخطيط الطيران المعتاد على الكمبيوتر. الانعراج بـLB/RB أو L1/R1، وعجلة الأسلحة بضغط X أو المربع، والإطلاق والتأكيد بـA أو الإكس. يحتاج إلى «مفاتيح إضافية للكمبيوتر».
+Aircraft tenkeyless	الطائرة دون لوحة الأرقام
+With Aircraft bumper yaw on, use keyboard look keys for pitch and roll (I/K and J/L by default).	مع انعراج الطائرة بأزرار الكتف، تُستخدم مفاتيح النظر للميل والدوران (I/K وJ/L أصلًا).
+Match controller layout	مطابقة تخطيط اليد
+Keeps on-foot controls in step with the controller layout chosen in the game.	يُبقي التحكم على الأقدام مطابقًا لتخطيط اليد المختار في اللعبة.
+Button icons	رموز الأزرار
+Which button icons the game shows.	رموز الأزرار التي تعرضها اللعبة.
+Keys	المفاتيح
+Keyboard vehicle controls	القيادة بلوحة المفاتيح
+PC-style controls for driving and flying. Press F5 to temporarily use on-foot controls.	تحكم الكمبيوتر المعتاد للقيادة والطيران. اضغط F5 لاستخدام تحكم المشي مؤقتًا.
+Camera auto-center	توسيط الكاميرا
+When the vehicle camera moves back behind you. Auto waits 1.5 seconds after you move the mouse. Once active, press F8 to switch modes.	متى تعود كاميرا المركبة خلفك. «تلقائي» ينتظر ثانية ونصفًا بعد تحريك الماوس. بعد التفعيل يبدّل F8 الأوضاع.
+Original	الأصلي
+Key binding	تعيين مفتاح
+This action is unavailable.	هذا الفعل غير متاح.
+Reset mouse and keyboard	إعادة ضبط الماوس ولوحة المفاتيح
+Restores every mouse and keyboard setting and every key binding.	يعيد كل إعدادات الماوس ولوحة المفاتيح وكل تعيينات المفاتيح.
+Click the key, then press the new one. Esc cancels.	اضغط المفتاح ثم اضغط الجديد. يلغي Esc.
+Move forward	التحرك إلى الأمام
+Also accelerates with keyboard vehicle controls.	يسرّع أيضًا عند القيادة بلوحة المفاتيح.
+Move backward	التحرك إلى الخلف
+Also brakes with keyboard vehicle controls.	يفرمل أيضًا عند القيادة بلوحة المفاتيح.
+Move left	التحرك إلى اليسار
+Also steers.	يوجّه المركبة أيضًا.
+Move right	التحرك إلى اليمين
+Auto-sprint	الركض التلقائي
+Hold while moving to use the selected sprint input.	اضغطه أثناء الحركة لاستخدام طريقة الركض المختارة.
+Sprint / Confirm	الركض / التأكيد
+Jump / Climb	القفز / التسلق
+Crouch	الانحناء
+Look behind	النظر إلى الخلف
+Dive underwater	الغوص
+Requires Extra PC keys.	يحتاج إلى «مفاتيح إضافية للكمبيوتر».
+Fire	الإطلاق
+Aim	التصويب
+Reload / Cancel	إعادة التلقيم / الإلغاء
+Hold it, then pick with the mouse.	اضغطه مطولًا ثم اختر بالماوس.
+Take cover	الاحتماء
+Also fires from a car.	يطلق النار من السيارة أيضًا.
+Switch shoulder	تبديل الكتف
+While aiming on foot. Requires Extra PC keys.	عند التصويب على الأقدام. يحتاج إلى «مفاتيح إضافية للكمبيوتر».
+Special ability	القدرة الخاصة
+Press both sticks at once with one key.	يضغط العصوين معًا بمفتاح واحد.
+Enter / Exit vehicle	ركوب المركبة / النزول منها
+For land vehicles with keyboard vehicle controls.	للمركبات البرية عند القيادة بلوحة المفاتيح.
+Turn left	الالتفاف يسارًا
+Turn right	الالتفاف يمينًا
+Pitch forward	خفض المقدمة
+Lower the nose. Bind both pitch directions to use them.	يخفض مقدمة الطائرة. عيّن الاتجاهين معًا ليعملا.
+Pitch back	رفع المقدمة
+Raise the nose. Bind both pitch directions to use them.	يرفع مقدمة الطائرة. عيّن الاتجاهين معًا ليعملا.
+Landing gear	عجلات الهبوط
+Takes priority over quick throw while flying.	له الأولوية على الرمي السريع أثناء الطيران.
+Aircraft roll left	إمالة الطائرة يسارًا
+Bind both directions to replace the shared movement axis while piloting.	عيّن الاتجاهين معًا بدل محور الحركة المشترك أثناء الطيران.
+Aircraft roll right	إمالة الطائرة يمينًا
+Aircraft fire override	إطلاق مستقل للطائرة
+Fires while piloting independently of the yaw keys.	يطلق أثناء الطيران مستقلًا عن مفاتيح الانعراج.
+Interact	التفاعل
+Phone	الهاتف
+D-pad left	سهم اليسار
+Also moves left in menus.	يتحرك يسارًا في القوائم أيضًا.
+Map	الخريطة
+Pause menu	قائمة الإيقاف
+Quick navigation	التنقل السريع
+Hold it and press the Jump / Climb key to change the camera.	اضغطه مطولًا مع مفتاح القفز لتغيير الكاميرا.
+Mouse as right stick	الماوس كعصا يمنى
+Hold to move the right stick with the mouse.	اضغطه مطولًا لتحريك العصا اليمنى بالماوس.
+Press a key	اضغط مفتاحًا
+Press again to reset	اضغط مرة أخرى للتأكيد
+none	بلا
+(unbound)	(بلا مفتاح)
+Keyboard and mouse controls are off.	التحكم بلوحة المفاتيح والماوس موقوف.
+The environment fixes this value.	هذه القيمة مثبّتة من Sunline.
+{} The environment variable {} fixes this value.	{} هذه القيمة مثبّتة من Sunline.
+Could not save the change to bindings.ini.	تعذّر حفظ التغيير في bindings.ini.
+None	بلا
+Generating now	يعمل الآن
+Ready now	جاهز الآن
+Auto ({})	تلقائي ({})
+XeSS stays on until you restart the game. Auto then picks DLSS or FSR.	يبقى XeSS حتى تعيد تشغيل اللعبة، ثم يُختار DLSS أو FSR تلقائيًا.
+After a restart	بعد إعادة التشغيل
+Not running	لا يعمل
+With upscaling on	مع رفع الدقة
+Turn on DLSS, FSR or XeSS upscaling. Frame generation needs it.	فعّل رفع الدقة بـDLSS أو FSR أو XeSS، فتوليد الإطارات يحتاجه.
+{} is used until you restart the game. {} then takes over.	يعمل {} حتى تعيد تشغيل اللعبة، ثم يحل محله {}.
+FSR supports up to {}x.	يدعم FSR حتى {}x.
+XeSS supports up to {}x on this GPU.	يدعم XeSS حتى {}x على هذا الكرت.
+On RTX 40, 3x and 4x need Unlock frame generation in the launcher and a restart.	على RTX 40 يحتاج 3x و4x إلى MFG Unlocker: اخترهما من Sunline ثم أعد تشغيل اللعبة.
+DLSS INT8 supports up to {}x on this GPU.	يدعم DLSS INT8 حتى {}x على هذا الكرت.
+DLSS supports up to {}x on this GPU and driver.	يدعم DLSS حتى {}x على هذا الكرت والتعريف.
+Active	يعمل
+Runs	يعمل على
+{}x maximum	{}x كحد أقصى
+{} at {}x. {}	{} على {}x. {}
+{} loads only when the game starts. Restart the game to use it.	يُحمَّل {} عند بدء اللعبة فقط. أعد تشغيلها لاستخدامه.
+XeSS was chosen when the game started. Restart the game to use {}.	كان XeSS مختارًا عند بدء اللعبة. أعد تشغيلها لاستخدام {}.
+{} was not loaded when the game started. On RTX 20 and 30, turn on Unlock frame generation or DLSS INT8 in the launcher, then restart the game.	لم يُحمَّل {} عند بدء اللعبة. على RTX 20 و30 اختره من Sunline ثم أعد تشغيل اللعبة.
+{} frame generation is not installed. Install it under System in the launcher, then restart the game.	توليد إطارات {} غير مثبّت.
+{} needs an NVIDIA RTX GPU.	يحتاج {} إلى كرت NVIDIA RTX.
+{} stopped after repeated errors. Restart the game to try it again.	توقف {} بعد أخطاء متكررة. أعد تشغيل اللعبة للمحاولة من جديد.
+Turn on DLSS, FSR or XeSS upscaling, then restart the game.	فعّل رفع الدقة بـDLSS أو FSR أو XeSS، ثم أعد تشغيل اللعبة.
+Frame generation does not support this game build.	توليد الإطارات لا يدعم هذه النسخة من اللعبة.
+NVIDIA only	NVIDIA فقط
+Not in this session	ليس في هذه الجلسة
+Until then, {} keeps running.	حتى ذلك الحين يبقى {} يعمل.
+To use frame generation now, pick {}.	لاستخدام توليد الإطارات الآن اختر {}.
+Mouse and keyboard reset.	أُعيد ضبط الماوس ولوحة المفاتيح.
+{} saved.	حُفظ: {}.
+default	الأصل
+Could not save settings.ini. Check file access and try again.	تعذّر حفظ settings.ini. تأكد من صلاحية الملف وحاول مرة أخرى.
+{}, from the next start	{}، من التشغيل التالي
+Rebind cancelled.	أُلغي تغيير المفتاح.
+{} is used by the performance overlay.	المفتاح {} تستخدمه لوحة الأداء.
+Key bound.	عُيّن المفتاح.
+Binding cleared.	أُزيل المفتاح.
+Move	تنقل
+Next tab	القسم التالي
+Environment	من Sunline
+Next start	التشغيل التالي
+Now	فورًا
+Now, the picture resets once	فورًا، وتتجدد الصورة مرة
+Applies	يُطبَّق
+Default	الأصل
+Press a key or Mouse1 to Mouse5.	اضغط مفتاحًا أو أحد أزرار الماوس.
+This game build cannot apply this setting.	هذه النسخة من اللعبة لا تدعم هذا الإعداد.
+Frame generation is not running.	توليد الإطارات لا يعمل.
+This run: {}	هذا التشغيل: {}
+Reset to default	إعادة إلى الأصل
+VRAM in use	ذاكرة الكرت المستخدمة
+{} of {} GB	{} من {} GB
+of {} GB	من {} GB
+No effect while HDR10 is inactive.	بلا أثر ما دام HDR10 متوقفًا.
+HDR10 display peak used by the game is {} nits.	أقصى سطوع HDR10 تستخدمه اللعبة {} شمعة.
+Turn off Neural Rendering or lower the texture quality	أوقف DLSS 5 أو خفّض جودة الخامات
+Turn off Ray Reconstruction or lower the texture quality	أوقف إعادة بناء الأشعة أو خفّض جودة الخامات
+Turn on upscaling or lower the texture quality	فعّل رفع الدقة أو خفّض جودة الخامات
+Lower the texture quality or upscaling mode	خفّض جودة الخامات أو وضع رفع الدقة
+VRAM is full	امتلأت ذاكرة الكرت
+Shared GPU memory is low	ذاكرة الكرت المشتركة منخفضة
+System memory is low	ذاكرة الجهاز منخفضة
+{} GB left	بقي {} GB
+Close background apps	أغلق البرامج المفتوحة
+Preparing shaders	تجهيز الشيدرز
+{} left	بقي {}
+Stutters should ease when this finishes	يخف التقطيع حين ينتهي هذا
+Raise the frame rate limit in F10	ارفع حد الإطارات من F10
+F10 has no higher frame rate limit	لا يوجد حد إطارات أعلى في F10
+Capped at {} FPS	محدود عند {} إطارًا
+Turn off Neural Rendering or lower the upscaling mode	أوقف DLSS 5 أو خفّض وضع رفع الدقة
+Turn on frame generation or lower the upscaling mode	فعّل توليد الإطارات أو خفّض وضع رفع الدقة
+Turn on upscaling	فعّل رفع الدقة
+Lower the upscaling mode	خفّض وضع رفع الدقة
+Lower the upscaling mode or draw distance	خفّض وضع رفع الدقة أو مسافة الرسم
+GPU is the limit	الكرت هو ما يحدّ الإطارات
+{}% busy	مشغول {}%
+Close background apps. Lower graphics won't help	أغلق البرامج المفتوحة. خفض الرسوم لن يفيد
+Turn on upscaling, then frame generation	فعّل رفع الدقة ثم توليد الإطارات
+Turn on frame generation. Lower graphics won't help	فعّل توليد الإطارات. خفض الرسوم لن يفيد
+CPU is the limit	المعالج هو ما يحدّ الإطارات
+GPU {}% busy	الكرت مشغول {}%
+VRAM nearly full, {}	كادت ذاكرة الكرت تمتلئ، {}
+VRAM nearly full	كادت ذاكرة الكرت تمتلئ
+FPS drops, stutters and blurry textures are likely.	يُحتمل نزول الإطارات والتقطيع وضبابية الخامات.
+System memory is low, {} GB left	ذاكرة الجهاز منخفضة، بقي {} GB
+The game may stutter or crash. Close background apps or free up disk space.	قد تتقطع اللعبة أو تتوقف. أغلق البرامج المفتوحة أو وفّر مساحة على القرص.
+Shared GPU memory nearly full, {}	كادت ذاكرة الكرت المشتركة تمتلئ، {}
+The game may stutter or crash. Close background apps.	قد تتقطع اللعبة أو تتوقف. أغلق البرامج المفتوحة.
+Preparing shaders, {} left	تجهيز الشيدرز، بقي {}
+The game may stutter or show objects late until the shaders are ready.	قد تتقطع اللعبة أو تتأخر الأشياء في الظهور حتى تجهز الشيدرز.
+Performance alerts dismissed until you restart the game.	أُخفيت تنبيهات الأداء حتى تعيد تشغيل اللعبة.
+Limiter bar hidden. Change Performance overlay key from {} to show it again.	أُخفي الشريط. غيّر مفتاح لوحة الأداء عن {} لإظهاره.
+Limiter bar hidden. Press {} to show it again.	أُخفي الشريط. اضغط {} لإظهاره.
+Streamed	المحمّلة
+Textures	الخامات
+Geometry	المجسمات
+Ray tracing	تتبع الأشعة
+Copies	النسخ
+Bindings	الربط
+Frame generation	توليد الإطارات
+Frame gen	توليد الإطارات
+Upload	الرفع
+Readback	القراءة
+Other	أخرى
+Missing Frame Warp library	مكتبة Frame Warp غير موجودة
+NVIDIA feature failed	تعذّر تشغيل ميزة NVIDIA
+Off with frame generation	متوقف مع توليد الإطارات
+Incompatible frame generation	توليد إطارات غير متوافق
+Warp rejected	رُفض التحريك
+Off while stretched	متوقف مع تمديد الصورة
+Off without UI plane	متوقف دون طبقة الواجهة
+Calibrating mouse	معايرة الماوس
+Calibrating	جارٍ المعايرة
+GPU	الكرت
+CPU	المعالج
+Whole PC	الجهاز كله
+Busiest thread	أكثر خيط انشغالًا
+RAM	الرام
+VRAM	ذاكرة الكرت
+Copied per frame	يُنسخ كل إطار
+{} MB	{} MB
+Windows budget	حصة ويندوز
+Shared memory	الذاكرة المشتركة
+Input age	عمر الإدخال
+Warp GPU time	زمن التحريك
+Pipelines	الشيدرز
+{} ready	جاهز {}
+In progress	قيد البناء
+{} building, {} queued	يُبنى {}، وينتظر {}
+real FPS	FPS فعلي
+to {}×{}	إلى {}×{}
+1% low	أدنى 1%
+0.1% low	أدنى 0.1%
+Longest, last minute	الأطول في دقيقة
+Real frame time	زمن الإطار الفعلي
+Frame time	زمن الإطار
+{} of {} pipelines ready	جاهز {} من {}
+Checking the shader cache	فحص الشيدرز المحفوظة
+Loading shaders from the cache	تحميل الشيدرز المحفوظة
+Compiling missing shaders	بناء الشيدرز الناقصة
+Hide	إخفاء
+Change	تغيير
+Dismiss	إخفاء
+Clear	مسح
+Keyboard	لوحة المفاتيح
+Phone and menus	الهاتف والقوائم
+Image quality	جودة الصورة
+Upscaling mode	وضع رفع الدقة
+Ray Reconstruction	إعادة بناء الأشعة
+NVIDIA Reflex	NVIDIA Reflex
+Reflex Frame Warp	Reflex Frame Warp
+Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.	يحافظ على تباعد منتظم بين الإطارات عندما تعمل اللعبة دون الحد الأقصى لمعدل الإطارات. قد يزيد تأخر الإدخال قليلًا.
+Texture quality	جودة الخامات
+Effects	المؤثرات
+Motion blur	ضبابية الحركة
+Depth of field	عمق المجال
+Colour filter	مرشح الألوان
+Reduces the yellow cast in the picture. 0% leaves it unchanged; 100% gives the strongest correction.	يقلّل اصفرار الصورة. عند 0% تبقى الصورة كما هي، وعند 100% يُطبّق أقصى تصحيح.
+Vignette	تعتيم الأطراف
+Darkens the corners of the screen.	يعتّم زوايا الشاشة.
+Darkens the corners while you aim or drive fast.	يعتّم الزوايا عند التصويب أو القيادة بسرعة.
+Dark screen edges	تعتيم حواف الشاشة
+Heat haze	تموّج الهواء الساخن
+Rain fix	إصلاح المطر
+Experimental	تجريبي
+Display mode	وضع العرض
+Resolution	الدقة
+Brightness and HDR	السطوع وHDR
+Gamma	غاما
+Picture brightness	سطوع الصورة
+Camera	الكاميرا
+First-person view	منظور الشخص الأول
+Performance alerts	تنبيهات الأداء
+Left stick sensitivity	حساسية العصا اليسرى
+Right stick sensitivity	حساسية العصا اليمنى
+Temporal anti-aliasing	تنعيم الحواف الزمني
+Motion blur limit	حد ضبابية الحركة
+Sync interval	فاصل المزامنة
+Shadows and ray tracing	الظلال وتتبع الأشعة
+Sun shadows	ظلال الشمس
+Ray-traced sun shadows	ظلال الشمس بتتبع الأشعة
+Ray-traced distant lights	الأضواء البعيدة بتتبع الأشعة
+Ray-traced moving shadows	الظلال المتحركة بتتبع الأشعة
+Grass shadows	ظلال العشب
+Long shadows	الظلال الطويلة
+Particle shadows	ظلال الجسيمات
+Soft shadows	الظلال الناعمة
+Lighting and fog	الإضاءة والضباب
+Global illumination	الإضاءة الشاملة
+Reflections	الانعكاسات
+Mirrors	المرايا
+Textures and distance	الخامات ومسافة العرض
+Engine texture quality	جودة خامات محرك اللعبة
+Decoration texture resolution	دقة خامات الزخارف
+World, vehicles and people	العالم والمركبات والشخصيات
+Particles	الجسيمات
+Trees	الأشجار
+High-detail vehicles	مركبات عالية التفاصيل
+Vehicle texture limit	حد خامات المركبات
+Damage models	نماذج الضرر
+Weapon texture limit	حد خامات الأسلحة
+Variable-rate shading	التظليل بمعدل متغير
+Asynchronous compute	الحوسبة غير المتزامنة
+Desired frame rate	معدل الإطارات المستهدف
+Balanced	متوازن
+Borderless	بلا حدود
+Windowed	في نافذة
+Natural	طبيعي
+Standard	قياسي
+Cinematic	سينمائي
+Linear	خطي
+Quadratic	تربيعي
+Auto	تلقائي
+Always	دائمًا
+Low	منخفضة
+Medium	متوسطة
+High	عالية
+Ultra	فائقة
+Weapon wheel sensitivity	حساسية عجلة الأسلحة
+Hold A	اضغط مطولًا على A
+Extra PC keys	مفاتيح إضافية للكمبيوتر
+Weapon wheel	عجلة الأسلحة
+Quick throw / Detonate	رمي سريع / تفجير
+Aim from vehicle	التصويب من المركبة
+Right stick up	العصا اليمنى لأعلى
+Right stick down	العصا اليمنى لأسفل
+Right stick left	العصا اليمنى لليسار
+Right stick right	العصا اليمنى لليمين
+Restart required	يلزم إعادة التشغيل
+Not installed	غير مثبّت
+Cancel	إلغاء
+Game	اللعبة
+Settings	الإعدادات
+Ready	جاهز
+Close	إغلاق
+Unavailable	غير متاح
+Reset	إعادة ضبط
+Horn	البوق
+Headlights	المصابيح
+Handbrake	فرامل اليد
+Low memory (RAM)	الرام منخفضة
+Press Start or open the map to drain it while the game waits.	اضغط Start أو افتح الخريطة لتصريفها أثناء توقف اللعبة.
+Loading the game's pipelines	تحميل شيدرز اللعبة
+Freeing shader cache memory, {} of {} workers for now	تفريغ ذاكرة الشيدرز، {} من {} عاملًا الآن
+Low on virtual memory, {} of {} workers	الذاكرة الافتراضية منخفضة، {} من {} عاملًا
+Low on virtual memory, up to {} workers	الذاكرة الافتراضية منخفضة، حتى {} عاملًا
+Low on free RAM, {} of {} workers	الرام منخفضة، {} من {} عاملًا
+DLSS is active.	يعمل DLSS.
+FSR is active.	يعمل FSR.
+XeSS is active.	يعمل XeSS.
+FSR {} is active.	يعمل FSR {}.
+XeSS {} is active.	يعمل XeSS {}.
+Waits for the title's frame reset.	ينتظر تجدد الصورة.
+Taken at the next start.	يُطبَّق في التشغيل التالي.
+Given to the driver at the title's next frame.	يُرسَل إلى التعريف في الإطار التالي.
+The driver refused the mode.	رفض التعريف هذا الوضع.
+Not there: {}.	غير موجود: {}.
+Off (filter: {}).	متوقف (المرشح: {}).
+FSR's own sharpening (RCAS).	حدّة FSR الخاصة (RCAS).
+The title's own upscaler is not sharpened.	رافع اللعبة لا تُضاف إليه حدّة.
+{} on {}'s picture.	{} على صورة {}.
+{} on {}'s picture ({}).	{} على صورة {} ({}).
+Active: HDR10 (paper white {} nits).	يعمل: HDR10 (الأبيض {} شمعة).
+Requested, but Windows HDR is off on this display (running SDR).	مطلوب، لكن HDR متوقف في ويندوز على هذه الشاشة.
+Colour filter unavailable for this picture.	مرشح الألوان غير متاح لهذه الصورة.
+Now: borderless fullscreen.	الآن: ملء الشاشة بلا حدود.
+Now: windowed.	الآن: في نافذة.
+Crowd density hooks are unavailable for this build.	كثافة المشاة غير متاحة في هذه النسخة.
+Traffic density hooks are unavailable for this build.	كثافة السيارات غير متاحة في هذه النسخة.
+Off (DLSS Super Resolution active).	متوقف (يعمل رفع الدقة بـDLSS).
+On (waiting for G-buffer pass).	مفعّل وينتظر الصورة.
+Paused for GPU memory. Waiting for {} stable frames.	توقف مؤقتًا بسبب ذاكرة الكرت. ينتظر {} إطارًا مستقرًا.
+Enable DLSS, FSR or XeSS upscaling to use Neural Rendering.	فعّل رفع الدقة بـDLSS أو FSR أو XeSS لاستخدام DLSS 5.
+Waiting for depth and motion vectors from DLSS, FSR or XeSS.	ينتظر بيانات الحركة من رفع الدقة.
+openNR paused: MFG Unlocker GPU hang risk. Force: LARP_NR_DIRECT_LEGACY=1	توقف DLSS 5 حتى لا يعلق الكرت. لتشغيله اختر 3x من Sunline قبل اللعب.
+Tap	ضغط متكرر
+Hold	ضغط مطوّل
+Click	نقرة
+Sharpening	الحدّة

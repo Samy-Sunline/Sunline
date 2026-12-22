@@ -424,13 +424,21 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     env.insert("LARP_GAME_DIR".into(), game_dir);
     // The engine's own panels in the game (F9, F10, its notices) in Sunline's colours.
     env.insert("LARP_OVERLAY_THEME".into(), OVERLAY_THEME.into());
+    // And in Arabic: the engine reads the texts from this file (our patch).
+    if vodka && l == "ar" && s.overlay_arabic {
+        let texts = crate::arabic::folder().join("overlay-ar.txt");
+        let _ = std::fs::create_dir_all(crate::arabic::folder());
+        if std::fs::write(&texts, include_str!("../assets/overlay-ar.txt")).is_ok() {
+            env.insert("SUNLINE_OVERLAY_AR".into(), texts.to_string_lossy().into_owned());
+        }
+    }
     // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
     let engine = if vodka { "vodka" } else { "cnf" };
     if shaders::adopt(engine) == Some(true) {
         progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "أُعيدت الشيدرز إلى مجلد المحرك نفسه"));
     }
     if shaders::fit_card(engine, if s.gpu == Gpu::Amd { "amd" } else { "nvidia" }) {
-        progress.lock().unwrap().log.push(tr(&l, "Another graphics card than last time: its old shaders were deleted and are built again for this one", "بطاقة رسوميات مختلفة عن السابقة: حُذفت الشيدرز القديمة وتُبنى من جديد لهذه البطاقة"));
+        progress.lock().unwrap().log.push(tr(&l, "Another graphics card than last time: its old shaders were deleted and are built again for this one", "كرت رسوميات مختلف عن السابق: حُذفت الشيدرز القديمة وتُبنى من جديد لهذا الكرت"));
     }
     env.insert("LARP_CACHE_DIR".into(), shaders::dir(engine).to_string_lossy().into_owned());
     if vodka && !s.rtx {
@@ -498,7 +506,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         if s.gpu == Gpu::Amd {
             chosen.insert("neural_rendering".into(), "default".into());
-            progress.lock().unwrap().log.push(tr(&l, "DLSS 5 works on NVIDIA RTX cards only: left off.", "DLSS 5 يعمل على بطاقات NVIDIA RTX فقط: تُرك مطفأ."));
+            progress.lock().unwrap().log.push(tr(&l, "DLSS 5 works on NVIDIA RTX cards only: left off.", "DLSS 5 يعمل على كروت NVIDIA RTX فقط: تُرك مطفأ."));
         } else {
             if !matches!(chosen.get("upscaler").map(String::as_str), Some("dlss" | "fsr")) {
                 chosen.insert("upscaler".into(), "dlss".into());
@@ -853,7 +861,7 @@ pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
 /// Vodka 2.0: Vodka v0.7.7 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
-pub(crate) const VODKA2_COMMIT: &str = "2c103816123d2fb1e4d79acba11674e3e5d9d4dc v2f";
+pub(crate) const VODKA2_COMMIT: &str = "2c103816123d2fb1e4d79acba11674e3e5d9d4dc v2g";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";

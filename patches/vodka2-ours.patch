@@ -1829,11 +1829,507 @@ index 6fd452f..0390c6b 100644
 +        assert_eq!(super::same_build(other), other);
 +    }
 +}
+diff --git a/crates/larp-overlay/assets/Arabic.ttf b/crates/larp-overlay/assets/Arabic.ttf
+new file mode 100644
+index 0000000000000000000000000000000000000000..69234f38c5e876e2c832ec95bdcd5c08f663f14d
+GIT binary patch
+literal 13008
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/crates/larp-overlay/assets/ArabicBold.ttf b/crates/larp-overlay/assets/ArabicBold.ttf
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff5c9ee75d872276a38e38ac8804f57d0d6380ea
+GIT binary patch
+literal 12872
+zcmcJ034B}Cx##~JNmsHh%aUbTvaYPflCNaRl5NS7yxZ{_+i|=kapEjaoP{V(oXtsq
+zKng7sk^p&ZNlPGQX@|AYHw9)whu@F(4efjFw2;1~uRKaSl$c>DlqI}Jf%wkvoGU4E
+z5}27cGtTd`b&t;dzW+JrJKuIrKmZtUJyh7x*WJ^r+oih>s9Oc#fxeO9W!(ps><8*T
+z1>o*mwxY9mU&S|ps0~2v@Uoid(caV>07(JZuxVy$xBVA&zXsI%0CL6FsoCAI!3)$a
+z24LK}<LWDRPXB2H(6#{nTT@%6HV1zE+_M1w1R#-0ZJEjo&<_CO1K>-|?7QmlpS6zy
+z<nI9b{T;hDP0`m405rb?$cCAzt9Ii#`~V<~zkBD@%$8Vi;BFwo`cLlOHM>tfja5Kh
+zfPD`(R#Nur{eS!LP3wzVK0$%%EdY3Z%XiuLcw^afAIdMzw`qK;QvmWnSu1-7P`A!c
+z0UDqD;{1Qr_&BHBpGSDh56}%2wn2T-_Y?$bdV;Qk2B1eNo83X>FPX$D(x@Y}K&#SF
+z6{reuXXNUbi2lwYH~BH1nEyh-pia>V1rtE?>5urxwB)yNlOTFXBPvNFqSS**>Oqt|
+z3p*pci;grE5(hfcRF1!(4}U=c{vyv23;Ku!1;irHk?t=iRlm%MzAtkkJ@OnW{R;BP
+zFJ@_l{30j2JV)<`kJB0W=;I2hu0T~T(ci<zNOc-jxkPtCTtLSlX6ckXm!)I!T!zR;
+zaAt@Of|Ghbd|7%KK1Lc{4*B3?q&h0kaoQ=*aU$?#sT@8=^ksRD(+}l2PS?PnrHybf
+zA|K0hjHpW?)pt?F={%|!k>AL3S$ajD%MhJ|kJG#GF;W#F#OXAu$eZ#U*(uM_6^L+p
+z77^Mf&k?q!zkrw_O5tI|<sXyh$g6N==`37~=sbKmq^B>zmnJ>7%X2he{%`?JBmV-)
+zpOXXx5<)i#p@+N&CxC*SfBF0$_|8%RD1nOal@h4Q7=U6Jp#sGd_%DK95CxaeA^hX~
+z7qSdo)ONir%M<dzXW#nl$Y(cwHu0C2GJ7KDM-4y=Bg`m5G5!j7ARmP|j&DPP9eL0r
+zhDLZ`!C@RlJ(^H~QpC{=FRW<8BJ`mft>{26y3meJEJhCoumpn`LI6QjA%tO!q8uVd
+zFa{?aSdMY5#wx79O02;I)?qz1VG5JjfX&#5E0DqtOk*pyVFuf=3wv+?v$z`9;7aVn
+zA$$$j<2po8gKD_&4cvfl;zraV2_I~@8Aos{Zox6!j=OLIcjH^AL>W%uLEMY`aUUMQ
+zNqi?g4>nYx8GTrWYjGp)z&-d6cpfj}3|_<A_=FS?EAf&}vXo4a&14t3hTKG6Ca+RA
+zt)@eChF(p-N$;Si=wtL5`cL#V`j)CtWmDCvR;t#kZc&|9y{P(JtyP=VF7=ptQhh@G
+zkoqb0kJRt0|5ZaZ2F<8uoo1WnQOz@&A8XDD5cEQw&?xi>R|+=>|0KL7ysd514rsrl
+zeOUWLomuD7&FHSyJ*WGr?$bQv>GOv2Ci3pfdo=I0ytnhK^Xv0F@{i{~nE!|TcMIGF
+z)ddF&ZYubff;aVkeN5l3Kd8S+f2aQU`gaOz3Y!aO3ilWO%Ahg?4J!=m45tjQ6bVI%
+zqPC)eqOTPlE&92!)HrNhY20W$VSLc|C*wI2Oa-PE(_+&y(?-+XrUy*lH=Q=UVfwS_
+z^I~nWyLeIYQ1OxC2aBI8{&n$ZX0LhD{0;N>%s&G`kNgSda1w=pwL*%=>l3kPsl`$v
+z9Ix{GtAdhLP~|Rm2ZQcncNOy^m1rVb@*V^r>5nI^TI=i2KQA3R)b!A<henSa0YMZ^
+zq(tdq_9v|tt^Wsyr01WPi22CqL%SXtfh=<_e<tri;`>MoinqYp*}GrxcDA>)P_cFp
+z*a31cxtje=#*&g0uWzHVXsJ~zN!|*<Qc@a=Sv>Z3YBH3CTPy3w9czq1yXb3cJUoBh
+ztlA!Sc$z|Gk>Hrs>?kV_TqnyJj#OYH0YL}bpY$w~YmS+`9ox6lv*#TQQ~Db!FmEQy
+zD4hQkAJVf_;@(Y*r=U82i^738=vn9iPlXgW#Y`NQmSEGm?UiAdxatZjoqsFjOo<9t
+z)|(0_;9Se+KjqI7d*)otoNFI|AJXXzuD<Qt>Gb&%3<vA?XVobxfdv#=JPAUEWLcgA
+zh)tD%AK#Z>B|{MS_k?jG7COz|i%A#oeYS3VyQ|VgmaQc}nqTe~Q)%AB!g-ti7rfc`
+zgv;zEQ!oSmWGotw$1EkWm_=J5`MrYR6-C$B#z9FO8Z&4LyE;?i;9YkOro@(x&L%L#
+za)iB2C6sV!k6`8bpQK09O&ikf0v^+kWLy6x+xkS|h1LswA705@FXH?-3UfH$o#pYQ
+z)XhdApHuadM${{#NF<Y1ZE0yNn&9Ipjb%RNjI4r>uR`+s`7jH@5mR7g(9z(i4r~<N
+zhH@txcK>jJAT-u)H4D0iaCu9}R=%_~C6;-|g3Am>e_dBsI1mVL-#(ZUlP#UC*LAd)
+z+6^wVGBf8?{d6ytAo7`cf>bN>EuW*mBr8#?AZ??ULXFq^{Yh)7rG%kli*NyCX+@b?
+zmxbwc6xQeGZPe!7)7_`fAapKmNr{5NYRbXb;cl)kinY}Iw7nw@k+0o3`b&<md?7-B
+z^w6_xMVUq<_<qQlI8k&2{o4n;;?flcLEqVt5-TNIdj6e^T5z4h$K)i6GaTwAKB7`f
+ziQx5$Vp(roqcv_cXoS?>`jl8M8SAQ68&_8>vR<(vtyS!OD#4xBs=@5q`{<r*`(x1H
+zNLsHd>F3$@Cm>|n@o`T7hcTkG%Ms$v;r}>DmVY7rRho~0CtZg?<QHWlz95ZkhiGHb
+zg#W@|4Akpw@oyL-g2pmcq|>>(w)O^QRxT?`mS1OFRXgVD+BF)M<qQWZz|Sm(@=T3X
+zV$Trp@Unm+hpZrtC|xMW8nbA<234-4Jk>g}Qyb`<Y`q{YTAdOTtJ=M3{$vH`AI#xD
+z2jCUO%3WAjLF*O8K)^LUx}hs2R`{rRes1d&VRqFg8|frH3mc%RkmB`;q*YK1cC?Lh
+zr4UHt&Bw}0$IZ5p-hp7F*EoIbgIli)?~L1n6BXTqCDn`T=`H8?KlXquXSh)TVQ#e<
+z_cQb?9ACzr4O_TW!d`Km>DJ3gxj!Xdv!A10Pj4cJFUL2LtA}Ltu9F=4y3v8PEAn;b
+z4aK_r;}70)eRyYmS#V`V&(P?Kvc*-a%@fsQ?(f{qN5DA$8<p7Jg%%GJJ&Hh3C7)Au
+zlauhVkwj>AqMS6wXDU};$P+v6S`)C8j2D-bHB5Be+O?*^s?nM@8Z=sI-FNiX_;_1j
+zU2R!qr`=gqrq>$9lA=2QYU658yS06+wnUauCD$-%R6<nQ8)WPGzv1l+#ar3-$B2V_
+zCytKqa;5(hgza`^b$?G9*$%sSbuY{l*FE8KbEVPJwc;Yf@ytrB^z;mktgtT*tTs>B
+zYD)QHq*wj-<S{BCk(o33C+RsmO^z`AzwDgldLe`A;#uok8@Fs6bBTk?41&%-IJ;op
+zf_A;u<g_YoYLUO*ZAj1BX>x>0Xt-q7PV-q)+H+^^G@mu4Ju_?K{26+byaNwFls%D*
+zS6aOB`h-<u(Hc}17SKfbP9Z~gJb3uz&*$&EV(}2U@$E&c8|<6*^jurl)Ar!}nY+HZ
+z`R@8IO@9AiSG&gcw|(Zy>V(g@WHeU0wSAE+XXH=;EqoQza;e0gp~a(+=ch9L=(E}O
+zhj9+S0^$9Sk$2c$y9`bx>e5P5JpNUfquwf)xN3CrE1?^szVehvmQMy83kJbfpP@cR
+z7-|-YEku2cqgL9}sF{VLr^q9yzTg|<em|SuSky_a)>0NMdX?BrlKfg`6-BYRethY0
+zP5iz`x9rv$El$gs@JhdVF~dGQqO&i$V$F)0@sy}8v|H^OPjGnXAW>_DM1lTB4!nEN
+z6pYz*+#g1mbSj}s(Gi@>cm;ZjUYl)y7(c<?ikG7Y$s?@B#Ox{a<d;GFRUn6_zXDwk
+zgO&D%Ob(UMdkL<C9GB9b#>Mhp@+)d#c00!Mf|!Llam5NbRm=t7*V1{#eL+uc<CZlm
+zy|vE5^{d)Dd%N8ZaZz&9hSk3Imez`i&9a=~L<RJ7EmSzaLM8UhEFd1jhu{+FAhobv
+zu~4EaX?Ci3=n$cPt)NIgT<y)%t=_doZ?%;dmy1$Ewb!UFXzgGa%(en|2|-}~b#Jvj
+zKPBoNH9peWpkSec^tV*PlC<o<#|PYw6{*L_N;Gjh#=|8gWXjrMCHhmwpNRu=+gMnl
+zdak=quhF%~!uhuxJ#mUVhV?53MwjI0nWn_ih<{^wd7;fAXmnFLwOZfa(bRbD{@cD*
+zy(v~!wZz>s)H7)93=W%*d4en?ba{%xuKJ>wGj98-Vg)%yDqty}M<09U)@3Ol%M<kJ
+zv`sEjzf2m@_U{-=uEi7t)xGsi1z$NHdp5*fsuzStecPh198yk{n;Fr|d<3I8BcRNy
+ztKT3mAc)4V_AALY70Xsj1g}RB2-i=qx57ZRTI)j3tkdUj$k*s7jaLqgtgPETd+j&o
+zPZ^F=VbwrmyR*788L@^`3%yWrXEJJz+9Q_LZQ}{s!I?c<uh~y#D`R!Fd1YbmB0=#>
+z3?~(^EWIK|^&9jAmDn@WY}L2$lrkQTkGz0-W)r^3PiDrWWhROxPs0Dn$OcEo>vqrP
+zmpDYx*KBvKNdE5+v12@LJvdYAQKv+srNnf(k!pN=WaGIbW42axl)Qidl05763tmq;
+z-H2!MKx<}H0!yZ1mdXX|q}t_cwzuw@|3f-AWSL@l#5XXqs&4nJMx(bCit|677--6_
+zlF?Gh^2U@n*ws~M9BChq+YZiHt4x%pQn{<6VB?rswVFj*U$E8S?Tg6^C}$obnFH@)
+z=$ZvU{~?R&nj03NC0FLcdnt=)&(;jiW0&As%yF&G#l<2&`YJsO6N{#jv7{+x(pnR|
+z9K#emY4zmb@lBLZ>xG7^`*$-qeSfVY!UYsJL}|_Zf8VcauV-p|M97Hedrpx;1*}zc
+zHvKHIXFf}RrRXf6D(8`PD7&)pi$Gm=J*l#ueHQ?J$tvceyv+Ks`CtgBg!Q?|xPO0{
+zo>kV5X`A5n#4nz&%R!^hDA2~mn(X9#3AU7&GliFc<Ng$2D5!*~G`d9@?V`8QvnXbM
+z%$&1+X^7^WMbug!&n_Vc^~!}c45`R)dI8g5=3mIH<Dx8r+c<(vIS2^+^JnM@dR0!;
+z7QalrEXpbdf{+_(t~mC<<kVHJrm<MhM%QX<Q!vpsG7#+^ExF-4cWz(bb7QQh{d@Cg
+zZoYQp`mm<|KxC}FvbBD>*A=U&kLnFq*&G{|8hUy&v1b|u6|jZt8Glv{Q;9uuum1(v
+z3JS;k8M=|`5MjQTN11Ij>5ntLx0DE4WgWF%=K2=|#wu$v!Qv5bg`g!3Hy<yq8ELz*
+zcBcL}$xfTCxn@(zxI123=cw(Fj2k9fcZGYJj=%i1I?2=A>Ff~a&+MD2Xl-ftJ#@3R
+z?7`-VK#?&oCFWTJ?(%A%+pMc==EI;5+$~xHR+p&L%5oa%AE*R&R><O(_wa9uJs}^H
+zpFu<wkKwZD4OGihAH|M)&CC#{5sTuTbSFbwV5=0#VbLDl8VpWG*M9q^h^fq|;~-O_
+z=4J*@4EVejRZ1)q#WE5(B^gSJ&3Y%t#P$ODn6et+bQ;t5@oYM(%p;$rqssW@3Z_bV
+z%b@a#;$)fA(>xp*m~yYSHv1deRt=UVY->Ho!lP^UEJ=wPaUfW`tkv6+SnhR2!}YCN
+zZP|fPp($UjR843e{WX=aBaPr$yba1T#zS-rLFO4QpPhMGO)6c<wUijBIhsgj>$&8~
+z9mjKW+~Z4j_Id>8=F!#8_~OvybRhN2p+L;2SyUH_hl2}Jx2iIIo-N=C4lN&yj<@?B
+zIJV|Mw@3zb1&!Ucl8e<|SvGq}RYfK2R4~(NvM7!DJg+VAIB;PW?#Y&&os?<jg{4g^
+zqEd*yD9a>uG+60~_Ju-yQHL)`uNL+3P2uqOe;Z3ShV;S4#Kq7x(yB;ksL|tT912BN
+zNt%=>x+^LlEbpog$K&DZE@s0S{_|WDcc=0HEUSsXp#og#+~-RXd%cy)=20+<;sJ&-
+z))xx(#vGLlWkGy%IJ_y|K{T;MW2hk1m`sV6gXR{GXQ8EQXuqMaQ3-p~+HgNUxlH?G
+zSdLH9d*^973=x4$l`ozNym^J6>4n!zay3H~f6_lB7`p11F7$^cr^{Q`wEd0<OdUGv
+zLh<TgN(?mzCI9ll=!$mV{l~_4ciKsdvi@#+8qL!xiAva?M)?3~yG;9ISV7u&{AQ&u
+zkdp`?erf#HMj7O+CNt%@Se3Uw@CeTZrY8rQMq<{q8uy2424Z66=+|qjVnyoC+E5}K
+zeEZf5m7^k0ePwvf+GWx44qtF&U;pashJ9p5UO{tDRC4o^2_M77E0b68aXdyg;z%0r
+zyW}J)S&iwEcr%&BnyCt^SSF)brd+I(>kF?NonZTI)fP=uEYGVMo()$A4|T*s@m!#x
+zy0v2r<XtzW#P(GUcJip(q3&E7<q@)#zRM9FOe37)2txpUiO!(_E+EMQ8+KeGcs=H%
+z-&?_wE_Sk%b^#&sdTn5Oa`U|FAMc@q{Z*lkiYw_*uQ#~;27j0u&VRIX8wvLd-L6oX
+z)Yz?U@dhmkS<c9y0<PufwQSd%rf1<t>z7z0h9Og;HmFn#3QqtPEG*B^YA@Q~w{}m|
+zmrRej#HAAkjZW&{{pdY(&?}`eR`|TZ?F)8zx~`O|bo0s*Y3vuAQX0L(&ERLwRNkZ?
+zWGVwn@*S_VXe?Hzilqk;>i26i)$nyyE@SC_^7r#=KXKNEs;r_n5ld9qH0ti=>6B=)
+z7|N{s-+%b36PkZ@`mMT@Sm;g$T`H5gX-P)b@8}0C+gGZ(EYZ!#O4r-JEmc_E_cIB5
+zsv0Va)^0wL5-nwBhh^KJ7~iF0O<lcfY6A!&^Ji!cd7f2It@Vjmj2m^WUrE+1o(coC
+zSiF(V+g_nvu}Iu7nP1(|;o7u!{+H#FHGf;nfjyl|!cw5Nv&wwpmf3u(RDO<Gy);)U
+z;Ol%nBl9oQXUXlTVD;%F3mcL#rMSZ~C#{7qUXs;!EGDnHBo<?}gNUKBqwYWN8!~u2
+zqS(??CfwUK>`<2(OZ4jLH<ui48kd}owv`>V)>SV_Wht>TNS3z6g5{b*oy8ON%|A`v
+zjNaojIic7t+DC4Olhq&nNp7Oz^_PP1dj)Tj?Jy=^6w4(OA-A>UKseO9vRG%I_(_%b
+zaC2`UloF|0YtYRu^JO8_ht@xBFTKxYl9*ii9r6$49+=tuCI!J8XR^~tmPPBgrelnK
+z*3N_|RTMh(?qI^Za_#b0UTUoMRu?w9%Tl7FqSux1m)?Gz_t4+9S~~kBA1Flm6Y>;!
+z4hB}EVW+`tAF?^MlnDN`0(x1{SW+6B+c4eKZ2P*kCAw`qlJL|@T93z(h!kvH-FRhF
+znI(~Go7#JW-(!geJQdz*yQi8}@)Z75z)d_R<j?eWDzRs1@feojQBW2+Q%dt;MFrqt
+z1;&g|NF<Z-^tmcaBjXAf@;}y$3Pr7rz5OdkXSTU2UGu+at{F>2y<}vmu01x`Gq^F>
+zkeGkQV^5v3d#<mt2b`i+meX>6LnRzZ%fA)xv*>C5Bl0mZF}*TJRBRUf1{F_exm_}-
+zEG4Bpt7WGPs>f|!OTJj7$+vkTF3}dQF$Ko`g{A_vw_;gdaf#hDCiczDf8<L9z2?f6
+z5=~xFo+c&QE5<^@cFFB9dioRpt<+hpO^Nd#0V<x~?4lv=6P1(5B#)AkNmh7cu`sU-
+zEOg;Xwn$nlv*LbHypr~oh1-0tQ;nnXveBJcUtSxF1q*_)*dM8?m;R@Q)|9B}SQ+R~
+zdR1+s<=vwjno16`DD$}36{u}!s10;IptlvS?9k|XCYgS?WFvW&oP?ceyix_rEKH8G
+zUJ%B)I<LPf*H;IZ9~$d_sVY`PJEP21&#WIVi-Z*?ci%0`Z&+JPX7dV~dYOxp<%~os
+z;5M!?905ODyN#boJ-Pc(8rNBJQn{(ea9!-;1i|YyUvP4+)-C%jSMu;7IFVA-i52#T
+z4tH+}2e0jj1rsw(u?zle_7M4j+fmRyz`PlgewItWU6DR}D18R<8r33pkyqi>!KDA9
+z*xNvv^6))npk&w5gX3Wy8|>IHu=9}m-Zg8auGRG|6OMJJxMZ)bER8pOJrRyh9{#}B
+zv#FgQim^kIzIKOc+2ZJyu~<udxkD<c2;0it1!egy4PDz7OG<6c$WT!McPe@Qd>en3
+z*fX?v9RKpguVoqfbU&qCz?1aZ%$V>l^Ue!m_w<<J%+6Y@myBTYfcedX?Q4BSmjJG>
+z_1<XC%WEv{nHltRd<+lXr4mkD29GA)p2oxW1h(S_cKgtuWV=ojw~O0TVoGF|_(Oo4
+zrDq}XXd>xPS`*5VJ<GsYvD!ero}|_qtNo83EIn6dp3W<&D61|JP1<5l#4-Q#_x6zA
+ze&f3zjGQZrRe%1uvnCWM4V6@QD$Mq9h54OLYL@SF8LE9$!by(zN!W;wwa<UbWM|u-
+zLiqeG+5Uz67RE=!2Z6swkT3s{PSdmeCQDM4G`Fd;VMp4~X|?&^8%YiOY8(aAgOa#z
+zTrhODygn5mKQqsF>K#(dNABh4<Ydjp;?Z$qQkE62ssmKwx2D)#5G#>b`~0U&TDJWu
+z+{w{>&QPd|IJyss1cARt*j*S>f&1BQAP>*EldSSiDmHjx)qYF3*zNJzHVB1Q(`H?P
+zpkgP0-SRo2Cgtp0Te&~fMw2mt)nC{pqPv5VL6oekJrTXjA?bteVzDt%SL|t*1i!u5
+z9b}r&BY#3P)B%a#qtoKMAdo@fls_Tw&~#p%j59;btc;Uhxb<UYu0H3^(yP9ndbhiI
+zELJzv7$`hY(3*&}Ol(dDB`Fw`q(6?RopoKox}`~{Slv+G?5qn`#p9~`-dlLXsesJj
+zD0z#`ftmZjSh~jCX>+-3CiaWWl)F9U<sNrA$p7d5l<_Anjz_#0krJO~@cnZZ-^1BY
+z7m#KV|G(#`QZUlJC{(H-3+HVi%H)DM{b#GoWi4jE9?4>EvN@eL6Z>^3`lID;x6|o%
+zmoweVCtFD?d7IraG1n*f$)0j*%I~^Zy!oNpW~)_OTB1wjN2?1R_Qf6KXjN6dUPFs*
+z_Gm<<DNOU3!TWRs7IycGIa^kAwQ7~CW$dspKS0dQVKHtBTgy$Qy?tlNX?3ZqDq$;W
+zwVCw3QI6&RmIt%StJ!T*bsoTL!^&p@U$&jXfUl+7)j90~e7H5;UP#>d>-1*>>d6^&
+zVHbAeYV5@}Y()zD;6@a+r~^B>??)$w;O4#dVmBgiV-a>>2i!St%<`u#n8g<C#Q|)=
+zW<)T|Kkda1OyO$&-d;>$Ber1^I<X5ouo+|6g00xk`|Q2wjW8Bn=8fe@VH=m&i(S~s
+z@h-zIT!DSK5>wcVEpVrM?BKGtU?)em8E)*yPHg5V-Pnf|@4F2BSOPbOv77gG=Wt%K
+zfI~Ih80T-#VjGw4MjaxY+&Rb=%FUpe!U0TS8z1XN?BKGm#5Rt@jVUg75k~pveQ1K4
+zuf{&?MiXjKgIR3ibG{q<FpCJsumch7!d`4e4TjN+CI7B>z;9Fnke}t}A(#FTsGvhW
+zj9}GHb|(ewE+hY;utASP5ER1<0t;Lq@Nk<QL^TLUPmn|s1dV9s_aPU9U<rmmFp4n{
+zjAIQ5)?+gWQkVh39_#_ZEcSum0ImeVHMj<Z-ybIY)-d6Bg$ZuQ9UwS?dq8j!5Ay$!
+v0OZ2~CrEeilI76x+tSRVC_fB;KB^Iciho}+wRdVGoI9rW?S%89z5xCwzg_Qd
+
+literal 0
+HcmV?d00001
+
+diff --git a/crates/larp-overlay/assets/OFL-Arabic.txt b/crates/larp-overlay/assets/OFL-Arabic.txt
+new file mode 100644
+index 0000000..01497cc
+--- /dev/null
++++ b/crates/larp-overlay/assets/OFL-Arabic.txt
+@@ -0,0 +1,93 @@
++Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
++
++This Font Software is licensed under the SIL Open Font License, Version 1.1.
++
++This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
++
++
++-----------------------------------------------------------
++SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
++-----------------------------------------------------------
++
++PREAMBLE
++The goals of the Open Font License (OFL) are to stimulate worldwide
++development of collaborative font projects, to support the font creation
++efforts of academic and linguistic communities, and to provide a free and
++open framework in which fonts may be shared and improved in partnership
++with others.
++
++The OFL allows the licensed fonts to be used, studied, modified and
++redistributed freely as long as they are not sold by themselves. The
++fonts, including any derivative works, can be bundled, embedded, 
++redistributed and/or sold with any software provided that any reserved
++names are not used by derivative works. The fonts and derivatives,
++however, cannot be released under any other type of license. The
++requirement for fonts to remain under this license does not apply
++to any document created using the fonts or their derivatives.
++
++DEFINITIONS
++"Font Software" refers to the set of files released by the Copyright
++Holder(s) under this license and clearly marked as such. This may
++include source files, build scripts and documentation.
++
++"Reserved Font Name" refers to any names specified as such after the
++copyright statement(s).
++
++"Original Version" refers to the collection of Font Software components as
++distributed by the Copyright Holder(s).
++
++"Modified Version" refers to any derivative made by adding to, deleting,
++or substituting -- in part or in whole -- any of the components of the
++Original Version, by changing formats or by porting the Font Software to a
++new environment.
++
++"Author" refers to any designer, engineer, programmer, technical
++writer or other person who contributed to the Font Software.
++
++PERMISSION & CONDITIONS
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of the Font Software, to use, study, copy, merge, embed, modify,
++redistribute, and sell modified and unmodified copies of the Font
++Software, subject to the following conditions:
++
++1) Neither the Font Software nor any of its individual components,
++in Original or Modified Versions, may be sold by itself.
++
++2) Original or Modified Versions of the Font Software may be bundled,
++redistributed and/or sold with any software, provided that each copy
++contains the above copyright notice and this license. These can be
++included either as stand-alone text files, human-readable headers or
++in the appropriate machine-readable metadata fields within text or
++binary files as long as those fields can be easily viewed by the user.
++
++3) No Modified Version of the Font Software may use the Reserved Font
++Name(s) unless explicit written permission is granted by the corresponding
++Copyright Holder. This restriction only applies to the primary font name as
++presented to the users.
++
++4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
++Software shall not be used to promote, endorse or advertise any
++Modified Version, except to acknowledge the contribution(s) of the
++Copyright Holder(s) and the Author(s) or with their explicit written
++permission.
++
++5) The Font Software, modified or unmodified, in part or in whole,
++must be distributed entirely under this license, and must not be
++distributed under any other license. The requirement for fonts to
++remain under this license does not apply to any document created
++using the Font Software.
++
++TERMINATION
++This license becomes null and void if any of the above conditions are
++not met.
++
++DISCLAIMER
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
++OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
++COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
++DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
++OTHER DEALINGS IN THE FONT SOFTWARE.
+diff --git a/crates/larp-overlay/assets/make-arabic.py b/crates/larp-overlay/assets/make-arabic.py
+new file mode 100644
+index 0000000..7faa394
+--- /dev/null
++++ b/crates/larp-overlay/assets/make-arabic.py
+@@ -0,0 +1,25 @@
++"""Rebuild the overlays' Arabic letters from IBM Plex Sans Arabic (SIL Open Font License 1.1, OFL-Arabic.txt).
++Usage: make-arabic.py <Regular.ttf> <SemiBold.ttf>. Requires fonttools."""
++
++import sys
++from pathlib import Path
++
++from fontTools import subset
++from fontTools.ttLib import TTFont
++
++HERE = Path(__file__).resolve().parent
++CHARS = [0x60C, 0x61B, 0x61F, 0x640, 0x6D4, 0xAB, 0xBB, *range(0xFE80, 0xFEFD)]
++
++for source, name in zip(sys.argv[1:], ("Arabic", "ArabicBold")):
++    font = TTFont(source, recalcTimestamp=False)
++    missing = [hex(c) for c in CHARS if c not in font.getBestCmap()]
++    print(name, "missing:", missing)
++    options = subset.Options(hinting=False, layout_features=[], name_IDs=[0, 13, 14])
++    keep = subset.Subsetter(options=options)
++    keep.populate(unicodes=CHARS)
++    keep.subset(font)
++    # The licence reserves the font's name: this part of it has its own.
++    for key, value in [(1, f"Overlay {name}"), (2, "Regular"), (4, f"Overlay {name}"), (6, f"Overlay-{name}")]:
++        font["name"].setName(value, key, 3, 1, 0x409)
++    assert font["head"].unitsPerEm == 1000
++    font.save(HERE / f"{name}.ttf")
 diff --git a/crates/larp-overlay/src/canvas.rs b/crates/larp-overlay/src/canvas.rs
-index 0947e5f..445fa19 100644
+index 0947e5f..ac80420 100644
 --- a/crates/larp-overlay/src/canvas.rs
 +++ b/crates/larp-overlay/src/canvas.rs
-@@ -209,6 +209,11 @@ impl Canvas {
+@@ -37,9 +37,19 @@ impl Picture {
+     }
+ }
+ 
++/// How the design lies on the panel: as it is, mirrored for Arabic (the panel's width), or a part of a
++/// mirrored panel kept from left to right.
++#[derive(Clone, Copy)]
++enum Side {
++    Plain,
++    Mirrored(f32),
++    Moved { by: f32 },
++}
++
+ /// Draws in design units onto pixels `scale` times as fine. Edges are
+ /// smoothed by how much of a pixel they cover.
+ pub struct Canvas {
++    side: Side,
+     scale: f32,
+     width: u32,
+     height: u32,
+@@ -108,6 +118,7 @@ impl Canvas {
+             pixels: vec![premultiply(background, opacity); width as usize * height as usize],
+             alpha: vec![opacity; width as usize * height as usize],
+             opacity,
++            side: if crate::lang::on() { Side::Mirrored(size.width) } else { Side::Plain },
+             columns: 0..if valid { width as i32 } else { 0 },
+             rows: 0..if valid { height as i32 } else { 0 },
+         }
+@@ -176,12 +187,33 @@ impl Canvas {
+             let edge = |v: f32| (v * self.scale - 0.5).ceil() as i32;
+             range.start.max(edge(a))..range.end.min(edge(b))
+         };
++        let clip = self.placed(clip);
+         self.columns = intersect(&self.columns, clip.x, clip.right());
+         self.rows = intersect(&self.rows, clip.y, clip.bottom());
+         draw(self);
+         (self.columns, self.rows) = before;
+     }
+ 
++    /// Where a rectangle of the design lies on the panel.
++    fn placed(&self, rect: Rect) -> Rect {
++        let x = match self.side {
++            Side::Plain => rect.x,
++            Side::Mirrored(width) => width - rect.right(),
++            Side::Moved { by } => rect.x + by,
++        };
++        Rect { x, ..rect }
++    }
++
++    /// Draws `rect` from left to right also on a mirrored panel: a control whose keys are left and right.
++    pub fn unmirrored(&mut self, rect: Rect, draw: impl FnOnce(&mut Self)) {
++        let before = self.side;
++        if let Side::Mirrored(width) = before {
++            self.side = Side::Moved { by: width - rect.right() - rect.x };
++        }
++        draw(self);
++        self.side = before;
++    }
++
+     pub fn fill(&mut self, rect: Rect, colour: Rgb) {
+         self.rounded(rect, 0.0, colour);
+     }
+@@ -209,7 +241,14 @@ impl Canvas {
          self.draw_rect(rect, radius, 0.0, SLANT, top, bottom, 255);
      }
  
@@ -1843,8 +2339,353 @@ index 0947e5f..445fa19 100644
 +    }
 +
      fn draw_rect(&mut self, rect: Rect, radius: f32, stroke: f32, skew: f32, top: Rgb, bottom: Rgb, alpha: u8) {
++        let rect = self.placed(rect);
++        let skew = if matches!(self.side, Side::Mirrored(_)) { -skew } else { skew };
          let s = self.scale;
          let (l, r) = (rect.x * s, rect.right() * s);
+         let (t, b) = (rect.y * s, rect.bottom() * s);
+@@ -377,7 +416,7 @@ impl Canvas {
+         let mut bottom = self.rows.start;
+         let mut path = Vec::with_capacity(points.len());
+         for p in points {
+-            let (x, y) = (p.x * self.scale, p.y * self.scale);
++            let (x, y) = (self.placed(Rect::new(p.x, p.y, 0.0, 0.0)).x * self.scale, p.y * self.scale);
+             if !x.is_finite() || !y.is_finite() {
+                 return;
+             }
+@@ -409,7 +448,13 @@ impl Canvas {
+ 
+     /// Draws `text` with its baseline's left end at `at`; its width.
+     pub fn text(&mut self, at: Point, text: &str, style: TextStyle, colour: Rgb) -> f32 {
+-        crate::text::draw(self, at, text, style, colour)
++        let width = if matches!(self.side, Side::Plain) { 0.0 } else { crate::text::measure(text, style) };
++        let x = self.placed(Rect::new(at.x, at.y, width, 0.0)).x;
++        // Placed already: its arrows are not placed again.
++        let side = std::mem::replace(&mut self.side, Side::Plain);
++        let width = crate::text::draw(self, Point::new(x, at.y), text, style, colour);
++        self.side = side;
++        width
+     }
+ 
+     fn corner(&self, radius: f32) -> u32 {
+diff --git a/crates/larp-overlay/src/lang.rs b/crates/larp-overlay/src/lang.rs
+new file mode 100644
+index 0000000..f43461b
+--- /dev/null
++++ b/crates/larp-overlay/src/lang.rs
+@@ -0,0 +1,286 @@
++//! The overlays in Arabic (Sunline): each English text looked up in the table Sunline hands over at the
++//! game's start (`SUNLINE_OVERLAY_AR`, a file of `English<tab>Arabic` lines, `{}` standing for a part that
++//! changes), its letters joined, and the panels mirrored ([`crate::Canvas`]). Without that file nothing here
++//! does anything.
++
++use std::borrow::Cow;
++use std::cell::RefCell;
++use std::collections::HashMap;
++use std::sync::OnceLock;
++
++struct Table {
++    whole: HashMap<String, String>,
++    /// Those with `{}`: the English pieces, the Arabic; the most telling first.
++    parts: Vec<(Vec<String>, String)>,
++}
++
++static TABLE: OnceLock<Option<Table>> = OnceLock::new();
++
++fn table() -> Option<&'static Table> {
++    TABLE
++        .get_or_init(|| {
++            let path = std::env::var_os("SUNLINE_OVERLAY_AR").filter(|p| !p.is_empty())?;
++            Some(parse(&std::fs::read_to_string(path).ok()?)).filter(|t| !t.whole.is_empty())
++        })
++        .as_ref()
++}
++
++/// Whether the panels are in Arabic, right to left.
++pub fn on() -> bool {
++    table().is_some()
++}
++
++fn parse(text: &str) -> Table {
++    let mut table = Table { whole: HashMap::new(), parts: Vec::new() };
++    for (en, ar) in text.lines().filter_map(|l| l.split_once('\t')) {
++        if en.contains("{}") {
++            table.parts.push((en.split("{}").map(str::to_owned).collect(), ar.to_owned()));
++        } else {
++            table.whole.insert(en.to_owned(), ar.to_owned());
++        }
++    }
++    table.parts.sort_by_key(|(pieces, _)| std::cmp::Reverse(weight(pieces)));
++    table
++}
++
++fn weight(pieces: &[String]) -> usize {
++    pieces.iter().map(String::len).sum()
++}
++
++fn arabic(c: char) -> bool {
++    matches!(c, '\u{600}'..='\u{6FF}' | '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFC}')
++}
++
++/// What stands at each `{}` when `text` is made of `pieces`.
++fn holes<'a>(text: &'a str, pieces: &[String]) -> Option<Vec<&'a str>> {
++    let (first, rest) = pieces.split_first()?;
++    let mut left = text.strip_prefix(first.as_str())?;
++    let mut found = Vec::new();
++    for (i, piece) in rest.iter().enumerate() {
++        let at = if i + 1 == rest.len() {
++            left.ends_with(piece.as_str()).then(|| left.len() - piece.len())?
++        } else {
++            left.find(piece.as_str())?
++        };
++        if at == 0 {
++            return None;
++        }
++        found.push(&left[..at]);
++        left = &left[at + piece.len()..];
++    }
++    Some(found)
++}
++
++impl Table {
++    fn find(&self, text: &str) -> Option<String> {
++        if let Some(ar) = self.whole.get(text) {
++            return Some(ar.clone());
++        }
++        // The table has most texts without the full stop some panels add.
++        if let Some(bare) = text.strip_suffix('.') {
++            if let Some(ar) = self.whole.get(bare).cloned().or_else(|| self.pattern(bare, 5, usize::MAX)) {
++                return Some(ar + ".");
++            }
++        }
++        // One pattern that says something, then sentence by sentence, then "name: value", then the short
++        // patterns ("{} GB").
++        self.pattern(text, 8, usize::MAX)
++            .or_else(|| self.split(text, ". "))
++            .or_else(|| self.split(text, ": "))
++            .or_else(|| self.split(text, ", "))
++            .or_else(|| self.pattern(text, 1, 7))
++    }
++
++    fn pattern(&self, text: &str, least: usize, most: usize) -> Option<String> {
++        self.parts.iter().filter(|(pieces, _)| (least..=most).contains(&weight(pieces))).find_map(|(pieces, ar)| {
++            let found = holes(text, pieces)?;
++            let mut said = String::new();
++            let mut found = found.into_iter();
++            for (i, piece) in ar.split("{}").enumerate() {
++                if i > 0 {
++                    let part = found.next().unwrap_or_default();
++                    said += &self.find(part).unwrap_or_else(|| part.to_owned());
++                }
++                said += piece;
++            }
++            Some(said)
++        })
++    }
++
++    fn split(&self, text: &str, at: &str) -> Option<String> {
++        let (a, b) = text.split_once(at)?;
++        // A sentence keeps its full stop in the table.
++        let whole = if at == ". " { &text[..=a.len()] } else { a };
++        let (x, y) = (self.find(whole), self.find(b));
++        if x.is_none() && y.is_none() {
++            return None;
++        }
++        let gap = match at { ". " => " ", ", " => "، ", at => at };
++        Some(format!("{}{gap}{}", x.unwrap_or_else(|| whole.to_owned()), y.unwrap_or_else(|| b.to_owned())))
++    }
++}
++
++/// `text` as it is shown: itself, or in Arabic with its letters joined (in reading order; [`visual`]
++/// lays a line out). Showing it again changes nothing.
++pub fn show(text: &str) -> Cow<'_, str> {
++    let Some(table) = table() else { return Cow::Borrowed(text) };
++    thread_local! {
++        static SAID: RefCell<HashMap<String, Option<String>>> = RefCell::default();
++    }
++    let said = SAID.with_borrow_mut(|said| {
++        if let Some(known) = said.get(text) {
++            return known.clone();
++        }
++        let new = translate(table, text);
++        if said.len() >= 2048 {
++            said.clear();
++        }
++        said.insert(text.to_owned(), new.clone());
++        new
++    });
++    said.map_or(Cow::Borrowed(text), Cow::Owned)
++}
++
++fn translate(table: &Table, text: &str) -> Option<String> {
++    if text.chars().any(arabic) {
++        let joined = join(text);
++        return (joined != text).then_some(joined);
++    }
++    let bare = text.trim();
++    let ar = table.find(bare)?;
++    let before = &text[..text.len() - text.trim_start().len()];
++    let after = &text[text.trim_end().len()..];
++    Some(join(&format!("{before}{ar}{after}")))
++}
++
++/// A letter's own form in Presentation Forms-B, and whether it joins the next one (four forms, else two).
++fn forms(c: char) -> Option<(u32, bool)> {
++    Some(match c {
++        'آ' => (0xFE81, false), 'أ' => (0xFE83, false), 'ؤ' => (0xFE85, false), 'إ' => (0xFE87, false),
++        'ئ' => (0xFE89, true), 'ا' => (0xFE8D, false), 'ب' => (0xFE8F, true), 'ة' => (0xFE93, false),
++        'ت' => (0xFE95, true), 'ث' => (0xFE99, true), 'ج' => (0xFE9D, true), 'ح' => (0xFEA1, true),
++        'خ' => (0xFEA5, true), 'د' => (0xFEA9, false), 'ذ' => (0xFEAB, false), 'ر' => (0xFEAD, false),
++        'ز' => (0xFEAF, false), 'س' => (0xFEB1, true), 'ش' => (0xFEB5, true), 'ص' => (0xFEB9, true),
++        'ض' => (0xFEBD, true), 'ط' => (0xFEC1, true), 'ظ' => (0xFEC5, true), 'ع' => (0xFEC9, true),
++        'غ' => (0xFECD, true), 'ف' => (0xFED1, true), 'ق' => (0xFED5, true), 'ك' => (0xFED9, true),
++        'ل' => (0xFEDD, true), 'م' => (0xFEE1, true), 'ن' => (0xFEE5, true), 'ه' => (0xFEE9, true),
++        'و' => (0xFEED, false), 'ى' => (0xFEEF, false), 'ي' => (0xFEF1, true),
++        _ => return None,
++    })
++}
++
++/// The letters of `text` in their joined forms, lam-alef as one; vowel marks and direction marks left out.
++fn join(text: &str) -> String {
++    let letters: Vec<char> = text.chars().filter(|c| !matches!(c, '\u{64B}'..='\u{652}' | '\u{200E}' | '\u{200F}')).collect();
++    let mut out = String::with_capacity(text.len());
++    let mut before = false; // The letter before joins this one.
++    let mut i = 0;
++    while i < letters.len() {
++        let c = letters[i];
++        let Some((base, joins)) = forms(c) else {
++            out.push(if c == 'ء' { '\u{FE80}' } else { c });
++            before = c == 'ـ';
++            i += 1;
++            continue;
++        };
++        let next = letters.get(i + 1).copied();
++        let alef = if c == 'ل' {
++            next.and_then(|n| Some(match n { 'آ' => 0xFEF5, 'أ' => 0xFEF7, 'إ' => 0xFEF9, 'ا' => 0xFEFB, _ => return None }))
++        } else {
++            None
++        };
++        let form = if let Some(alef) = alef {
++            i += 1;
++            alef + u32::from(before)
++        } else {
++            let after = joins && next.is_some_and(|n| forms(n).is_some() || n == 'ـ');
++            base + match (before, after) { (false, false) => 0, (true, false) => 1, (false, true) => 2, (true, true) => 3 }
++        };
++        out.push(char::from_u32(form).unwrap_or(c));
++        before = joins && alef.is_none();
++        i += 1;
++    }
++    out
++}
++
++/// A line of text from left to right: Arabic runs reversed, numbers and English kept as they are.
++pub(crate) fn visual(text: &str) -> Cow<'_, str> {
++    if !text.chars().any(arabic) {
++        // The space before a number that follows a word stands on its other side here.
++        let bare = text.trim_start();
++        return if on() && bare.len() < text.len() { Cow::Owned(format!("{bare}{}", &text[..text.len() - bare.len()])) } else { Cow::Borrowed(text) };
++    }
++    let chars: Vec<char> = text.chars().collect();
++    let strong = |c: char| c.is_alphanumeric() && !arabic(c);
++    let mut ltr: Vec<bool> = chars.iter().map(|&c| strong(c)).collect();
++    // A sign against a number or a word stays with it; what is between two English words is English.
++    for i in 0..chars.len() {
++        if matches!(chars[i], '%' | '°' | '+' | '×' | '#' | '−' | '-') {
++            ltr[i] = (i > 0 && strong(chars[i - 1])) || chars.get(i + 1).is_some_and(|&c| c.is_ascii_digit());
++        }
++    }
++    let mut i = 0;
++    while i < chars.len() {
++        if ltr[i] || arabic(chars[i]) {
++            i += 1;
++            continue;
++        }
++        let start = i;
++        while i < chars.len() && !ltr[i] && !arabic(chars[i]) {
++            i += 1;
++        }
++        let bracket = chars[start..i].iter().any(|c| "()[]«»".contains(*c));
++        if !bracket && start > 0 && ltr[start - 1] && i < chars.len() && ltr[i] {
++            ltr[start..i].fill(true);
++        }
++    }
++    let mut out = String::with_capacity(text.len());
++    let mut end = chars.len();
++    while end > 0 {
++        let mut start = end - 1;
++        while start > 0 && ltr[start - 1] == ltr[end - 1] {
++            start -= 1;
++        }
++        if ltr[end - 1] {
++            out.extend(&chars[start..end]);
++        } else {
++            out.extend(chars[start..end].iter().rev().map(|&c| match c {
++                '(' => ')', ')' => '(', '[' => ']', ']' => '[', '«' => '»', '»' => '«', c => c,
++            }));
++        }
++        end = start;
++    }
++    Cow::Owned(out)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn letters_join_and_lam_alef_is_one() {
++        assert_eq!(join("سلام"), "\u{FEB3}\u{FEFC}\u{FEE1}");
++        assert_eq!(join("كرت"), "\u{FEDB}\u{FEAE}\u{FE95}");
++        assert_eq!(join(&join("كرت")), join("كرت"));
++        assert_eq!(join("مُطبَّق"), join("مطبق"));
++    }
++
++    #[test]
++    fn numbers_and_english_keep_their_order() {
++        assert_eq!(visual("DLSS 5 now 97%"), "DLSS 5 now 97%");
++        assert_eq!(visual("ب DLSS 5 ت 97% (2x)"), "(2x) 97% ت DLSS 5 ب");
++        assert_eq!(visual("ب 1280×720"), "1280×720 ب");
++    }
++
++    #[test]
++    fn texts_are_found_whole_by_pattern_and_in_parts() {
++        let t = parse("Upscaling\tرفع\nQuality\tجودة\n{} GB\t{} غ\n{}% busy\tمشغول {}%\nGPU {}% busy\tالكرت {}%\nTurn on upscaling\tفعّله");
++        assert_eq!(t.find("Upscaling: Quality").unwrap(), "رفع: جودة");
++        assert_eq!(t.find("6.4 GB").unwrap(), "6.4 غ");
++        assert_eq!(t.find("GPU 61% busy").unwrap(), "الكرت 61%");
++        assert_eq!(t.find("97% busy. Turn on upscaling.").unwrap(), "مشغول 97%. فعّله.");
++        assert_eq!(t.find("Upscaling, 61% busy").unwrap(), "رفع، مشغول 61%");
++        assert_eq!(t.find("Enter, Shift"), None);
++        assert_eq!(t.find("Native 2160p"), None);
++    }
++}
+diff --git a/crates/larp-overlay/src/lib.rs b/crates/larp-overlay/src/lib.rs
+index f0f9bd6..c837cec 100644
+--- a/crates/larp-overlay/src/lib.rs
++++ b/crates/larp-overlay/src/lib.rs
+@@ -12,6 +12,7 @@
+ 
+ pub mod canvas;
+ pub mod geometry;
++pub mod lang;
+ pub mod notice;
+ pub mod perf;
+ pub mod settings;
+diff --git a/crates/larp-overlay/src/notice.rs b/crates/larp-overlay/src/notice.rs
+index a713a0f..d053b4f 100644
+--- a/crates/larp-overlay/src/notice.rs
++++ b/crates/larp-overlay/src/notice.rs
+@@ -161,7 +161,8 @@ fn limiter(limit: &Limiter, most: f32) -> Layout<'_> {
+         (limit.figure.as_deref(), BODY, Tone::Muted),
+         (limit.tip.as_deref(), BODY, Tone::Muted),
+     ] {
+-        let Some(part) = part.filter(|s| !s.is_empty()) else { continue };
++        let Some(part) = part.filter(|s| !s.is_empty()).map(crate::lang::show) else { continue };
++        let part = &*part;
+         if !layout.lines.is_empty() {
+             x += 11.0;
+         }
 diff --git a/crates/larp-overlay/src/perf/draw.rs b/crates/larp-overlay/src/perf/draw.rs
 index 0cd823e..ce27e9e 100644
 --- a/crates/larp-overlay/src/perf/draw.rs
@@ -1859,7 +2700,7 @@ index 0cd823e..ce27e9e 100644
                      right(&mut canvas, r.right(), y, &version, VALUE, t.muted);
                  }
 diff --git a/crates/larp-overlay/src/perf/layout.rs b/crates/larp-overlay/src/perf/layout.rs
-index 50706a6..70248de 100644
+index 50706a6..5540f43 100644
 --- a/crates/larp-overlay/src/perf/layout.rs
 +++ b/crates/larp-overlay/src/perf/layout.rs
 @@ -51,7 +51,7 @@ impl<'a> Layout<'a> {
@@ -1871,10 +2712,55 @@ index 50706a6..70248de 100644
          let fg = view.frame_generation.as_ref();
          if let Some(displayed) = fg.map(|f| f.fps).or(view.fps) {
              layout.push(8.0, 40.0, Block::Rate { displayed, real: fg.and(view.fps) });
+@@ -181,6 +181,7 @@ impl<'a> Layout<'a> {
+ 
+ // Balance short, two-line advice like the launcher does.
+ fn wrap_tip(tip: &str, width: f32) -> Vec<String> {
++    let tip = &*crate::lang::show(tip);
+     let lines = text::wrap(tip, LABEL, width, 3);
+     if lines.len() != 2 {
+         return lines;
+diff --git a/crates/larp-overlay/src/settings.rs b/crates/larp-overlay/src/settings.rs
+index c4d172a..4924ba3 100644
+--- a/crates/larp-overlay/src/settings.rs
++++ b/crates/larp-overlay/src/settings.rs
+@@ -134,7 +134,8 @@ impl SettingsView {
+     pub fn slider_fraction(&self, row: usize, at: Point) -> f32 {
+         match self.rows.get(row) {
+             Some(Row::Setting(setting)) if matches!(setting.control, Control::Slider { .. }) => {
+-                crate::widgets::slider_fraction(layout::control_rect(&setting.control, at.y), at.x)
++                let rect = layout::control_rect(&setting.control, at.y);
++                crate::widgets::slider_fraction(rect, layout::in_control(rect, layout::pointer(at)).x)
+             }
+             _ => 0.0,
+         }
 diff --git a/crates/larp-overlay/src/settings/draw.rs b/crates/larp-overlay/src/settings/draw.rs
-index e9eb68d..2d157ee 100644
+index e9eb68d..e140fd9 100644
 --- a/crates/larp-overlay/src/settings/draw.rs
 +++ b/crates/larp-overlay/src/settings/draw.rs
+@@ -152,19 +152,19 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
+                 value, pips: (*index, *count), previous: *index > 0, next: *index < count.saturating_sub(1),
+                 hover, selected,
+             };
+-            widgets::stepper(c, t, control, &stepper);
++            c.unmirrored(control, |c| widgets::stepper(c, t, control, &stepper));
+         }
+         Control::Switch(on) => {
+             if hover == Some(Target::Switch(i)) {
+                 c.rounded(highlight(control), 16.0, t.hover);
+             }
+-            widgets::switch(c, t, control, *on);
++            c.unmirrored(control, |c| widgets::switch(c, t, control, *on));
+         }
+         Control::Slider { value, fraction } => {
+             if matches!(hover, Some(Target::Slider(n, _)) if n == i) {
+                 c.rounded(highlight(control), 7.0, t.hover);
+             }
+-            widgets::slider(c, t, control, *fraction);
++            c.unmirrored(control, |c| widgets::slider(c, t, control, *fraction));
+             let bounds = slider_value(control);
+             let s = fit(value, VALUE, bounds.width);
+             text(c, bounds.right() - measure(&s, VALUE), y, &s, VALUE, t.fg);
 @@ -236,7 +236,7 @@ fn footer(c: &mut Canvas, t: &Theme, view: &SettingsView) {
      c.fill(rule(FOOT.x, FOOT.y, FOOT.right()), t.line);
      let style = TextStyle::new(Face::SemiBold, 14.0);
@@ -1884,8 +2770,201 @@ index e9eb68d..2d157ee 100644
      let left = EDGE + text(c, EDGE, y, &version, style, t.muted) + 22.0;
      let mut x = FOOT.right() - EDGE;
      for hint in view.hints.iter().rev() {
+diff --git a/crates/larp-overlay/src/settings/layout.rs b/crates/larp-overlay/src/settings/layout.rs
+index 7a4ace6..092469b 100644
+--- a/crates/larp-overlay/src/settings/layout.rs
++++ b/crates/larp-overlay/src/settings/layout.rs
+@@ -200,7 +200,17 @@ pub(super) fn highlight(rect: Rect) -> Rect {
+     Rect::new(rect.x - 3.0, rect.y - 3.0, rect.width + 6.0, rect.height + 6.0)
+ }
+ 
++/// A pointer on a mirrored panel, in the design; and inside a control that is not mirrored.
++pub(super) fn pointer(at: Point) -> Point {
++    if crate::lang::on() { Point::new(SIZE.width - at.x, at.y) } else { at }
++}
++
++pub(super) fn in_control(rect: Rect, at: Point) -> Point {
++    if crate::lang::on() { Point::new(rect.x + rect.right() - at.x, at.y) } else { at }
++}
++
+ pub(super) fn target(view: &SettingsView, at: Point) -> Option<Target> {
++    let at = pointer(at);
+     if CLOSE.contains(at) {
+         return Some(Target::Close);
+     }
+@@ -221,6 +231,7 @@ pub(super) fn target(view: &SettingsView, at: Point) -> Option<Target> {
+     let Row::Setting(setting) = &view.rows[i] else { return None };
+     let rect = control_rect(&setting.control, row.center().y);
+     if rect.contains(at) {
++        let at = in_control(rect, at);
+         match setting.control {
+             Control::Stepper { index, count, .. } => {
+                 let parts = widgets::stepper_parts(rect);
+diff --git a/crates/larp-overlay/src/settings/tests.rs b/crates/larp-overlay/src/settings/tests.rs
+index 78384d6..ef91947 100644
+--- a/crates/larp-overlay/src/settings/tests.rs
++++ b/crates/larp-overlay/src/settings/tests.rs
+@@ -245,3 +245,35 @@ fn menu_hud_and_notices_share_background_opacity() {
+         }
+     }
+ }
++
++/// Run with `SUNLINE_OVERLAY_AR`: the pointer finds on the mirrored panel what is drawn under it.
++#[test]
++fn a_mirrored_panel_is_hit_where_it_is_drawn() {
++    if !crate::lang::on() {
++        return;
++    }
++    let view = page();
++    let across = |p: Point| Point::new(SIZE.width - p.x, p.y);
++    assert_eq!(view.target(across(CLOSE.center())), Some(Target::Close));
++    let list = List::new(&view);
++    let mut seen = 0;
++    for (i, row, _) in list.visible_rows() {
++        let Row::Setting(setting) = &view.rows[i] else { continue };
++        let rect = control_rect(&setting.control, row.center().y);
++        let left = SIZE.width - rect.right();
++        let at = |x: f32| view.target(Point::new(left + x, row.center().y));
++        match setting.control {
++            Control::Stepper { index, count, .. } if index > 0 && index + 1 < count => {
++                assert_eq!((at(5.0), at(rect.width - 5.0)), (Some(Target::Previous(i)), Some(Target::Next(i))));
++                seen += 1;
++            }
++            Control::Slider { .. } => {
++                let (Some(Target::Slider(_, a)), Some(Target::Slider(_, b))) = (at(12.0), at(rect.width - 12.0)) else { panic!() };
++                assert!(a < 0.1 && b > 0.9);
++                seen += 1;
++            }
++            _ => {}
++        }
++    }
++    assert!(seen >= 2);
++}
+diff --git a/crates/larp-overlay/src/text.rs b/crates/larp-overlay/src/text.rs
+index 6a6bb74..13c3142 100644
+--- a/crates/larp-overlay/src/text.rs
++++ b/crates/larp-overlay/src/text.rs
+@@ -1,6 +1,7 @@
+ //! Archivo, the launcher's typeface: measuring, wrapping and drawing.
+ 
+ use crate::canvas::Canvas;
++use crate::lang;
+ use crate::geometry::Point;
+ use crate::theme::Rgb;
+ use ab_glyph::{Font, FontRef, GlyphId, point};
+@@ -59,7 +60,17 @@ impl Face {
+     }
+ }
+ 
++/// Arabic letters: IBM Plex Sans Arabic (see `make-arabic.py`), beside Archivo's Latin.
++fn arabic(bold: bool) -> &'static FontRef<'static> {
++    static FONTS: LazyLock<[FontRef<'static>; 2]> = LazyLock::new(|| {
++        let files: [&[u8]; 2] = [include_bytes!("../assets/Arabic.ttf"), include_bytes!("../assets/ArabicBold.ttf")];
++        files.map(|bytes| FontRef::try_from_slice(bytes).expect("embedded overlay font"))
++    });
++    &FONTS[usize::from(bold)]
++}
++
+ enum Mark {
++    Arabic(GlyphId),
+     Glyph(GlyphId),
+     Arrow { left: bool },
+ }
+@@ -69,6 +80,7 @@ enum Mark {
+ #[derive(Clone, Copy)]
+ struct Pen {
+     font: &'static FontRef<'static>,
++    arabic: &'static FontRef<'static>,
+     unit: f32,
+     tracking: f32,
+     previous: Option<GlyphId>,
+@@ -79,6 +91,7 @@ impl Pen {
+     fn new(style: TextStyle) -> Self {
+         Self {
+             font: style.face.font(),
++            arabic: arabic(style.face != Face::Regular),
+             unit: style.size.max(0.0) / EM,
+             tracking: if style.face == Face::ItalicBlack { -0.01 * EM } else { 0.0 },
+             previous: None,
+@@ -99,6 +112,13 @@ impl Pen {
+         }
+         let mut id = self.font.glyph_id(c);
+         if id.0 == 0 {
++            let other = self.arabic.glyph_id(c);
++            if other.0 != 0 {
++                let x = self.width();
++                self.previous = None;
++                self.advance += self.arabic.h_advance_unscaled(other);
++                return (Mark::Arabic(other), x);
++            }
+             id = self.font.glyph_id('?');
+         }
+         if let Some(previous) = self.previous.replace(id) {
+@@ -113,6 +133,7 @@ impl Pen {
+ /// The width `text` takes, in design units. Digits are all equally wide,
+ /// so a changing figure does not move what stands beside it.
+ pub fn measure(text: &str, style: TextStyle) -> f32 {
++    let text = &*lang::show(text);
+     let mut pen = Pen::new(style);
+     for c in text.chars() {
+         pen.push(c);
+@@ -123,6 +144,7 @@ pub fn measure(text: &str, style: TextStyle) -> f32 {
+ /// `text` in lines no wider than `width`, broken at spaces. At most
+ /// `most` lines; the last ends in an ellipsis when text is left over.
+ pub fn wrap(text: &str, style: TextStyle, width: f32, most: usize) -> Vec<String> {
++    let text = &*lang::show(text);
+     let mut lines = Vec::new();
+     let mut rest = text.trim();
+     while !rest.is_empty() && lines.len() < most && width > 0.0 {
+@@ -162,6 +184,7 @@ pub fn wrap(text: &str, style: TextStyle, width: f32, most: usize) -> Vec<String
+ 
+ /// `text`, cut with an ellipsis to fit `width`.
+ pub fn fit(text: &str, style: TextStyle, width: f32) -> String {
++    let text = &*lang::show(text);
+     if measure(text, style) <= width {
+         return text.to_owned();
+     }
+@@ -187,6 +210,7 @@ pub fn baseline(middle: f32, style: TextStyle) -> f32 {
+ #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+ struct Key {
+     face: Face,
++    arabic: bool,
+     size_bits: u32,
+     glyph: GlyphId,
+     quarter: u8,
+@@ -202,7 +226,7 @@ struct Mask {
+ 
+ impl Mask {
+     fn rasterize(key: Key) -> Self {
+-        let font = key.face.font();
++        let font = if key.arabic { arabic(key.face != Face::Regular) } else { key.face.font() };
+         // ab_glyph's scale is ascent minus descent, not the em size.
+         let scale = f32::from_bits(key.size_bits) * font.height_unscaled() / EM;
+         let glyph = key.glyph.with_scale_and_position(scale, point(f32::from(key.quarter) * 0.25, 0.0));
+@@ -293,6 +317,8 @@ pub(crate) fn draw(canvas: &mut Canvas, at: Point, text: &str, style: TextStyle,
+     if !(pixels > 0.0 && pixels <= 1024.0 && at.x.is_finite() && at.y.is_finite()) {
+         return measure(text, style);
+     }
++    let text = &*lang::show(text);
++    let text = &*lang::visual(text);
+     let y = (at.y * scale).round() as i32;
+     let mut pen = Pen::new(style);
+     CACHE.with_borrow_mut(|cache| {
+@@ -300,10 +326,11 @@ pub(crate) fn draw(canvas: &mut Canvas, at: Point, text: &str, style: TextStyle,
+             let (mark, offset) = pen.push(c);
+             let x = at.x + offset;
+             match mark {
+-                Mark::Glyph(glyph) => {
++                Mark::Glyph(glyph) | Mark::Arabic(glyph) => {
+                     let quarters = (x * scale * 4.0).round() as i32;
+                     let key = Key {
+                         face: style.face,
++                        arabic: matches!(mark, Mark::Arabic(_)),
+                         size_bits: pixels.to_bits(),
+                         glyph,
+                         quarter: quarters.rem_euclid(4) as u8,
 diff --git a/crates/larp-overlay/src/widgets.rs b/crates/larp-overlay/src/widgets.rs
-index f7cfaba..b624ab8 100644
+index f7cfaba..419f2ff 100644
 --- a/crates/larp-overlay/src/widgets.rs
 +++ b/crates/larp-overlay/src/widgets.rs
 @@ -18,57 +18,21 @@ fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colo
@@ -1956,3 +3035,22 @@ index f7cfaba..b624ab8 100644
  }
  
  const CAP_STYLE: TextStyle = TextStyle::new(Face::SemiBold, 12.0);
+@@ -124,10 +88,14 @@ pub fn key_cap(canvas: &mut Canvas, theme: &Theme, at: Point, key: &str) -> f32
+ 
+ /// The caps of `hint` and what they do, from `at` (left, middle); the width.
+ pub fn key_hint(canvas: &mut Canvas, theme: &Theme, at: Point, hint: &KeyHint) -> f32 {
+-    let mut width = 0.0;
+-    for key in &hint.keys {
+-        width += key_cap(canvas, theme, Point::new(at.x + width, at.y), key) + HINT_GAP;
+-    }
++    let mut width = hint.keys.iter().map(|key| cap_width(key) + HINT_GAP).sum::<f32>();
++    let caps = Rect::new(at.x, at.y, (width - HINT_GAP).max(0.0), 0.0);
++    canvas.unmirrored(caps, |canvas| {
++        width = 0.0;
++        for key in &hint.keys {
++            width += key_cap(canvas, theme, Point::new(at.x + width, at.y), key) + HINT_GAP;
++        }
++    });
+     let action = text::fit(&hint.action, HINT_STYLE, ACTION_MAX);
+     let baseline = Point::new(at.x + width, text::baseline(at.y, HINT_STYLE));
+     width + canvas.text(baseline, &action, HINT_STYLE, theme.muted)

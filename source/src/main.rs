@@ -108,6 +108,8 @@ struct Settings {
     drain_shader_min: u32,
     /// The Arabic translation's videos (1.2 GB) with it.
     arabic_videos: bool,
+    /// The engine's own panels in the game (F9, F10, its notices) in Arabic, when Sunline is.
+    overlay_arabic: bool,
     /// A dialect in place of the translation in Modern Standard Arabic (dialect.rs); empty: none.
     arabic_dialect: String,
     /// Menus, objectives and help in English, dialogue and phone in Arabic.
@@ -231,6 +233,7 @@ impl Default for Settings {
             drain_warn_min: 30,
             drain_shader_min: 10,
             arabic_videos: false,
+            overlay_arabic: true,
             arabic_dialect: String::new(),
             arabic_start: true,
             discord: true,
@@ -356,7 +359,7 @@ impl Preset {
                 "مثل جهاز Xbox Series X: اللعبة في وضع Series X بكل إعداداتها الأصلية، وبدقة شاشتك مع DLSS الجودة، وتوليد الإطارات."),
             Preset::Performance => ("Performance", "أداء",
                 "For 6-8 GB cards: Series S with DLSS Performance, lighter shadows, fog, reflections, water and trees, fewer people and cars and a shorter draw distance (85%), frame generation.",
-                "لبطاقات 6 إلى 8 غيغابايت: Series S مع DLSS الأداء، وظلال وضباب وانعكاسات وماء وأشجار أخف، ومشاة وسيارات أقل ومسافة رسم أقصر (85%)، وتوليد الإطارات."),
+                "لكروت 6 إلى 8 غيغابايت: Series S مع DLSS الأداء، وظلال وضباب وانعكاسات وماء وأشجار أخف، ومشاة وسيارات أقل ومسافة رسم أقصر (85%)، وتوليد الإطارات."),
             Preset::High => ("High quality", "جودة عالية",
                 "Above the console: Series X at the screen's size with DLSS Quality, higher shadows, lighting, reflections, water, trees and textures, a longer draw distance (125%), frame generation. The heaviest.",
                 "أعلى من الجهاز: Series X بدقة شاشتك مع DLSS الجودة، وظلال وإضاءة وانعكاسات وماء وأشجار وخامات أعلى، ومسافة رسم أطول (125%)، وتوليد الإطارات. الأثقل."),
@@ -1852,7 +1855,7 @@ impl App {
             }
         });
 
-        step(ui, tr(&l, "Graphics card", "بطاقة الرسوميات"), &mut |ui| {
+        step(ui, tr(&l, "Graphics card", "كرت الرسوميات"), &mut |ui| {
             for gpu in [Gpu::Nvidia, Gpu::Amd] {
                 let on = self.s.gpu_confirmed && self.s.gpu == gpu;
                 let name = if gpu == Gpu::Nvidia { "NVIDIA" } else { "AMD" };
@@ -1969,6 +1972,15 @@ impl App {
                 }
             });
         });
+        if vodka && l == "ar" {
+            ui.add_space(4.0);
+            ui.add_enabled_ui(!running, |ui| {
+                row(ui, &l, |ui| {
+                    toggle(ui, &mut self.s.overlay_arabic);
+                    ui.label(RichText::new(tr(&l, "The F10 and F9 menus in the game in Arabic", "قوائم F10 وF9 داخل اللعبة بالعربية")).color(TEXT));
+                });
+            });
+        }
         ui.add_space(6.0);
         ui.add_enabled_ui(!running, |ui| self.preset_bar(ui));
         if vodka && self.s.gpu == Gpu::Amd {
@@ -1980,7 +1992,7 @@ impl App {
                 ui.with_layout(egui::Layout::top_down(align), |ui| {
                     card(ui, "", |ui| {
                         let old = gpu_found().flatten().is_some_and(|(_, card)| card.contains("RTX 20") || card.contains("RTX 30"));
-                        ui.add(egui::Label::new(RichText::new(tr_wrap(&l, "⚠ DLSS 5 with this frame generation is not official on this card. The screen may freeze, or the game or the PC may stop.", "⚠ تشغيل DLSS 5 مع توليد الإطارات هذا غير رسمي على بطاقتك. قد تتجمد الشاشة، أو تتوقف اللعبة أو الجهاز.", 80)).color(Color32::from_rgb(255, 190, 90)).strong()));
+                        ui.add(egui::Label::new(RichText::new(tr_wrap(&l, "⚠ DLSS 5 with this frame generation is not official on this card. The screen may freeze, or the game or the PC may stop.", "⚠ تشغيل DLSS 5 مع توليد الإطارات هذا غير رسمي على كرتك. قد تتجمد الشاشة، أو تتوقف اللعبة أو الجهاز.", 80)).color(Color32::from_rgb(255, 190, 90)).strong()));
                         desc_label(ui, &l, tr_wrap(&l, "There is no fix for it yet. If it happens, pick one of the safe choices:", "لا يوجد إصلاح لهذه المشكلة حتى الآن. إذا واجهتها فاختر أحد الخيارين الآمنين:", 90));
                         row(ui, &l, |ui| {
                             let safe = if old { tr(&l, "Frame generation to FSR 2x", "اجعل توليد الإطارات FSR 2x") } else { tr(&l, "Frame generation to 2x", "اجعل توليد الإطارات 2x") };
@@ -2153,7 +2165,7 @@ impl App {
                     }
                     ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
                 });
-                desc_label(ui, &l, tr_wrap(&l, "On AMD cards (RX 9000 most of all) the sea showed black or pixelated blocks around the player. On: the shaders are made without the engine's promoted bindings, which brings the water back. A change makes the shaders be built again once (with Shaders before the game, before the window shows); frames may be a little lower.", "على بطاقات AMD (خاصة RX 9000) كانت تظهر في البحر مربعات سوداء أو بكسلات حول اللاعب. عند التفعيل تُبنى الشيدرز دون الربط المختصر الخاص بالمحرك، فيعود الماء طبيعيًا. أي تغيير فيه يعيد بناء الشيدرز مرة واحدة (قبل ظهور النافذة)، وقد ينخفض عدد الإطارات قليلًا.", 80));
+                desc_label(ui, &l, tr_wrap(&l, "On AMD cards (RX 9000 most of all) the sea showed black or pixelated blocks around the player. On: the shaders are made without the engine's promoted bindings, which brings the water back. A change makes the shaders be built again once (with Shaders before the game, before the window shows); frames may be a little lower.", "على كروت AMD (خاصة RX 9000) كانت تظهر في البحر مربعات سوداء أو بكسلات حول اللاعب. عند التفعيل تُبنى الشيدرز دون الربط المختصر الخاص بالمحرك، فيعود الماء طبيعيًا. أي تغيير فيه يعيد بناء الشيدرز مرة واحدة (قبل ظهور النافذة)، وقد ينخفض عدد الإطارات قليلًا.", 80));
             });
         });
     }
@@ -2203,7 +2215,7 @@ impl App {
         // What the card allows, under the frame count: NVIDIA stops RTX 40 at 2x by DLSS; more
         // goes through MFG Unlocker (on by itself).
         if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
-            desc_label(ui, &l, tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself.", "على بطاقات RTX 40 يقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا.", 90));
+            desc_label(ui, &l, tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself.", "على كروت RTX 40 يقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا.", 90));
         }
     }
 
@@ -3129,7 +3141,7 @@ impl App {
                     for (missing, en, ar) in [
                         (!Path::new(self.s.game_dir.trim()).is_dir(), "Choose the game folder", "اختر مجلد اللعبة"),
                         (Path::new(self.s.game_dir.trim()).is_dir() && !exe_there(&self.s.game_exe), "The game's EXE (game_scarlett_master.exe) is not in the game folder", "ملف تشغيل اللعبة (game_scarlett_master.exe) غير موجود في مجلد اللعبة"),
-                        (!self.s.gpu_confirmed, "Choose the graphics card", "اختر بطاقة الرسوميات"),
+                        (!self.s.gpu_confirmed, "Choose the graphics card", "اختر كرت الرسوميات"),
                         (!(self.s.build == Build::Nvidia || self.s.build_current()), "The engine is missing: download Sunline again", "المحرك غير موجود: نزّل Sunline من جديد"),
                     ] {
                         if missing {
@@ -3211,7 +3223,7 @@ impl App {
                 for (valid, en, ar) in [
                     (Path::new(self.s.game_dir.trim()).is_dir(), "Game folder", "مجلد اللعبة"),
                     (exe_there(&self.s.game_exe), "Game EXE", "ملف تشغيل اللعبة"),
-                    (self.s.gpu_confirmed, "Graphics card", "بطاقة الرسوميات"),
+                    (self.s.gpu_confirmed, "Graphics card", "كرت الرسوميات"),
                     (self.s.build == Build::Nvidia || self.s.build_current(), engine, engine),
                 ] {
                     row(ui, &l, |ui| {
@@ -3595,10 +3607,10 @@ fn hardware_line(l: &str) -> String {
     let (Some(hw), Some(card)) = (hardware::peek(), gpu_found()) else {
         return tr(l, "Checking this PC…", "جارٍ فحص الجهاز…");
     };
-    let card = card.map(|(_, n)| n).unwrap_or_else(|| tr(l, "Card not known", "البطاقة غير معروفة"));
+    let card = card.map(|(_, n)| n).unwrap_or_else(|| tr(l, "Card not known", "الكرت غير معروف"));
     let mut parts = vec![card];
     if let Some(v) = hw.vram_gb {
-        parts.push(tr(l, &format!("{v} GB card memory"), &format!("ذاكرة البطاقة {v} غيغابايت")));
+        parts.push(tr(l, &format!("{v} GB card memory"), &format!("ذاكرة الكرت {v} غيغابايت")));
     }
     if let Some(r) = hw.ram_gb {
         parts.push(tr(l, &format!("{r} GB RAM"), &format!("الذاكرة {r} غيغابايت")));
