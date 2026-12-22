@@ -6,6 +6,7 @@
 
 ### الجديد في هذا التحديث
 - **قائمة F10 ولوحة F9 بالعربية:** إعدادات الرسوم داخل اللعبة ولوحة الأداء والتنبيهات صارت بالعربية ومن اليمين إلى اليسار. تطفئها أو تشغّلها من صفحة الرسوم.
+- **إصلاح L1 وR1 في قائمة F10 بالعربية:** كل زر ينقلك إلى التبويب الذي في جهته.
 - **صفحة الرسوم والأداء من جديد:** الأوضاع الجاهزة بطاقات، والخيارات أزرار تضغطها مباشرة، و«كل الإعدادات» في 13 قسمًا مع بحث، وأسماء أوضح مطابقة لقائمة F10.
 - **صفحة الأونلاين أوضح:** ثلاث بطاقات للاستضافة والانضمام والسيرفرات العامة، وزر نسخ كبير لكود الدعوة، وقائمة بمن في غرفة الانتظار، وزر «العب وحدك» للعب العادي.
 - **صفحة مودات جديدة:** لكل مود أيقونة وسطر يشرحه ومفتاح، وتظهر خياراته عند تفعيله فقط. وصوت ماندي يعمل مع «تبديل الشخصية» فقط.
@@ -31,6 +32,7 @@
 
 ### New in 3.0
 - **The F10 menu and the F9 panel in Arabic:** the engine's settings, performance panel and notices, right to left, with a switch on the Graphics page (when Sunline is in Arabic).
+- **L1 and R1 in the Arabic F10 menu:** each now goes to the tab on its own side.
 - **The Graphics page made anew:** the presets are tiles, most choices are one press away, All settings has 13 sections with a search, and the names are plainer.
 - **A clearer Online page:** three tiles for Host, Join and Public servers, a large Copy for the invite code, a list of who is in the lobby, and a Play alone button for the story.
 - **A new Mods page:** each mod has its icon, one line about it and its switch, and its options show only while it is on. Mandy's voice now plays only with Protagonist Swap on.

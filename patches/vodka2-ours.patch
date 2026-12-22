@@ -1656,6 +1656,50 @@ index 6eed7dd..f4eb0dd 100644
          );
          false
      });
+diff --git a/crates/larp-hle/src/modules/gameinput.rs b/crates/larp-hle/src/modules/gameinput.rs
+index 02f23fe..d8790eb 100644
+--- a/crates/larp-hle/src/modules/gameinput.rs
++++ b/crates/larp-hle/src/modules/gameinput.rs
+@@ -659,16 +659,16 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
+         (0x21, menu::PREV_PAGE),
+         (0x22, menu::NEXT_PAGE),
+     ];
+-    const BUTTONS: [(u32, u32); 8] = [
++    const BUTTONS: [(u32, u32); 6] = [
+         (UP, menu::UP),
+         (DOWN, menu::DOWN),
+         (LEFT, menu::LEFT),
+         (RIGHT, menu::RIGHT),
+         (A, menu::CONFIRM),
+         (X, menu::RESET),
+-        (LEFT_SHOULDER, menu::PREV_PAGE),
+-        (RIGHT_SHOULDER, menu::NEXT_PAGE),
+     ];
++    // The tab beside the open one on the shoulder's own side: in Arabic the tabs run from the right.
++    let (left, right) = if larp_overlay::lang::on() { (menu::NEXT_PAGE, menu::PREV_PAGE) } else { (menu::PREV_PAGE, menu::NEXT_PAGE) };
+     let mut held = KEYS
+         .iter()
+         .filter(|(vk, _)| keys.iter().any(|k| k.virtual_key == *vk))
+@@ -693,7 +693,7 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
+         TAB.set(Some(if shift { menu::PREV_PAGE } else { menu::NEXT_PAGE }));
+     }
+     held |= TAB.get().unwrap_or_default();
+-    held |= BUTTONS.iter().filter(|(bit, _)| pad.buttons & bit != 0).fold(0, |all, (_, action)| all | action);
++    held |= BUTTONS.iter().chain(&[(LEFT_SHOULDER, left), (RIGHT_SHOULDER, right)]).filter(|(bit, _)| pad.buttons & bit != 0).fold(0, |all, (_, action)| all | action);
+     // The left stick as a d-pad.
+     for (on, action) in [(pad.left_y > 0.5, menu::UP), (pad.left_y < -0.5, menu::DOWN), (pad.left_x < -0.5, menu::LEFT), (pad.left_x > 0.5, menu::RIGHT)] {
+         if on {
+@@ -735,6 +735,10 @@ fn menu_page_and_reset_shortcuts() {
+     }
+     assert_eq!(held(0, &[0x2E]), RESET);
+     assert_eq!(held(X, &[]), RESET);
++    // Run with `SUNLINE_OVERLAY_AR` too: in Arabic the tabs run from the right, and the shoulders follow.
++    let arabic = larp_overlay::lang::on();
++    assert_eq!(held(LEFT_SHOULDER, &[]), if arabic { NEXT_PAGE } else { PREV_PAGE });
++    assert_eq!(held(RIGHT_SHOULDER, &[]), if arabic { PREV_PAGE } else { NEXT_PAGE });
+ }
+ 
+ #[test]
 diff --git a/crates/larp-hle/src/modules/lifecycle.rs b/crates/larp-hle/src/modules/lifecycle.rs
 index fdcf322..b3ad246 100644
 --- a/crates/larp-hle/src/modules/lifecycle.rs
