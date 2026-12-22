@@ -622,7 +622,9 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             progress.lock().unwrap().log.push(tr(&l, "The dialect did not go in: see the Arabic page", "لم تدخل اللهجة: راجع صفحة التعريب"));
         }
     }
-    if vodka && crate::voice::place(&mods_dir, s.voice_on) {
+    // Lucia's lines in Mandy's voice: only while Protagonist Swap is on.
+    let voiced = s.voice_on && s.mods_on.get(crate::mods::SWAP).copied().unwrap_or(false);
+    if vodka && crate::voice::place(&mods_dir, voiced) {
         on.push(tr(&l, "Mandy's voice", "صوت ماندي"));
     }
     // Online (the Online page): VI:MP's client in, its variables, and the game on a copy of the

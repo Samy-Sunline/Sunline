@@ -1164,68 +1164,37 @@ impl App {
             let mods: Vec<mods::Mod> = mods::list().into_iter().filter(|m| m.id != mods::CHEATS).collect();
             let mut remove: Option<String> = None;
             for m in &mods {
-                let swap = m.id == mods::SWAP;
-                let tpfov = m.id == mods::TPFOV;
-                let title = if swap { tr(&l, "Protagonist Swap", "تبديل الشخصية") } else if m.id == mods::GOALS { tr(&l, "Achievements, 100% and map", "الإنجازات وقائمة 100% والخريطة") } else if m.id == mods::SPEEDO { tr(&l, "Speedometer", "عدّاد السرعة") } else if tpfov { tr(&l, "Third-person view width (FOV)", "زاوية الرؤية بالمنظور الثالث (FOV)") } else { m.id.clone() };
-                card(ui, &title, |ui| {
-                    let mut on = self.s.mods_on.get(&m.id).copied().unwrap_or(false);
-                    row(ui, &l, |ui| {
-                        if toggle(ui, &mut on).changed() {
-                            self.s.mods_on.insert(m.id.clone(), on);
-                        }
-                        ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
-                    });
-                    if swap {
-                        about(ui, &l, tr_wrap(&l, "Play as another character of the story. More of them in F5, in the game.", "العب بشخصية أخرى من القصة. المزيد في قائمة F5 داخل اللعبة.", 60));
-                        if !on && ["lucia_was_swapped", "jason_was_swapped"].iter().any(|k| mods::swap_value(k).as_deref() == Some("yes")) {
+                let (icon, title, line) = match m.id.as_str() {
+                    mods::SWAP => (Icon::Person, tr(&l, "Protagonist Swap", "تبديل الشخصية"), tr(&l, "Play as another character. More of them in F5, in the game", "العب بشخصية أخرى، والمزيد في F5 داخل اللعبة")),
+                    mods::GOALS => (Icon::Trophy, tr(&l, "Achievements, 100% and map", "الإنجازات وقائمة 100% والخريطة"), tr(&l, "F7 in the game", "F7 داخل اللعبة، بالإنجليزية")),
+                    mods::SPEEDO => (Icon::Gauge, tr(&l, "Speedometer", "عدّاد السرعة"), tr(&l, "On screen while you drive. Its options: F4 → Better Speedometer", "يظهر أثناء القيادة، وخياراته في F4 ← Better Speedometer")),
+                    mods::TPFOV => (Icon::Camera, tr(&l, "Third-person FOV", "اتساع الكاميرا (FOV)"), tr(&l, "A wider or narrower third-person view", "رؤية أوسع أو أضيق بالمنظور الثالث")),
+                    id => (Icon::Puzzle, typed_text(id), tr(&l, "Added by you", "أضفته أنت")),
+                };
+                let mut on = self.s.mods_on.get(&m.id).copied().unwrap_or(false);
+                let was = on;
+                let busy = m.id == mods::SWAP && matches!(self.voice.lock().unwrap().stage, voice::Stage::Downloading | voice::Stage::Preparing);
+                mod_card(ui, &l, icon, title, line, &mut on, |ui| match m.id.as_str() {
+                    mods::SWAP if was => {
+                        body_line(ui);
+                        self.swap_options(ui);
+                        body_line(ui);
+                        self.voice_section(ui, ctx);
+                    }
+                    mods::SWAP => {
+                        if ["lucia_was_swapped", "jason_was_swapped"].iter().any(|k| mods::swap_value(k).as_deref() == Some("yes")) {
                             desc_label(ui, &l, tr_wrap(&l, "Turned off for good? Load your save and save again, so the leads get their own looks back.", "عطّلته نهائيًا؟ حمّل حفظك واحفظ من جديد، لتعود لكل شخصية هيئتها.", 80));
                         }
-                        ui.add_space(4.0);
-                        for (key, en, ar, list) in [("lucia", "Lucia plays as", "تصبح لوسيا", &mods::LUCIA_AS[..]), ("jason", "Jason plays as", "يصبح جيسون", &mods::JASON_AS[..])] {
-                            let now = mods::swap_value(key).unwrap_or_else(|| key.to_owned());
-                            let shown = list.iter().find(|c| c.0 == now).map(|c| tr(&l, c.1, c.2)).unwrap_or_else(|| now.clone());
-                            row(ui, &l, |ui| {
-                                opt_label(ui, tr(&l, en, ar));
-                                egui::ComboBox::from_id_salt(("swap", key)).selected_text(shown).width(180.0).show_ui(ui, |ui| {
-                                    for c in list {
-                                        if ui.selectable_label(now == c.0, tr(&l, c.1, c.2)).clicked() {
-                                            mods::set_swap(&[(key, c.0)]);
-                                        }
-                                    }
-                                });
-                            });
-                            if now != key {
-                                // What the character wears: the game's own wardrobe and shops, or one of their outfits.
-                                let (wardrobe, look) = if key == "lucia" { ("wardrobe", "lucia_look") } else { ("jason_wardrobe", "jason_look") };
-                                let shop = mods::swap_value(wardrobe).is_none_or(|v| !matches!(v.as_str(), "off" | "0"));
-                                let worn = mods::swap_value(look).unwrap_or_else(|| "0".into());
-                                let from_game = tr(&l, "The game's wardrobe and shops", "خزانة اللعبة والمحلات");
-                                let own = |n: &str| tr(&l, &format!("Own outfit {n}"), &format!("زيّ الشخصية {n}"));
-                                row(ui, &l, |ui| {
-                                    opt_label(ui, tr(&l, "Clothes", "الملابس"));
-                                    egui::ComboBox::from_id_salt(("clothes", key)).selected_text(if shop { from_game.clone() } else { own(&worn) }).width(220.0).show_ui(ui, |ui| {
-                                        if ui.selectable_label(shop, from_game).clicked() {
-                                            mods::set_swap(&[(wardrobe, "on")]);
-                                        }
-                                        // The main cast has nine outfits or more; the rest are in F5.
-                                        for n in 0..9 {
-                                            let n = n.to_string();
-                                            if ui.selectable_label(!shop && worn == n, own(&n)).clicked() {
-                                                mods::set_swap(&[(wardrobe, "off"), (look, &n)]);
-                                            }
-                                        }
-                                    });
-                                });
-                            }
+                        if busy {
+                            body_line(ui);
+                            self.voice_section(ui, ctx);
                         }
-                        ui.add_space(6.0);
-                        ui.separator();
-                        self.voice_section(ui, ctx);
-                    } else if tpfov {
+                    }
+                    mods::TPFOV if was => {
+                        body_line(ui);
                         let now = mods::tpfov_scale();
                         let shown = mods::TPFOV_SCALES.iter().find(|c| c.0 == now).map(|c| tr(&l, c.1, c.2)).unwrap_or_else(|| now.clone());
-                        row(ui, &l, |ui| {
-                            opt_label(ui, tr(&l, "Width", "الاتساع"));
+                        opt_row(ui, &l, opt_name(&l, "Width", "الاتساع", false), String::new(), |ui| {
                             egui::ComboBox::from_id_salt("tpfov").selected_text(shown).width(200.0).show_ui(ui, |ui| {
                                 for c in mods::TPFOV_SCALES {
                                     if ui.selectable_label(now == c.0, tr(&l, c.1, c.2)).clicked() {
@@ -1234,37 +1203,104 @@ impl App {
                                 }
                             });
                         });
-                    } else if m.id == mods::GOALS {
-                        about(ui, &l, tr_wrap(&l, "Press F7 in the game. In English, and in a borderless window only.", "اضغط F7 داخل اللعبة. نصوصه بالإنجليزية، ويظهر في وضع النافذة بلا حدود فقط.", 60));
-                    } else if m.id == mods::SPEEDO {
-                        about(ui, &l, tr_wrap(&l, "Its options are in F4, under Better Speedometer. Borderless window only.", "خياراته في قائمة F4 تحت «Better Speedometer». يظهر في وضع النافذة بلا حدود فقط.", 60));
-                        if on && !self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
-                            ui.label(RichText::new(tr(&l, "It works through the cheats menu: turn on the Cheats page (you may leave every cheat off).", "يعمل من خلال قائمة الغش: فعّل صفحة الغش، ويمكنك ترك كل الغش مطفأ.")).color(Color32::from_rgb(255, 150, 120)));
-                        }
-                    } else {
-                        if ui.button(tr(&l, "Remove this mod", "إزالة المود")).clicked() {
-                            remove = Some(m.id.clone());
+                    }
+                    mods::SPEEDO if was => {
+                        // It comes through the cheats menu.
+                        if !self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
+                            body_line(ui);
+                            opt_row(ui, &l, warn_name(&l, "Needs the cheats menu on (with no cheat, if you like)", "يحتاج إلى قائمة الغش مفعّلة، حتى بدون أي غش"), String::new(), |ui| {
+                                if ui.button(tr(&l, "Turn it on", "فعّلها")).clicked() {
+                                    self.s.mods_on.insert(mods::CHEATS.to_owned(), true);
+                                }
+                            });
                         }
                     }
+                    mods::GOALS | mods::SPEEDO | mods::TPFOV => {}
+                    _ => {
+                        body_line(ui);
+                        row(ui, &l, |ui| {
+                            if ui.button(tr(&l, "Remove this mod", "إزالة المود")).clicked() {
+                                remove = Some(m.id.clone());
+                            }
+                        });
+                    }
                 });
-                ui.add_space(6.0);
+                if on != was {
+                    self.s.mods_on.insert(m.id.clone(), on);
+                }
+                ui.add_space(4.0);
             }
             if let Some(id) = remove {
                 if mods::remove(&id).is_ok() {
                     self.s.mods_on.remove(&id);
                 }
             }
-            card(ui, &tr(&l, "Add a mod", "إضافة مود"), |ui| {
-                desc_label(ui, &l, tr(&l, "One .dll or .asi file. A mod is a program: add only one from a source you trust.", "ملف واحد .dll أو .asi. المود برنامج، فلا تُضفه إلا من مصدر تثق به."));
-                if ui.button(tr(&l, "Choose the mod's file…", "اختر ملف المود…")).clicked() {
-                    if let Some(p) = rfd::FileDialog::new().add_filter("Mod", &["dll", "asi"]).pick_file() {
-                        if let Ok(id) = mods::add(&p) {
-                            self.s.mods_on.entry(id).or_insert(false);
+            // Another mod, from the player's own file.
+            card(ui, "", |ui| {
+                opt_row(ui, &l, opt_name(&l, "Add a mod of your own (.dll or .asi)", "أضف مودًا خاصًا بك (ملف dll أو asi)", false), String::new(), |ui| {
+                    if ui.button(tr(&l, "Choose its file…", "اختر الملف…")).clicked() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Mod", &["dll", "asi"]).pick_file() {
+                            if let Ok(id) = mods::add(&p) {
+                                self.s.mods_on.entry(id).or_insert(false);
+                            }
                         }
                     }
-                }
+                });
+                desc_label(ui, &l, tr(&l, "A mod is a program: add only one from a source you trust.", "المود برنامج، فلا تُضفه إلا من مصدر تثق به."));
             });
         }));
+    }
+
+    /// Protagonist Swap's choices: Lucia and Jason beside each other, each with who they become and what they wear.
+    fn swap_options(&mut self, ui: &mut egui::Ui) {
+        let l = self.s.lang.clone();
+        let half = (ui.available_width() - 36.0) / 2.0;
+        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
+            ui.spacing_mut().item_spacing.x = 36.0;
+            for (key, en, ar, list, wardrobe, look) in [
+                ("lucia", "Lucia plays as", "تصبح لوسيا", &mods::LUCIA_AS[..], "wardrobe", "lucia_look"),
+                ("jason", "Jason plays as", "يصبح جيسون", &mods::JASON_AS[..], "jason_wardrobe", "jason_look"),
+            ] {
+                ui.allocate_ui_with_layout(egui::vec2(half, 0.0), egui::Layout::top_down(text_align(&l)), |ui| {
+                    ui.set_width(half);
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    let now = mods::swap_value(key).unwrap_or_else(|| key.to_owned());
+                    let shown = list.iter().find(|c| c.0 == now).map(|c| tr(&l, c.1, c.2)).unwrap_or_else(|| now.clone());
+                    opt_row(ui, &l, opt_name(&l, en, ar, false), String::new(), |ui| {
+                        egui::ComboBox::from_id_salt(("swap", key)).selected_text(shown).width(190.0).show_ui(ui, |ui| {
+                            for c in list {
+                                if ui.selectable_label(now == c.0, tr(&l, c.1, c.2)).clicked() {
+                                    mods::set_swap(&[(key, c.0)]);
+                                }
+                            }
+                        });
+                    });
+                    if now == key {
+                        return;
+                    }
+                    // What the character wears: the game's own wardrobe and shops, or one of their outfits.
+                    let shop = mods::swap_value(wardrobe).is_none_or(|v| !matches!(v.as_str(), "off" | "0"));
+                    let worn = mods::swap_value(look).unwrap_or_else(|| "0".into());
+                    let from_game = tr(&l, "Wardrobe and shops", "خزانة اللعبة والمحلات");
+                    let own = |n: &str| tr(&l, &format!("Own outfit {n}"), &format!("زيّ الشخصية {n}"));
+                    opt_row(ui, &l, opt_name(&l, "Clothes", "الملابس", false), String::new(), |ui| {
+                        egui::ComboBox::from_id_salt(("clothes", key)).selected_text(if shop { from_game.clone() } else { own(&worn) }).width(190.0).show_ui(ui, |ui| {
+                            if ui.selectable_label(shop, from_game).clicked() {
+                                mods::set_swap(&[(wardrobe, "on")]);
+                            }
+                            // The main cast has nine outfits or more; the rest are in F5.
+                            for n in 0..9 {
+                                let n = n.to_string();
+                                if ui.selectable_label(!shop && worn == n, own(&n)).clicked() {
+                                    mods::set_swap(&[(wardrobe, "off"), (look, &n)]);
+                                }
+                            }
+                        });
+                    });
+                });
+            }
+        });
     }
 
     /// Mandy's voice, under Protagonist Swap: download (pause, continue), prepare, then a switch.
@@ -1278,38 +1314,32 @@ impl App {
             let j = self.voice.lock().unwrap();
             (j.stage, j.done, j.bytes, j.made_bytes, j.speed, j.note.clone(), j.failed)
         };
-        ui.label(RichText::new(tr(&l, "Mandy's voice (optional)", "صوت ماندي (اختياري)")).strong().size(15.0).color(SUNSET_PEACH));
-        ui.add_space(4.0);
+        let name = || opt_name(&l, "Mandy's voice (optional)", "صوت ماندي (اختياري)", false);
         let game = self.s.game_exe.clone();
         match stage {
             voice::Stage::Downloading => {
                 let f = done as f32 / voice::FILES as f32;
-                ui.add(egui::ProgressBar::new(f).text(format!("{done} / {}  ·  {} MB  ·  {} KB/s", voice::FILES, bytes / 1_000_000, speed / 1000)));
-                row(ui, &l, |ui| {
+                opt_row(ui, &l, name(), String::new(), |ui| {
                     if ui.button(tr(&l, "⏸ Pause", "⏸ إيقاف مؤقت")).clicked() {
                         voice::stop(&self.voice);
                     }
                 });
+                ui.add(egui::ProgressBar::new(f).text(format!("{done} / {}  ·  {} MB  ·  {} KB/s", voice::FILES, bytes / 1_000_000, speed / 1000)));
                 ctx.request_repaint_after(std::time::Duration::from_millis(500));
             }
             voice::Stage::Preparing => {
                 let f = (made as f32 / (voice::ARCHIVES_GB as f32 * 1e9)).min(0.99);
-                ui.add(egui::ProgressBar::new(f).text(tr(&l, &format!("Preparing the archives: {:.1} / ~{} GB", made as f32 / 1e9, voice::ARCHIVES_GB), &format!("تجهيز الملفات: {:.1} / ~{} غيغابايت", made as f32 / 1e9, voice::ARCHIVES_GB))));
-                row(ui, &l, |ui| {
+                opt_row(ui, &l, name(), tr_wrap(&l, "If you stop it, it starts from the beginning next time.", "إذا أوقفته، يبدأ من البداية في المرة القادمة.", 60), |ui| {
                     if ui.button(tr(&l, "Stop", "إيقاف")).clicked() {
                         voice::stop(&self.voice);
                     }
                 });
-                hint(ui, &l, tr_wrap(&l, "If you stop it, it starts from the beginning next time.", "إذا أوقفته، يبدأ من البداية في المرة القادمة.", 60));
+                ui.add(egui::ProgressBar::new(f).text(tr(&l, &format!("Preparing the archives: {:.1} / ~{} GB", made as f32 / 1e9, voice::ARCHIVES_GB), &format!("تجهيز الملفات: {:.1} / ~{} غيغابايت", made as f32 / 1e9, voice::ARCHIVES_GB))));
                 ctx.request_repaint_after(std::time::Duration::from_millis(500));
             }
             voice::Stage::Ready => {
-                row(ui, &l, |ui| {
-                    let mut on = self.s.voice_on;
-                    if toggle(ui, &mut on).changed() {
-                        self.s.voice_on = on;
-                    }
-                    ui.label(RichText::new(if on { tr(&l, "Mandy's voice: on", "صوت ماندي: مفعّل") } else { tr(&l, "Mandy's voice: off", "صوت ماندي: غير مفعّل") }).strong());
+                opt_row(ui, &l, opt_name(&l, "Mandy's voice", "صوت ماندي", false), String::new(), |ui| {
+                    toggle(ui, &mut self.s.voice_on);
                 });
                 row(ui, &l, |ui| {
                     if ui.small_button(tr(&l, "Prepare again", "تجهيز من جديد")).on_hover_text(tr(&l, "After a new translation of the game", "بعد تحديث تعريب اللعبة")).clicked() {
@@ -1322,13 +1352,7 @@ impl App {
                 });
             }
             voice::Stage::Idle => {
-                if done == 0 {
-                    desc_label(ui, &l, tr(&l, &format!("Download {} MB, then {} GB on Sunline's drive", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), &format!("تنزيل {} ميغابايت، ثم {} غيغابايت على قرص Sunline", voice::DOWNLOAD_MB, voice::ARCHIVES_GB)));
-                }
-                if done > 0 {
-                    ui.add(egui::ProgressBar::new(done as f32 / voice::FILES as f32).text(format!("{done} / {}", voice::FILES)));
-                }
-                row(ui, &l, |ui| {
+                opt_row(ui, &l, name(), String::new(), |ui| {
                     let (en, ar) = if done == 0 { ("⬇ Download", "⬇ تنزيل") } else if done < voice::FILES { ("▶ Continue", "▶ استكمال") } else { ("Prepare", "تجهيز") };
                     if ui.button(tr(&l, en, ar)).clicked() {
                         if done < voice::FILES {
@@ -1341,6 +1365,11 @@ impl App {
                         voice::look(&self.voice);
                     }
                 });
+                if done == 0 {
+                    desc_label(ui, &l, tr(&l, &format!("Download {} MB, then {} GB on Sunline's drive", voice::DOWNLOAD_MB, voice::ARCHIVES_GB), &format!("تنزيل {} ميغابايت، ثم {} غيغابايت على قرص Sunline", voice::DOWNLOAD_MB, voice::ARCHIVES_GB)));
+                } else {
+                    ui.add(egui::ProgressBar::new(done as f32 / voice::FILES as f32).text(format!("{done} / {}", voice::FILES)));
+                }
             }
         }
         if !note.is_empty() {
@@ -3779,6 +3808,9 @@ enum Icon {
     Shield,
     Target,
     Coin,
+    Trophy,
+    Gauge,
+    Camera,
 }
 
 fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
@@ -3868,6 +3900,22 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
             p.circle_stroke(c, 7.8, s);
             p.text(c, egui::Align2::CENTER_CENTER, "$", egui::FontId::new(11.5, egui::FontFamily::Name("bold".into())), color);
         }
+        Icon::Trophy => {
+            line(&[(-4.6, -7.5), (4.6, -7.5), (4.4, -2.0), (2.4, 1.2), (0.0, 2.2), (-2.4, 1.2), (-4.4, -2.0)], true);
+            line(&[(-4.6, -5.6), (-8.0, -5.6), (-7.2, -2.0), (-4.0, -0.6)], false);
+            line(&[(4.6, -5.6), (8.0, -5.6), (7.2, -2.0), (4.0, -0.6)], false);
+            line(&[(0.0, 2.2), (0.0, 7.0)], false);
+            line(&[(-4.0, 7.2), (4.0, 7.2)], false);
+        }
+        Icon::Gauge => {
+            arc(0.0, 2.0, 8.2, 150.0, 390.0);
+            line(&[(0.0, 2.0), (3.8, -2.6)], false);
+            p.circle_filled(at(0.0, 2.0), 1.8, color);
+        }
+        Icon::Camera => {
+            p.rect_stroke(egui::Rect::from_center_size(at(-2.0, 0.0), egui::vec2(12.0, 10.0)), 2.0, s);
+            line(&[(4.0, -1.4), (8.4, -4.2), (8.4, 4.2), (4.0, 1.4)], false);
+        }
         Icon::Chip => {
             p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(11.0, 11.0)), 2.0, s);
             p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(4.5, 4.5)), 1.0, s);
@@ -3937,6 +3985,38 @@ fn banner(ui: &mut egui::Ui, l: &str, icon: Icon, title: String, state: String, 
     let trail = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
     let mut far = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(20.0, 0.0))).layout(trail));
     toggle(&mut far, on).changed()
+}
+
+/// A mod's card: its icon, name, one line about it and its switch; what `body` draws goes under them.
+fn mod_card(ui: &mut egui::Ui, l: &str, icon: Icon, title: String, line: String, on: &mut bool, body: impl FnOnce(&mut egui::Ui)) {
+    let rtl = l == "ar";
+    let edge = Stroke::new(1.0_f32, if *on { Color32::from_rgb(134, 76, 96) } else { SUNSET_PANEL });
+    egui::Frame::none().fill(SUNSET_PANEL).stroke(edge).rounding(14.0).inner_margin(egui::Margin::symmetric(16.0, 12.0)).show(ui, |ui| {
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::hover());
+        let flip = |x: f32| if rtl { rect.right() - x } else { rect.left() + x };
+        let tile = egui::Rect::from_center_size(egui::pos2(flip(23.0), rect.center().y), egui::vec2(44.0, 44.0));
+        ui.painter().rect_filled(tile, 11.0, if *on { SUNSET_ACTION } else { Color32::from_rgb(52, 37, 72) });
+        draw_icon(ui.painter(), tile.center(), icon, if *on { SUNSET_BG } else { QUIET });
+        let side = if rtl { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER };
+        ui.painter().text(egui::pos2(flip(60.0), rect.center().y - 11.0), side, title, egui::FontId::new(16.5, egui::FontFamily::Name("bold".into())), TEXT);
+        ui.painter().text(egui::pos2(flip(60.0), rect.center().y + 13.0), side, line, egui::FontId::proportional(13.5), QUIET);
+        let trail = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+        toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(trail)), on);
+        body(ui);
+    });
+}
+
+/// The thin line between a mod's name and what is under it.
+fn body_line(ui: &mut egui::Ui) {
+    ui.add_space(6.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+    ui.painter().hline(rect.x_range(), rect.center().y, Stroke::new(1.0_f32, Color32::from_rgb(48, 36, 64)));
+    ui.add_space(4.0);
+}
+
+/// A row's name in the colour of a warning.
+fn warn_name(l: &str, en: &str, ar: &str) -> egui::text::LayoutJob {
+    egui::text::LayoutJob::simple_singleline(tr(l, en, ar), egui::FontId::proportional(14.5), Color32::from_rgb(255, 190, 120))
 }
 
 /// The height a cheat's row takes, with the space under it.
@@ -4702,6 +4782,8 @@ impl eframe::App for App {
                 return;
             }
             let scroll_section = (self.page == Page::Advanced).then_some(self.tab);
+            // The bar beside the cards, not over their edge.
+            ui.spacing_mut().scroll.floating_allocated_width = 10.0;
             egui::ScrollArea::vertical().id_salt((self.page, scroll_section)).auto_shrink([false, false]).show(ui, |ui| {
             if self.page == Page::Setup {
                 ui.add_enabled_ui(!running, |ui| self.startup(ui));
