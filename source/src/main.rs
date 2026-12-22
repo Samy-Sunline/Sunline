@@ -4663,7 +4663,7 @@ impl eframe::App for App {
                         let build = self.s.build;
                         let engine = build.name();
                         card(ui, &tr(&lang, &format!("Our fixes on {engine}"), &format!("إصلاحاتنا على {engine}")), |ui| { ui.with_layout(egui::Layout::top_down(side), |ui| {
-                            about(ui, &lang, tr_wrap(&lang, "Each fix has its switch and applies the next time you play; off gives the engine's own behaviour. Grey: this engine has no place for it. Built in: the engine always does it.", "لكل إصلاح مفتاح تشغيل وإيقاف، ويُطبَّق في التشغيل التالي، وعند إيقافه يعود سلوك المحرك الأصلي. الرمادي: لا يدعمه هذا المحرك. «مدمج»: يعمل في المحرك دائمًا.", 60));
+                            about(ui, &lang, tr_wrap(&lang, "Each fix has its switch and applies the next time you play; off gives the engine's own behaviour. Built in: the engine always does it.", "لكل إصلاح مفتاح تشغيل وإيقاف، ويُطبَّق في التشغيل التالي، وعند إيقافه يعود سلوك المحرك الأصلي. «مدمج»: يعمل في المحرك دائمًا.", 60));
                             ui.add_space(4.0);
                             // Sunline's own: on every engine.
                             let mut drain = self.s.drain_on;
@@ -4696,9 +4696,8 @@ impl eframe::App for App {
                                         let line = ui.label(RichText::new(format!("✔ {name} · {}", tr(&lang, "built in", "مدمج"))).strong()).rect;
                                 anchor(ui, HINT_LINE, line);
                                     }
-                                    game_settings::Support::No => {
-                                        ui.label(RichText::new(format!("{name} · {}", tr(&lang, "not on this engine", "غير مدعوم في هذا المحرك"))).color(Color32::GRAY));
-                                    }
+                                    // Not for this engine: not shown.
+                                    game_settings::Support::No => continue,
                                     game_settings::Support::Switch => {
                                         let mut on = game_settings::patch_on(&self.s.patches, patch.key);
                                         let text = if patch.risky { RichText::new(format!("⚠ {name}")).color(Color32::from_rgb(255, 190, 90)) } else { RichText::new(name.clone()).strong() };
@@ -4712,9 +4711,7 @@ impl eframe::App for App {
                                         });
                                     }
                                 }
-                                if support != game_settings::Support::No {
-                                    hint(ui, &lang, tr_wrap(&lang, patch.desc_en, patch.desc_ar, 60));
-                                }
+                                hint(ui, &lang, tr_wrap(&lang, patch.desc_en, patch.desc_ar, 60));
                                 ui.add_space(6.0);
                             }
                             if ui.button(tr(&lang, "Back to the recommended fixes", "استعادة الإصلاحات الموصى بها")).clicked() {
