@@ -831,7 +831,7 @@ pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
 /// Vodka 2.0: Vodka v0.7.7 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
-pub(crate) const VODKA2_COMMIT: &str = "6a4f304a73eb96a7ba3504a956ec93f4d6527614 v2d";
+pub(crate) const VODKA2_COMMIT: &str = "2c103816123d2fb1e4d79acba11674e3e5d9d4dc v2e";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";

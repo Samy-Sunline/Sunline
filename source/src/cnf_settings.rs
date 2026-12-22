@@ -26,6 +26,9 @@ pub const CNF_SECTIONS: &[(&str, &str)] = &[
     ("Textures and distance", "الخامات والمسافة"),
     ("Nature, water and detail", "الطبيعة والماء والتفاصيل"),
     ("Other", "أخرى"),
+    ("DLSS 5", "DLSS 5"),
+    ("HDR", "HDR"),
+    ("Controller and panels", "يد التحكم ولوحات F9 وF10"),
 ];
 
 pub const CNF_ITEMS: &[CnfItem] = &[

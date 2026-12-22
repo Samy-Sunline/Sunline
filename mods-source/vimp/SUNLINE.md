@@ -12,11 +12,11 @@ answers who is in the lobby, who is in the game, and the host's choices (`sets s
 
 | What | Source | Commit |
 |---|---|---|
-| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `ae8acd2d985384890199ee81aeb249ad29aa570a` (0.3.5-beta.7) |
+| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `f2a8e9ad23ffec1810cb803a95a018d26c90f2f8` (0.3.6) |
 | `online\client\vimp.asi` | VI:MP, `client` (C++), with `sunline-brand.patch` | the same |
-| `online\client\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), with VI:MP's `third_party/vicehook-patches` | `a204bbbc2bf056a11dd3f5813e0d8736288297d9` (the one VI:MP's `release.yml` pins) |
-| `online\server\resources\` | VI:MP's `server-data` submodule (https://github.com/VI-MP/server-data, GPL-3.0), its `resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | `dd6549fe92e0bb33b1d017abeaa5fec53c90b614` |
-| `online\client\vimp.ini` | VI:MP's `client/vimp.ini.example` with `log_upload=0` and `log_upload_previous=0` (no log is sent to a server), `passenger_key=Z` (G is the game's quick throw) and `scoreboard_key=F7` (F4 opens the cheats) | the same |
+| `online\client\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), with VI:MP's `third_party/vicehook-patches` | `ca2620d665cec897908921f0de695bd77e7951a2` (the one VI:MP's `release.yml` pins) |
+| `online\server\resources\` | VI:MP's `server-data` submodule (https://github.com/VI-MP/server-data, GPL-3.0), its `resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | `9cde6ff3c36cc921468149e406db4e3860cb18e6` |
+| `online\client\vimp.ini` | VI:MP's `client/vimp.ini.example` with `log_upload=0` and `log_upload_previous=0` (no log is sent to a server), `passenger_key=Z` (G is the game's quick throw) and `scoreboard_key=none` (a test panel; F4 opens the cheats) | the same |
 
 Sunline writes `online\server\server.cfg` at each start of hosting (`source/src/online.rs`): port 7788 on UDP and
 TCP, 8 players, the optional password, the host's choices (`vimp_pvp` on or opt-in, `vimp_world_mode` local or empty), `vimp_jacking off` (getting into a seat a player sits in gives a free seat), the resources above, and not on VI:MP's public list
@@ -42,7 +42,7 @@ and the Windows SDK (`xwin splat`, from Microsoft), with `clangcl.cmake` and `sh
 cargo install --locked xwin && xwin --accept-license --arch x86_64 splat --output /tmp/xwin
 clang --target=x86_64-pc-windows-msvc -O2 -c shim.c -o shim.obj
 
-git -C vicehook checkout a204bbbc2bf056a11dd3f5813e0d8736288297d9
+git -C vicehook checkout ca2620d665cec897908921f0de695bd77e7951a2
 git -C vicehook apply ../VI-MP/third_party/vicehook-patches/*.patch
 cmake -S vicehook -B vicehook/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$PWD/clangcl.cmake
 ninja -C vicehook/build ViceHook

@@ -892,7 +892,7 @@ mod cnf_tests {
         assert_eq!(get("frame_generation"), Some("2x"));
         assert_eq!(get("reflex"), Some("on"));
         assert_eq!(get("resolution"), Some("2560x1440"));
-        let env = cnf_env(&game);
+        let env = cnf_env(&game, false);
         assert!(env.contains(&("LARP_CONTROLS", "mnk".to_owned())));
         game.insert("VICTORY_MENU_CONSOLE".to_owned(), "series-x".to_owned());
         assert_eq!(cnf_console(&game), "series-x");

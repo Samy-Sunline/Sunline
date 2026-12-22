@@ -265,7 +265,7 @@ impl Default for Settings {
             online_join: String::new(),
             online_story: false,
             online_police: false,
-            online_world: false,
+            online_world: true,
             online_pvp: false,
             online_more: false,
             online_save: String::new(),
@@ -482,7 +482,13 @@ impl Settings {
                 .filter(|(k, v)| v != "default" && !(k == "frame_generation" && v == "off"))
                 .collect()
         };
-        let (kept_cnf, kept_vodka) = (kept_f10(&self.cnf_game), kept_f10(&self.vodka_game));
+        let (kept_cnf, mut kept_vodka) = (kept_f10(&self.cnf_game), kept_f10(&self.vodka_game));
+        // The screen's HDR, the controller and the F9 and F10 panels are the player's, not a preset's.
+        for item in vodka_settings::VODKA_ITEMS.iter().filter(|i| i.section >= 9) {
+            if let Some(v) = self.vodka_game.get(item.key) {
+                kept_vodka.push((item.key.to_owned(), v.clone()));
+            }
+        }
         let dlss = |mode: &'static str| if amd { "off" } else { mode };
         // Darner: its whole menu back to its defaults, then the preset's own values.
         self.game_defaults();
@@ -870,6 +876,8 @@ struct App {
     /// The open page of the graphics settings (`game_settings::SECTIONS`).
     /// The graphics page shows every F1 page (folded) instead of the quick options.
     all_graphics: bool,
+    /// The search over all the engine's settings.
+    option_find: String,
     /// When CNF's settings.ini was last read (F10 writes it while the game runs).
     cnf_seen: Option<std::time::SystemTime>,
     vodka_seen: Option<std::time::SystemTime>,
@@ -935,6 +943,7 @@ impl App {
             voice_looked: false,
             arabic_asked: false,
             all_graphics: false,
+            option_find: String::new(),
             cnf_seen: None,
             vodka_seen: None,
             sessions: Default::default(),
@@ -1331,7 +1340,7 @@ impl App {
                         }
                         if self.s.online_more {
                             let mut world = self.s.online_world;
-                            if host_switch(ui, &l, &mut world, ("People and traffic", "الناس والزحمة"), ("The game's own people, cars and police around each player. Each player's game makes its own: you do not see the same people.", "ناس اللعبة وسياراتها وشرطتها حول كل لاعب. كل لاعب تصنع لعبته ناسها: لا ترون الناس أنفسهم."), ("Off: an empty city, players only.", "مطفأ: مدينة فارغة، لاعبون فقط.")) {
+                            if host_switch(ui, &l, &mut world, ("People and traffic", "الناس والزحمة"), ("The game's own people, cars and police around each player. Players near each other see the same ones.", "ناس اللعبة وسياراتها وشرطتها حول كل لاعب، واللاعبون القريبون من بعضهم يرون الناس والسيارات نفسها."), ("Off: an empty city, players only.", "مطفأ: مدينة فارغة، لاعبون فقط.")) {
                                 self.s.online_world = world;
                             }
                             if !self.s.online_story {
@@ -1847,59 +1856,127 @@ impl App {
         });
         ui.add_space(6.0);
         ui.add_enabled_ui(!running, |ui| self.preset_bar(ui));
-        ui.add_enabled_ui(!running, |ui| self.vsync_card(ui));
         if vodka && self.s.gpu == Gpu::Amd {
             ui.add_enabled_ui(!running, |ui| self.amd_water_card(ui));
         }
-        let all = self.all_graphics;
-        // Quick: one card of the options most players change (those this engine has).
-        const QUICK: usize = usize::MAX;
-        const QUICK_KEYS: [&str; 8] = ["resolution", "upscaler", "upscaler_mode", "neural_rendering", "neural_rendering_scale", "frame_generation", "frame_generator", "first_person_fov"];
-        let in_page = |item: &cnf_settings::CnfItem, open: usize| if open == QUICK { QUICK_KEYS.contains(&item.key) } else { item.section as usize == open };
-        let shown: Vec<usize> = if all { (0..pages.len()).collect() } else { vec![QUICK] };
-        for open in shown {
-        let (en, ar) = if open == QUICK { ("Common settings", "الإعدادات الأساسية") } else { pages[open] };
-        ui.add_enabled_ui(!running, |ui| {
-            ui.with_layout(egui::Layout::top_down(align), |ui| {
-            let mut page = |ui: &mut egui::Ui| {
-                if open < CNF_SECTIONS.len() || open == QUICK {
-                    if open >= 2 && open != QUICK {
-                        desc_label(ui, &l, tr_wrap(&l, &format!("The game's own settings, as {name} offers them (its \"untested\" pages): their effect on PC was not measured. Default: as the game has it."), &format!("إعدادات اللعبة نفسها كما يعرضها {name} (صفحاته «غير المختبرة»)، ولم يُقَس أثرها على الكمبيوتر. الافتراضي: كما في اللعبة."), 90));
-                    }
-                    for item in items.iter().filter(|i| in_page(i, open)) {
-                        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
-                            let now = cnf_settings::value(self.s.f10().1, item.key).to_owned();
-                            opt_label(ui, opt_name(&l, item.en, item.ar, now != item.values[0].0))
-                                .on_hover_text(tr_wrap(&l, item.desc_en, item.desc_ar, 46));
-                            let mut selected = now.clone();
-                            let shown = item.values.iter().find(|(v, _, _)| *v == now).map(|(_, en, ar)| tr(&l, en, ar)).unwrap_or_else(|| now.clone());
-                            egui::ComboBox::from_id_salt(item.key).width(245.0).selected_text(shown).show_ui(ui, |ui| {
-                                for (v, en, ar) in item.values {
-                                    ui.selectable_value(&mut selected, v.to_string(), tr(&l, en, ar));
-                                }
-                            });
-                            if selected != now {
-                                self.s.f10_mut().insert(item.key.into(), selected);
+        // What does not work together, said here with its cure.
+        if self.nr_blocked() {
+            ui.add_enabled_ui(!running, |ui| {
+                ui.with_layout(egui::Layout::top_down(align), |ui| {
+                    card(ui, "", |ui| {
+                        ui.add(egui::Label::new(RichText::new(tr_wrap(&l, "⚠ DLSS 5 stays paused: this card runs it with frame generation at 2x at most.", "⚠ DLSS 5 متوقف: لا يعمل على بطاقتك مع توليد الإطارات إلا على 2x أو أقل.", 80)).color(Color32::from_rgb(255, 190, 90)).strong()));
+                        row(ui, &l, |ui| {
+                            if ui.button(tr(&l, "Frame generation to 2x", "اجعل توليد الإطارات 2x")).clicked() {
+                                self.s.f10_mut().insert("frame_generation".into(), "2x".into());
+                            }
+                            if ui.button(tr(&l, "Turn DLSS 5 off", "أوقف DLSS 5")).clicked() {
+                                self.s.f10_mut().insert("neural_rendering".into(), "default".into());
                             }
                         });
-                        // What the card allows, under the frame count: NVIDIA stops RTX 40 at 2x by
-                        // DLSS; more goes through MFG Unlocker (on by itself) or, in CNF, MVFG.
-                        if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
-                            let hint = if vodka {
-                                tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself.", "على بطاقات RTX 40 يقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا.", 90)
-                            } else {
-                                tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself, or choose MVFG as the generator (up to 6x).", "على بطاقات RTX 40 يقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا، أو اختر MVFG مولّدًا (حتى 6x).", 90)
-                            };
-                            desc_label(ui, &l, hint);
-                        }
+                    });
+                });
+            });
+            ui.add_space(6.0);
+        }
+        // Quick: the options most players change, in three cards.
+        const QUICK: [(&str, &str, &[&str]); 3] = [
+            ("Picture", "الصورة", &["resolution", "upscaler", "upscaler_mode", "neural_rendering", "neural_rendering_scale", "neural_rendering_strength", "first_person_fov"]),
+            ("Smoothness", "السلاسة", &["frame_rate", "frame_generation", "frame_generator", "frame_pacing", "reflex", "vsync"]),
+            ("Performance", "الأداء", &["texture_detail", "crowd_density", "traffic_density"]),
+        ];
+        if !self.all_graphics {
+            for (en, ar, keys) in QUICK {
+                ui.add_enabled_ui(!running, |ui| {
+                    ui.with_layout(egui::Layout::top_down(align), |ui| {
+                        card(ui, &tr(&l, en, ar), |ui| {
+                            for key in keys {
+                                if *key == "vsync" {
+                                    if vodka {
+                                        self.vsync_row(ui);
+                                    }
+                                } else if let Some(item) = items.iter().find(|i| i.key == *key) {
+                                    self.f10_row(ui, item);
+                                }
+                            }
+                        });
+                    });
+                });
+            }
+            let mut keys = vec![tr(&l, "F10 settings", "F10 الإعدادات"), tr(&l, "F9 performance panel", "F9 لوحة الأداء"), tr(&l, "F7 first person", "F7 منظور الشخص الأول")];
+            if self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
+                keys.push(tr(&l, "F4 cheats", "F4 الغش"));
+            }
+            ui.with_layout(egui::Layout::top_down(align), |ui| {
+                ui.label(RichText::new(tr(&l, "Keys in the game", "مفاتيح داخل اللعبة")).strong());
+                row_wrap(ui, &l, |ui| {
+                    for k in &keys {
+                        ui.label(RichText::new(k).color(Color32::GRAY));
+                        ui.add_space(10.0);
                     }
-                    ui.add_space(4.0);
-                    if ui.button(tr(&l, "Reset this page", "إعادة هذه الصفحة للافتراضي")).clicked() {
-                        for item in items.iter().filter(|i| in_page(i, open)) {
-                            self.s.f10_mut().remove(item.key);
-                        }
+                });
+            });
+        } else {
+            egui::Frame::none().fill(Color32::from_rgb(30, 21, 43)).rounding(8.0).stroke(Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102))).inner_margin(egui::Margin::symmetric(8.0, 5.0)).show(ui, |ui| {
+                // egui draws typed Arabic letter by letter from the left: shown joined, right to left.
+                let mut joined = |ui: &egui::Ui, t: &str, _wrap: f32| {
+                    let shown = if t.chars().any(|c| ('\u{600}'..='\u{6FF}').contains(&c)) { tr("ar", "", t) } else { t.to_owned() };
+                    ui.fonts(|f| f.layout_no_wrap(shown, egui::TextStyle::Body.resolve(ui.style()), ui.visuals().text_color()))
+                };
+                ui.add(egui::TextEdit::singleline(&mut self.option_find).layouter(&mut joined).hint_text(tr(&l, "🔍 Search the settings", "🔍 ابحث في الإعدادات")).horizontal_align(align).frame(false).desired_width(f32::INFINITY));
+            });
+            ui.add_space(6.0);
+            let find = search_text(&self.option_find);
+            if !find.is_empty() {
+                let found: Vec<&'static cnf_settings::CnfItem> = items.iter().filter(|i| [i.en, i.ar, i.key].iter().any(|t| search_text(t).contains(&find))).collect();
+                ui.add_enabled_ui(!running, |ui| {
+                    ui.with_layout(egui::Layout::top_down(align), |ui| {
+                        card(ui, "", |ui| {
+                            if found.is_empty() {
+                                ui.label(RichText::new(tr(&l, "No setting has that name.", "لا يوجد إعداد بهذا الاسم.")).color(Color32::GRAY));
+                            }
+                            for item in found {
+                                self.f10_option(ui, item);
+                            }
+                        });
+                    });
+                });
+            } else {
+                // DLSS 5 and HDR beside the picture's pages, the rest in their order.
+                for open in [0, 1, 8, 9, 2, 3, 4, 5, 6, 10, 7, CNF_SECTIONS.len()] {
+                    let of_page = |i: &&cnf_settings::CnfItem| i.section as usize == open;
+                    if open < CNF_SECTIONS.len() && !items.iter().any(|i| of_page(&i)) {
+                        continue;
                     }
-                } else {
+                    let (en, ar) = pages[open];
+                    ui.add_enabled_ui(!running, |ui| {
+                        ui.with_layout(egui::Layout::top_down(align), |ui| {
+                            let id = ui.make_persistent_id(("f10_section", open));
+                            let mut shown = ui.data_mut(|d| *d.get_persisted_mut_or(id, open == 0));
+                            if section_bar(ui, &l, &tr(&l, en, ar), shown).clicked() {
+                                shown = !shown;
+                                ui.data_mut(|d| d.insert_persisted(id, shown));
+                            }
+                            if !shown {
+                                return;
+                            }
+                            card(ui, "", |ui| {
+                                if open < CNF_SECTIONS.len() {
+                                    if (2..8).contains(&open) {
+                                        desc_label(ui, &l, tr_wrap(&l, &format!("The game's own settings, as {name} offers them (its \"untested\" pages): their effect on PC was not measured. Default: as the game has it."), &format!("إعدادات اللعبة نفسها كما يعرضها {name} (صفحاته «غير المختبرة»)، ولم يُقَس أثرها على الكمبيوتر. الافتراضي: كما في اللعبة."), 90));
+                                    }
+                                    for item in items.iter().filter(of_page) {
+                                        self.f10_row(ui, item);
+                                    }
+                                    if open == 1 && vodka {
+                                        self.vsync_row(ui);
+                                    }
+                                    ui.add_space(4.0);
+                                    if ui.button(tr(&l, "Reset this page", "إعادة هذه الصفحة للافتراضي")).clicked() {
+                                        for item in items.iter().filter(of_page) {
+                                            self.s.f10_mut().remove(item.key);
+                                        }
+                                    }
+                                } else {
                     desc_label(ui, &l, tr_wrap(&l, &format!("Settings {name} takes from Sunline (it has no F10 option for them)."), &format!("إعدادات يأخذها {name} من Sunline (لا خيار لها في F10)."), 90));
                     for item in GAME_ITEMS.iter().filter(|i| game_settings::from_sunline(vodka).contains(&i.var)) {
                         ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
@@ -1926,23 +2003,12 @@ impl App {
                             self.s.pending_game.insert(item.var.into());
                         }
                     }
+                                }
+                            });
+                        });
+                    });
                 }
-            };
-            if all {
-                let id = ui.make_persistent_id(("f10_section", open));
-                let mut shown = ui.data_mut(|d| *d.get_persisted_mut_or(id, open == 0));
-                if section_bar(ui, &l, &tr(&l, en, ar), shown).clicked() {
-                    shown = !shown;
-                    ui.data_mut(|d| d.insert_persisted(id, shown));
-                }
-                if shown {
-                    card(ui, "", |ui| page(ui));
-                }
-            } else {
-                card(ui, &tr(&l, en, ar), |ui| page(ui));
             }
-            });
-        });
         }
         ui.with_layout(egui::Layout::top_down(align), |ui| {
             if ui.add_enabled(!running, egui::Button::new(tr(&l, "Back to the defaults", "استعادة الافتراضي"))).clicked() {
@@ -1972,21 +2038,78 @@ impl App {
     }
 
     /// VSync: one switch, for the engine chosen.
-    fn vsync_card(&mut self, ui: &mut egui::Ui) {
-        let l = self.s.lang.clone();
-        if self.s.build == Build::Cnf {
-            return; // CNF has no VSync
+    /// DLSS 5 asked for with more frames than it runs with: on RTX 20 to 40 the engine pauses it
+    /// when DLSS makes 3x or 4x through MFG Unlocker.
+    fn nr_blocked(&self) -> bool {
+        let (_, chosen) = self.s.f10();
+        let is = |key: &str, any: &[&str]| any.contains(&cnf_settings::value(chosen, key));
+        is("neural_rendering", &["on"])
+            && is("frame_generation", &["3x", "4x"])
+            && is("frame_generator", &["default", "dlss"])
+            && self.s.gpu != Gpu::Amd
+            && !gpu_found().flatten().is_some_and(|(_, card)| card.contains("RTX 50"))
+    }
+
+    /// Whether an option does anything beside the others as chosen: one that does not is left out.
+    fn f10_applies(&self, key: &str) -> bool {
+        let (_, chosen) = self.s.f10();
+        let on = |key: &str| !matches!(cnf_settings::value(chosen, key), "default" | "off");
+        let nr = self.s.gpu != Gpu::Amd && on("neural_rendering");
+        match key {
+            "neural_rendering" | "reflex" | "ray_reconstruction" => self.s.gpu != Gpu::Amd,
+            // DLSS 5 turns DLSS upscaling on with it.
+            "upscaler_mode" | "upscaler_sharpening" | "upscaler_sharpener" => on("upscaler") || nr,
+            "scaling_mode" => !on("upscaler") && !nr,
+            "frame_generator" => on("frame_generation"),
+            "gamma" => !on("hdr"),
+            "motion_blur_limit" | "motion_blur_scale" => cnf_settings::value(chosen, "motion_blur") != "off",
+            k if k.starts_with("hdr_") => on("hdr"),
+            k if k.starts_with("neural_rendering_") => nr,
+            _ => true,
         }
-        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-            card(ui, &tr(&l, "VSync", "المزامنة الرأسية (VSync)"), |ui| {
-                row(ui, &l, |ui| {
-                    let mut on = self.s.vsync;
-                    if toggle(ui, &mut on).changed() {
-                        self.s.vsync = on;
-                    }
-                    ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
-                });
+    }
+
+    /// An option on its page: left out while it does nothing.
+    fn f10_row(&mut self, ui: &mut egui::Ui, item: &'static cnf_settings::CnfItem) {
+        if self.f10_applies(item.key) {
+            self.f10_option(ui, item);
+        }
+    }
+
+    /// One option of the engine's menu: its name and its choices.
+    fn f10_option(&mut self, ui: &mut egui::Ui, item: &'static cnf_settings::CnfItem) {
+        let l = self.s.lang.clone();
+        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
+            let now = cnf_settings::value(self.s.f10().1, item.key).to_owned();
+            opt_label(ui, opt_name(&l, item.en, item.ar, now != item.values[0].0))
+                .on_hover_text(tr_wrap(&l, item.desc_en, item.desc_ar, 46));
+            let mut selected = now.clone();
+            let shown = item.values.iter().find(|(v, _, _)| *v == now).map(|(_, en, ar)| tr(&l, en, ar)).unwrap_or_else(|| now.clone());
+            egui::ComboBox::from_id_salt(item.key).width(245.0).selected_text(shown).show_ui(ui, |ui| {
+                for (v, en, ar) in item.values {
+                    ui.selectable_value(&mut selected, v.to_string(), tr(&l, en, ar));
+                }
             });
+            if selected != now {
+                self.s.f10_mut().insert(item.key.into(), selected);
+            }
+        });
+        // What the card allows, under the frame count: NVIDIA stops RTX 40 at 2x by DLSS; more
+        // goes through MFG Unlocker (on by itself).
+        if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
+            desc_label(ui, &l, tr_wrap(&l, "On an RTX 40 card DLSS makes at most 2x; 3x and more turn MFG Unlocker on by itself.", "على بطاقات RTX 40 يقف DLSS عند 2x، واختيار 3x أو أكثر يشغّل MFG Unlocker تلقائيًا.", 90));
+        }
+    }
+
+    /// VSync, as a row among the engine's options.
+    fn vsync_row(&mut self, ui: &mut egui::Ui) {
+        let l = self.s.lang.clone();
+        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
+            opt_label(ui, opt_name(&l, "VSync", "المزامنة الرأسية (VSync)", self.s.vsync))
+                .on_hover_text(tr_wrap(&l, "Shows whole frames in step with the screen: no tearing, a little more input delay.", "تعرض الإطارات كاملة مع تحديث الشاشة: بلا تقطّع في الصورة، مع تأخير بسيط في الاستجابة.", 46));
+            toggle(ui, &mut self.s.vsync);
         });
     }
 
@@ -2112,7 +2235,7 @@ impl App {
         });
         ui.add_space(6.0);
         ui.add_enabled_ui(!running, |ui| self.preset_bar(ui));
-        ui.add_enabled_ui(!running, |ui| self.vsync_card(ui));
+        ui.add_enabled_ui(!running, |ui| card(ui, "", |ui| self.vsync_row(ui)));
         let sections: Vec<(&str, &str, Vec<&game_settings::GameItem>)> = if self.all_graphics {
             sections
         } else {
@@ -3744,6 +3867,22 @@ fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
             add(ui);
         });
     ui.add_space(4.0);
+}
+
+/// Text as the search compares it: small letters, and Arabic without its marks and with one form
+/// of alef, yaa and taa marbuta.
+fn search_text(t: &str) -> String {
+    t.trim()
+        .to_lowercase()
+        .chars()
+        .filter(|c| !matches!(c, '\u{64B}'..='\u{652}' | '\u{640}' | '\u{200E}' | '\u{200F}'))
+        .map(|c| match c {
+            'أ' | 'إ' | 'آ' => 'ا',
+            'ى' => 'ي',
+            'ة' => 'ه',
+            c => c,
+        })
+        .collect()
 }
 
 /// An option's name; a changed one (not the default) gets a dot and a warm colour.
