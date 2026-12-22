@@ -346,6 +346,16 @@ impl Preset {
     /// Lightest to heaviest: the slider's stops.
     const ALL: [Preset; 4] = [Preset::Performance, Preset::SeriesS, Preset::SeriesX, Preset::High];
 
+    /// A few words on it, for its tile.
+    fn short(self) -> (&'static str, &'static str) {
+        match self {
+            Preset::Performance => ("The lightest, for 6-8 GB", "الأخف، لكروت 6 إلى 8GB"),
+            Preset::SeriesS => ("1080p, no ray tracing", "1080p بدون تتبع أشعة"),
+            Preset::SeriesX => ("Your screen's size", "بدقة شاشتك"),
+            Preset::High => ("Above the console", "أعلى من الجهاز، والأثقل"),
+        }
+    }
+
     /// Name and description (English, Arabic).
     fn text(self) -> (&'static str, &'static str, &'static str, &'static str) {
         match self {
@@ -906,6 +916,8 @@ struct App {
     /// The open page of the graphics settings (`game_settings::SECTIONS`).
     /// The graphics page shows every F1 page (folded) instead of the quick options.
     all_graphics: bool,
+    /// The section open in All settings.
+    graphics_page: usize,
     /// The search over all the engine's settings.
     option_find: String,
     /// When CNF's settings.ini was last read (F10 writes it while the game runs).
@@ -975,6 +987,7 @@ impl App {
             voice_looked: false,
             arabic_asked: false,
             all_graphics: false,
+            graphics_page: 0,
             option_find: String::new(),
             cnf_seen: None,
             vodka_seen: None,
@@ -2018,9 +2031,7 @@ impl App {
     /// (and read back from it at start, so a change made in F1 shows here too).
     /// The graphics pages for CNF: its F10 menu, and the Darner settings it takes by switches.
     fn cnf_card(&mut self, ui: &mut egui::Ui, running: bool) {
-        use cnf_settings::CNF_SECTIONS;
         let l = self.s.lang.clone();
-        let vodka = self.s.build.is_vodka();
         let items = self.s.f10().0;
         self.adopt_f10();
         if self.s.f10().1.is_empty() {
@@ -2030,20 +2041,11 @@ impl App {
                 }
             }
         }
-        let align = if l == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
-        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
-        ui.with_layout(egui::Layout::top_down(align), |ui| {
+        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
             page_title(ui, tr(&l, "Graphics and performance", "الرسوم والأداء"), None);
             if running {
                 ui.label(RichText::new(tr(&l, "The game is running: change these from F10 inside the game. Here they unlock when the game closes.", "اللعبة تعمل الآن: غيّر الإعدادات من قائمة F10 داخل اللعبة، وستُتاح هنا بعد إغلاقها.")).color(Color32::from_rgb(230, 170, 60)));
-            } else {
             }
-        });
-        ui.add_space(6.0);
-        let mut pages: Vec<(&str, &str)> = CNF_SECTIONS.to_vec();
-        pages.push(("More settings", "إعدادات إضافية"));
-        // Quick: the picture and frame generation pages. All settings: every page, folded.
-        ui.with_layout(egui::Layout::top_down(align), |ui| {
             row(ui, &l, |ui| {
                 let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                 if chip(ui, tr(&l, "Quick", "سريعة"), !self.all_graphics, half).clicked() {
@@ -2053,187 +2055,212 @@ impl App {
                     self.all_graphics = true;
                 }
             });
-        });
-        if vodka && l == "ar" {
-            ui.add_space(4.0);
+            ui.add_space(8.0);
+            self.s.track_custom();
             ui.add_enabled_ui(!running, |ui| {
+                if !self.all_graphics {
+                    self.preset_tiles(ui);
+                }
+                self.dlss5_warning(ui);
+                if self.all_graphics {
+                    self.all_options(ui, items);
+                } else {
+                    self.quick_options(ui, items);
+                }
+                ui.add_space(8.0);
                 row(ui, &l, |ui| {
-                    toggle(ui, &mut self.s.overlay_arabic);
-                    ui.label(RichText::new(tr(&l, "The F10 and F9 menus in the game in Arabic", "قوائم F10 وF9 داخل اللعبة بالعربية")).color(TEXT));
+                    if quiet_button(ui, tr(&l, "Put every setting back to the original", "إعادة كل الإعدادات إلى الأصلي"), 36.0).clicked() {
+                        self.s.f10_mut().clear();
+                    }
                 });
             });
+        });
+    }
+
+    /// What does not work together, said with its cure.
+    fn dlss5_warning(&mut self, ui: &mut egui::Ui) {
+        if !self.s.nr_risky() {
+            return;
         }
+        let l = self.s.lang.clone();
+        let old = gpu_found().flatten().is_some_and(|(_, card)| card.contains("RTX 20") || card.contains("RTX 30"));
+        egui::Frame::none().fill(Color32::from_rgb(56, 38, 34)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(150, 104, 60))).rounding(14.0).inner_margin(egui::Margin::symmetric(18.0, 12.0)).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.label(bold(tr(&l, "DLSS 5 with this frame generation is not official on your card", "DLSS 5 مع هذا التوليد غير رسمي على كرتك"), 15.5).color(Color32::from_rgb(255, 190, 90)));
+            ui.label(RichText::new(tr(&l, "The game or the PC may freeze. If it does, pick one of these:", "قد تتجمد اللعبة أو الجهاز. إذا حدث ذلك فاختر أحد الحلّين:")).size(14.0).color(TEXT));
+            row(ui, &l, |ui| {
+                let safe = if old { tr(&l, "Frame generation to FSR 2x", "اجعل التوليد FSR 2x") } else { tr(&l, "Frame generation to 2x", "اجعل التوليد 2x") };
+                if ui.button(safe).clicked() {
+                    self.s.f10_mut().insert("frame_generation".into(), "2x".into());
+                    if old {
+                        self.s.f10_mut().insert("frame_generator".into(), "fsr".into());
+                    }
+                }
+                if ui.button(tr(&l, "Turn DLSS 5 off", "أوقف DLSS 5")).clicked() {
+                    self.s.f10_mut().insert("neural_rendering".into(), "default".into());
+                }
+            });
+        });
         ui.add_space(6.0);
-        ui.add_enabled_ui(!running, |ui| self.preset_bar(ui));
-        if vodka && self.s.gpu == Gpu::Amd {
-            ui.add_enabled_ui(!running, |ui| self.amd_water_card(ui));
-        }
-        // What does not work together, said here with its cure.
-        if self.s.nr_risky() {
-            ui.add_enabled_ui(!running, |ui| {
-                ui.with_layout(egui::Layout::top_down(align), |ui| {
-                    card(ui, "", |ui| {
-                        let old = gpu_found().flatten().is_some_and(|(_, card)| card.contains("RTX 20") || card.contains("RTX 30"));
-                        ui.add(egui::Label::new(RichText::new(tr_wrap(&l, "⚠ DLSS 5 with this frame generation is not official on this card. The screen may freeze, or the game or the PC may stop.", "⚠ تشغيل DLSS 5 مع توليد الإطارات هذا غير رسمي على كرتك. قد تتجمد الشاشة، أو تتوقف اللعبة أو الجهاز.", 80)).color(Color32::from_rgb(255, 190, 90)).strong()));
-                        desc_label(ui, &l, tr_wrap(&l, "There is no fix for it yet. If it happens, pick one of the safe choices:", "لا يوجد إصلاح لهذه المشكلة حتى الآن. إذا واجهتها فاختر أحد الخيارين الآمنين:", 90));
-                        row(ui, &l, |ui| {
-                            let safe = if old { tr(&l, "Frame generation to FSR 2x", "اجعل توليد الإطارات FSR 2x") } else { tr(&l, "Frame generation to 2x", "اجعل توليد الإطارات 2x") };
-                            if ui.button(safe).clicked() {
-                                self.s.f10_mut().insert("frame_generation".into(), "2x".into());
-                                if old {
-                                    self.s.f10_mut().insert("frame_generator".into(), "fsr".into());
-                                }
-                            }
-                            if ui.button(tr(&l, "Turn DLSS 5 off", "أوقف DLSS 5")).clicked() {
-                                self.s.f10_mut().insert("neural_rendering".into(), "default".into());
-                            }
-                        });
-                    });
-                });
-            });
-            ui.add_space(6.0);
-        }
-        // Quick: the options most players change, in three cards.
-        const QUICK: [(&str, &str, &[&str]); 3] = [
-            ("Picture", "الصورة", &["resolution", "upscaler", "upscaler_mode", "neural_rendering", "neural_rendering_scale", "neural_rendering_strength", "first_person_fov"]),
-            ("Smoothness", "السلاسة", &["frame_rate", "frame_generation", "frame_generator", "frame_pacing", "reflex", "vsync"]),
-            ("Performance", "الأداء", &["texture_detail", "crowd_density", "traffic_density"]),
+    }
+
+    /// Quick: what most players change, in groups, each choice one press away.
+    fn quick_options(&mut self, ui: &mut egui::Ui, items: &'static [cnf_settings::CnfItem]) {
+        let l = self.s.lang.clone();
+        let vodka = self.s.build.is_vodka();
+        const QUICK: [(Icon, &str, &str, &[&str]); 4] = [
+            (Icon::Screen, "Picture", "الصورة", &["resolution", "upscaler", "upscaler_mode", "ray_tracing"]),
+            (Icon::Gauge, "Smoothness", "السلاسة", &["frame_generation", "frame_generator", "frame_rate", "vsync", "reflex"]),
+            (Icon::Bolt, "DLSS 5", "DLSS 5", &["neural_rendering", "neural_rendering_scale", "neural_rendering_strength"]),
+            (Icon::Chip, "Lighter on the PC", "تخفيف الحمل على الجهاز", &["texture_detail", "draw_scale", "crowd_density", "traffic_density"]),
         ];
-        if !self.all_graphics {
-            for (en, ar, keys) in QUICK {
-                ui.add_enabled_ui(!running, |ui| {
-                    ui.with_layout(egui::Layout::top_down(align), |ui| {
-                        card(ui, &tr(&l, en, ar), |ui| {
-                            for key in keys {
-                                if *key == "vsync" {
-                                    if vodka {
-                                        self.vsync_row(ui);
-                                    }
-                                } else if let Some(item) = items.iter().find(|i| i.key == *key) {
-                                    self.f10_row(ui, item);
-                                }
-                            }
-                        });
-                    });
-                });
+        for (icon, en, ar, keys) in QUICK {
+            if !keys.iter().any(|k| *k == "ray_tracing" || self.f10_applies(k)) {
+                continue;
             }
-            let mut keys = vec![tr(&l, "F10 settings", "F10 الإعدادات"), tr(&l, "F9 performance panel", "F9 لوحة الأداء"), tr(&l, "F7 first person", "F7 منظور الشخص الأول")];
-            if self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
-                keys.push(tr(&l, "F4 cheats", "F4 الغش"));
-            }
-            ui.with_layout(egui::Layout::top_down(align), |ui| {
-                ui.label(bold(tr(&l, "Keys in the game", "مفاتيح داخل اللعبة"), 15.0));
-                row_wrap(ui, &l, |ui| {
-                    for k in &keys {
-                        ui.label(RichText::new(k).color(Color32::GRAY));
-                        ui.add_space(10.0);
-                    }
-                });
-            });
-        } else {
-            egui::Frame::none().fill(Color32::from_rgb(30, 21, 43)).rounding(8.0).stroke(Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102))).inner_margin(egui::Margin::symmetric(8.0, 5.0)).show(ui, |ui| {
-                // egui draws typed Arabic letter by letter from the left: shown joined, right to left.
-                let mut joined = |ui: &egui::Ui, t: &str, _wrap: f32| {
-                    let shown = typed_text(t);
-                    ui.fonts(|f| f.layout_no_wrap(shown, egui::TextStyle::Body.resolve(ui.style()), ui.visuals().text_color()))
-                };
-                ui.add(egui::TextEdit::singleline(&mut self.option_find).layouter(&mut joined).hint_text(tr(&l, "🔍 Search the settings", "🔍 ابحث في الإعدادات")).horizontal_align(align).frame(false).desired_width(f32::INFINITY));
-            });
-            ui.add_space(6.0);
-            let find = search_text(&self.option_find);
-            if !find.is_empty() {
-                let found: Vec<&'static cnf_settings::CnfItem> = items.iter().filter(|i| [i.en, i.ar, i.key].iter().any(|t| search_text(t).contains(&find))).collect();
-                ui.add_enabled_ui(!running, |ui| {
-                    ui.with_layout(egui::Layout::top_down(align), |ui| {
-                        card(ui, "", |ui| {
-                            if found.is_empty() {
-                                ui.label(RichText::new(tr(&l, "No setting has that name.", "لا يوجد إعداد بهذا الاسم.")).color(Color32::GRAY));
+            group_card(ui, &l, icon, tr(&l, en, ar), (0, 0), 0.0, |ui| {
+                for key in keys {
+                    match *key {
+                        "vsync" if vodka => self.vsync_row(ui),
+                        "ray_tracing" => self.rtx_row(ui),
+                        key => {
+                            if let Some(item) = items.iter().find(|i| i.key == key) {
+                                self.f10_row(ui, item);
                             }
-                            for item in found {
-                                self.f10_option(ui, item);
-                            }
-                        });
-                    });
-                });
-            } else {
-                // DLSS 5 and HDR beside the picture's pages, the rest in their order.
-                for open in [0, 1, 8, 9, 2, 3, 4, 5, 6, 10, 7, CNF_SECTIONS.len()] {
-                    let of_page = |i: &&cnf_settings::CnfItem| i.section as usize == open;
-                    if open < CNF_SECTIONS.len() && !items.iter().any(|i| of_page(&i)) {
-                        continue;
-                    }
-                    let (en, ar) = pages[open];
-                    ui.add_enabled_ui(!running, |ui| {
-                        ui.with_layout(egui::Layout::top_down(align), |ui| {
-                            let id = ui.make_persistent_id(("f10_section", open));
-                            let mut shown = ui.data_mut(|d| *d.get_persisted_mut_or(id, open == 0));
-                            if section_bar(ui, &l, &tr(&l, en, ar), shown).clicked() {
-                                shown = !shown;
-                                ui.data_mut(|d| d.insert_persisted(id, shown));
-                            }
-                            if !shown {
-                                return;
-                            }
-                            card(ui, "", |ui| {
-                                if open < CNF_SECTIONS.len() {
-                                    if (2..8).contains(&open) {
-                                        desc_label(ui, &l, tr(&l, "The game's own options; their effect on PC was not measured.", "خيارات اللعبة نفسها، ولم يُقَس أثرها على الكمبيوتر."));
-                                    }
-                                    for item in items.iter().filter(of_page) {
-                                        self.f10_row(ui, item);
-                                    }
-                                    if open == 1 && vodka {
-                                        self.vsync_row(ui);
-                                    }
-                                    ui.add_space(4.0);
-                                    if ui.button(tr(&l, "Reset this page", "إعادة هذه الصفحة للافتراضي")).clicked() {
-                                        for item in items.iter().filter(of_page) {
-                                            self.s.f10_mut().remove(item.key);
-                                        }
-                                    }
-                                } else {
-                    for item in GAME_ITEMS.iter().filter(|i| game_settings::from_sunline(vodka).contains(&i.var)) {
-                        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), dir, |ui| {
-                            let now = self.s.game_value(item.var);
-                            opt_label(ui, opt_name(&l, item.en, item.ar, now != item.values[0].0))
-                                .on_hover_text(tr_wrap(&l, item.desc_en, item.desc_ar, 46));
-                            let mut selected = now.clone();
-                            let shown = item.values.iter().find(|(v, _, _)| *v == now).map(|(_, en, ar)| tr(&l, en, ar)).unwrap_or_else(|| now.clone());
-                            egui::ComboBox::from_id_salt(("cnf", item.var)).width(245.0).selected_text(shown).show_ui(ui, |ui| {
-                                for (v, en, ar) in item.values {
-                                    ui.selectable_value(&mut selected, v.to_string(), tr(&l, en, ar));
-                                }
-                            });
-                            if selected != now {
-                                self.s.game.insert(item.var.into(), selected);
-                                self.s.pending_game.insert(item.var.into());
-                            }
-                        });
-                    }
-                    ui.add_space(4.0);
-                    if ui.button(tr(&l, "Reset this page", "إعادة هذه الصفحة للافتراضي")).clicked() {
-                        for item in GAME_ITEMS.iter().filter(|i| game_settings::from_sunline(vodka).contains(&i.var)) {
-                            self.s.game.insert(item.var.into(), item.values[0].0.into());
-                            self.s.pending_game.insert(item.var.into());
                         }
                     }
-                                }
-                            });
-                        });
-                    });
                 }
-            }
+            });
+            ui.add_space(4.0);
         }
-        ui.with_layout(egui::Layout::top_down(align), |ui| {
-            if ui.add_enabled(!running, egui::Button::new(tr(&l, "Back to the defaults", "استعادة الافتراضي"))).clicked() {
-                self.s.f10_mut().clear();
+        if vodka && self.s.gpu == Gpu::Amd {
+            self.amd_water_card(ui);
+        }
+        group_card(ui, &l, Icon::Keyboard, tr(&l, "In the game", "داخل اللعبة"), (0, 0), 0.0, |ui| {
+            ui.add_space(4.0);
+            let mut keys = vec![("F10", "Settings", "الإعدادات"), ("F9", "Performance panel", "لوحة الأداء"), ("F7", "First person", "منظور الشخص الأول")];
+            if self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
+                keys.push(("F4", "Cheats", "الغش"));
+            }
+            row_wrap(ui, &l, |ui| {
+                for (key, en, ar) in keys {
+                    keycap(ui, key);
+                    ui.label(RichText::new(tr(&l, en, ar)).size(14.0).color(TEXT));
+                    ui.add_space(14.0);
+                }
+            });
+            if vodka && l == "ar" {
+                opt_row(ui, &l, opt_name(&l, "", "قائمتا F10 وF9 بالعربية", false), String::new(), |ui| {
+                    toggle(ui, &mut self.s.overlay_arabic);
+                });
             }
         });
     }
 
-    /// The ready sets at the top of the graphics page: a slider from the lightest to the
-    /// heaviest (★ over the one for this PC), "Custom" beside it for the player's own choices,
-    /// the ray tracing switch, and one line on the chosen set.
+    /// All settings: the sections on the reading side, the chosen one's options beside them; a search over all of them.
+    fn all_options(&mut self, ui: &mut egui::Ui, items: &'static [cnf_settings::CnfItem]) {
+        let l = self.s.lang.clone();
+        let vodka = self.s.build.is_vodka();
+        let button = (!self.option_find.is_empty()).then(|| tr(&l, "Clear", "مسح"));
+        if field(ui, &l, "", &mut self.option_find, &tr(&l, "Search the settings", "ابحث في الإعدادات"), false, button).1 {
+            self.option_find.clear();
+        }
+        ui.add_space(4.0);
+        let find = search_text(&self.option_find);
+        if !find.is_empty() {
+            let has = |names: &[&str]| names.iter().any(|t| search_text(t).contains(&find));
+            card(ui, "", |ui| {
+                let mut any = false;
+                if has(&["ray tracing", "rtx", "تتبع الأشعة"]) {
+                    self.rtx_row(ui);
+                    any = true;
+                }
+                if vodka && has(&["vsync", "المزامنة الرأسية"]) {
+                    self.vsync_row(ui);
+                    any = true;
+                }
+                for item in items.iter().filter(|i| !DEAD_OPTIONS.contains(&i.key) && has(&[i.en, i.ar, i.key, GRAPHICS_PAGES[graphics_page(i)].1, GRAPHICS_PAGES[graphics_page(i)].2])) {
+                    self.f10_option(ui, item, true);
+                    any = true;
+                }
+                if !any {
+                    ui.label(RichText::new(tr(&l, "No setting has that name.", "لا يوجد إعداد بهذا الاسم.")).color(QUIET));
+                }
+            });
+            return;
+        }
+        let shown: Vec<usize> = (0..GRAPHICS_PAGES.len()).filter(|p| *p == ADVANCED_PAGE || items.iter().any(|i| graphics_page(i) == *p && self.f10_applies(i.key))).collect();
+        if !shown.contains(&self.graphics_page) {
+            self.graphics_page = shown[0];
+        }
+        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            let list = 206.0;
+            let rest = ui.available_width() - list - 12.0;
+            ui.allocate_ui_with_layout(egui::vec2(list, 0.0), egui::Layout::top_down(text_align(&l)), |ui| {
+                ui.set_width(list);
+                egui::Frame::none().fill(SUNSET_PANEL).rounding(14.0).inner_margin(egui::Margin::same(8.0)).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    for p in shown {
+                        let (icon, en, ar) = GRAPHICS_PAGES[p];
+                        if nav_item(ui, self.graphics_page == p, icon, tr(&l, en, ar)).clicked() {
+                            self.graphics_page = p;
+                        }
+                    }
+                });
+            });
+            ui.allocate_ui_with_layout(egui::vec2(rest, 0.0), egui::Layout::top_down(text_align(&l)), |ui| {
+                ui.set_width(rest);
+                let page = self.graphics_page;
+                let (icon, en, ar) = GRAPHICS_PAGES[page];
+                group_card(ui, &l, icon, tr(&l, en, ar), (0, 0), 0.0, |ui| self.options_page(ui, items, page));
+            });
+        });
+    }
+
+    /// One section's options, and putting them back when one was changed.
+    fn options_page(&mut self, ui: &mut egui::Ui, items: &'static [cnf_settings::CnfItem], page: usize) {
+        let l = self.s.lang.clone();
+        let vodka = self.s.build.is_vodka();
+        // The console's own options, whose effect on a PC nobody measured.
+        if items.iter().any(|i| graphics_page(i) == page && matches!(i.section, 3..=7)) {
+            desc_label(ui, &l, tr(&l, "The game's own options; their effect on PC was not measured.", "خيارات اللعبة نفسها، ولم يُقَس أثرها على الكمبيوتر."));
+        }
+        for item in items.iter().filter(|i| graphics_page(i) == page) {
+            self.f10_row(ui, item);
+            match item.key {
+                "upscaler_sharpener" => self.rtx_row(ui),
+                "frame_rate" if vodka => self.vsync_row(ui),
+                _ => {}
+            }
+        }
+        let sunline: Vec<&'static game_settings::GameItem> = GAME_ITEMS.iter().filter(|i| game_settings::from_sunline(vodka).contains(&i.var) && page == if matches!(i.var, "VICTORY_CONTROLS" | "VICTORY_MNK" | "VICTORY_VEHICLE_AUTO_CENTER") { 11 } else { ADVANCED_PAGE }).collect();
+        for item in &sunline {
+            let now = self.s.game_value(item.var);
+            if let Some(v) = choice_row(ui, &l, item.var, (item.en, item.ar), tr_wrap(&l, item.desc_en, item.desc_ar, 60), item.values, &now) {
+                self.s.game.insert(item.var.into(), v.into());
+                self.s.pending_game.insert(item.var.into());
+            }
+        }
+        let changed = items.iter().any(|i| graphics_page(i) == page && cnf_settings::value(self.s.f10().1, i.key) != "default")
+            || sunline.iter().any(|i| self.s.game_value(i.var) != i.values[0].0);
+        if changed {
+            ui.add_space(6.0);
+            row(ui, &l, |ui| {
+                if ui.button(tr(&l, "Put this section back to the original", "إعادة هذا القسم إلى الأصلي")).clicked() {
+                    for item in items.iter().filter(|i| graphics_page(i) == page) {
+                        self.s.f10_mut().remove(item.key);
+                    }
+                    for item in sunline {
+                        self.s.game.insert(item.var.into(), item.values[0].0.into());
+                        self.s.pending_game.insert(item.var.into());
+                    }
+                }
+            });
+        }
+    }
+
     /// AMD in Vodka 2.0: the sea's black or pixelated blocks.
     fn amd_water_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
@@ -2257,6 +2284,7 @@ impl App {
         let on = |key: &str| !matches!(cnf_settings::value(chosen, key), "default" | "off");
         let nr = self.s.gpu != Gpu::Amd && on("neural_rendering");
         match key {
+            k if DEAD_OPTIONS.contains(&k) => false,
             "neural_rendering" | "reflex" | "ray_reconstruction" => self.s.gpu != Gpu::Amd,
             // DLSS 5 turns DLSS upscaling on with it.
             "upscaler_mode" | "upscaler_sharpening" | "upscaler_sharpener" => on("upscaler") || nr,
@@ -2273,31 +2301,47 @@ impl App {
     /// An option on its page: left out while it does nothing.
     fn f10_row(&mut self, ui: &mut egui::Ui, item: &'static cnf_settings::CnfItem) {
         if self.f10_applies(item.key) {
-            self.f10_option(ui, item);
+            self.f10_option(ui, item, false);
         }
     }
 
     /// One option of the engine's menu: its name, and its choices on the far side.
-    fn f10_option(&mut self, ui: &mut egui::Ui, item: &'static cnf_settings::CnfItem) {
+    fn f10_option(&mut self, ui: &mut egui::Ui, item: &'static cnf_settings::CnfItem, found: bool) {
         let l = self.s.lang.clone();
         let now = cnf_settings::value(self.s.f10().1, item.key).to_owned();
-        let mut selected = now.clone();
-        let shown = item.values.iter().find(|(v, _, _)| *v == now).map(|(_, en, ar)| tr(&l, en, ar)).unwrap_or_else(|| now.clone());
         let (en, ar) = cnf_settings::brief(item.key, item.desc_en, item.desc_ar);
         let mut meaning = tr_wrap(&l, en, ar, 60);
         // What the card allows: NVIDIA stops RTX 40 at 2x by DLSS; more goes through MFG Unlocker (on by itself).
         if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
             meaning = format!("{meaning}\n{}", tr(&l, "On RTX 40, 3x and more use MFG Unlocker.", "على RTX 40، يعمل 3x وما فوقه عبر MFG Unlocker."));
         }
-        opt_row(ui, &l, opt_name(&l, item.en, item.ar, now != item.values[0].0), meaning, |ui| {
-            egui::ComboBox::from_id_salt(item.key).width(210.0).selected_text(shown).show_ui(ui, |ui| {
-                for (v, en, ar) in item.values {
-                    ui.selectable_value(&mut selected, v.to_string(), tr(&l, en, ar));
-                }
-            });
+        // Found by the search, a name that leans on its section is said with it.
+        let page = GRAPHICS_PAGES[graphics_page(item)];
+        let (mut en, mut ar) = (item.en.to_owned(), item.ar.to_owned());
+        if found && matches!(graphics_page(item), 2 | 3 | 9) && !item.ar.contains(GRAPHICS_PAGES[graphics_page(item)].2) && item.key != "neural_rendering" && item.key != "hdr" {
+            (en, ar) = (format!("{}: {en}", page.1), format!("{}: {ar}", page.2));
+        }
+        if let Some(v) = choice_row(ui, &l, item.key, (&en, &ar), meaning, item.values, &now) {
+            self.s.f10_mut().insert(item.key.into(), v.into());
+        }
+    }
+
+    /// Ray tracing, as a row among the engine's options.
+    fn rtx_row(&mut self, ui: &mut egui::Ui) {
+        let l = self.s.lang.clone();
+        let mut on = self.s.rtx;
+        let about = tr_wrap(&l, "More lifelike light, shadows and reflections, at fewer frames.", "إضاءة وظلال وانعكاسات أقرب للواقع، لكن بإطارات أقل.", 60);
+        opt_row(ui, &l, opt_name(&l, "Ray tracing", "تتبع الأشعة (Ray Tracing)", false), about, |ui| {
+            toggle(ui, &mut on);
         });
-        if selected != now {
-            self.s.f10_mut().insert(item.key.into(), selected);
+        if on != self.s.rtx {
+            self.s.rtx = on;
+            self.s.apply_rtx();
+            self.s.sync_game();
+            // The switch is part of the preset, not a change of the player's own.
+            if self.s.preset.is_some() {
+                self.s.preset_values = Some(self.s.current_values());
+            }
         }
     }
 
@@ -2305,54 +2349,40 @@ impl App {
     fn vsync_row(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
         let about = tr_wrap(&l, "Shows whole frames in step with the screen: no tearing, a little more input delay.", "تعرض الإطارات كاملة مع تحديث الشاشة: بلا تقطّع في الصورة، مع تأخير بسيط في الاستجابة.", 46);
-        opt_row(ui, &l, opt_name(&l, "VSync", "المزامنة الرأسية (VSync)", self.s.vsync), about, |ui| {
+        opt_row(ui, &l, opt_name(&l, "VSync", "المزامنة الرأسية (VSync)", false), about, |ui| {
             toggle(ui, &mut self.s.vsync);
         });
     }
 
-    fn preset_bar(&mut self, ui: &mut egui::Ui) {
+    /// The ready sets as tiles, from the lightest to the heaviest, the one for this PC marked; then the PC's line,
+    /// and the way back to the player's own choices.
+    fn preset_tiles(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        self.s.track_custom();
         let best = Preset::for_this_pc_ready();
         let mut chosen = None;
-        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-            ui.label(bold(tr(&l, "Presets", "إعدادات جاهزة"), 17.0));
-            row_wrap(ui, &l, |ui| {
-                if let Some(p) = preset_slider(ui, &l, self.s.preset, best) {
+        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            let width = (ui.available_width() - 30.0) / 4.0;
+            for p in Preset::ALL {
+                let (en, ar, den, dar) = p.text();
+                let (sen, sar) = p.short();
+                if preset_tile(ui, &l, width, tr(&l, en, ar), tr(&l, sen, sar), self.s.preset == Some(p), best == Some(p)).on_hover_ui(|ui| tip(ui, &l, tr_wrap(&l, den, dar, 70))).clicked() {
                     chosen = Some(p);
                 }
-                ui.add_space(8.0);
-                let custom = self.s.preset.is_none();
-                let label = tr(&l, if custom { "✔ Custom" } else { "Custom" }, if custom { "مخصص ✔" } else { "مخصص" });
-                let hover = tr(&l, "Your own choices: kept as you change them, and put back here after trying a preset.", "إعداداتك الخاصة: تُحفظ أثناء التعديل، وتعود إليها من هنا بعد تجربة إعداد جاهز.");
-                if ui.add_enabled(custom || self.s.custom.is_some(), |ui: &mut egui::Ui| chip(ui, label, custom, 92.0)).on_hover_text(hover).clicked() && !custom {
+            }
+        });
+        row(ui, &l, |ui| {
+            if self.s.preset.is_none() {
+                ui.label(bold(tr(&l, "Now: your own choices", "الآن: إعداداتك الخاصة"), 14.5).color(SUNSET_PEACH));
+                ui.label(RichText::new("·").color(QUIET));
+            } else if self.s.custom.is_some() {
+                if ui.button(tr(&l, "Back to my own choices", "ارجع إلى إعداداتي الخاصة")).clicked() {
                     self.s.load_custom();
                 }
-                let rtx = self.s.rtx;
-                let label = tr(&l, if rtx { "RTX On" } else { "RTX Off" }, if rtx { "تتبع الأشعة ✔" } else { "تتبع الأشعة" });
-                if chip(ui, label, rtx, 92.0)
-                    .on_hover_text(tr(&l, "Ray tracing in every engine. Series S turns it off, the other presets turn it on; you can still change it here.", "تتبع الأشعة في كل المحركات. يعطّله إعداد Series S وتشغّله بقية الإعدادات، ويمكنك تغييره من هنا."))
-                    .clicked()
-                {
-                    self.s.rtx = !rtx;
-                    self.s.apply_rtx();
-                    self.s.sync_game();
-                    // The switch is part of the preset, not a change of the player's own.
-                    if self.s.preset.is_some() {
-                        self.s.preset_values = Some(self.s.current_values());
-                    }
-                }
-            });
-            // One line on the chosen set.
-            let line = match self.s.preset {
-                Some(p) => {
-                    let (_, _, den, dar) = p.text();
-                    tr_wrap(&l, den, dar, 90)
-                }
-                None => tr_wrap(&l, "Custom: your own choices. Move the slider to try a preset; \"Custom\" brings yours back.", "مخصص: إعداداتك الخاصة. حرّك المؤشر لتجربة إعداد جاهز، وزر \"مخصص\" يعيد إعداداتك.", 90),
-            };
-            desc_label(ui, &l, line);
-            ui.label(RichText::new(hardware_line(&l)).small().color(Color32::GRAY));
+                ui.label(RichText::new("·").color(QUIET));
+            }
+            ui.label(RichText::new(hardware_line(&l)).size(13.5).color(QUIET));
         });
         if let Some(p) = chosen {
             self.s.apply_preset(p);
@@ -2430,7 +2460,8 @@ impl App {
             });
         });
         ui.add_space(6.0);
-        ui.add_enabled_ui(!running, |ui| self.preset_bar(ui));
+        self.s.track_custom();
+        ui.add_enabled_ui(!running, |ui| self.preset_tiles(ui));
         ui.add_enabled_ui(!running, |ui| card(ui, "", |ui| self.vsync_row(ui)));
         let sections: Vec<(&str, &str, Vec<&game_settings::GameItem>)> = if self.all_graphics {
             sections
@@ -3765,6 +3796,12 @@ enum Icon {
     Trophy,
     Gauge,
     Camera,
+    Screen,
+    Sun,
+    Contrast,
+    Bulb,
+    Drop,
+    Keyboard,
 }
 
 fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
@@ -3869,6 +3906,41 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
         Icon::Camera => {
             p.rect_stroke(egui::Rect::from_center_size(at(-2.0, 0.0), egui::vec2(12.0, 10.0)), 2.0, s);
             line(&[(4.0, -1.4), (8.4, -4.2), (8.4, 4.2), (4.0, 1.4)], false);
+        }
+        Icon::Screen => {
+            p.rect_stroke(egui::Rect::from_center_size(at(0.0, -1.6), egui::vec2(16.0, 11.0)), 1.8, s);
+            line(&[(0.0, 4.0), (0.0, 7.2)], false);
+            line(&[(-4.0, 7.4), (4.0, 7.4)], false);
+        }
+        Icon::Sun => {
+            p.circle_stroke(c, 3.6, s);
+            for i in 0..8 {
+                let (y, x) = (i as f32 * 45.0).to_radians().sin_cos();
+                line(&[(x * 6.0, y * 6.0), (x * 8.4, y * 8.4)], false);
+            }
+        }
+        Icon::Contrast => {
+            p.circle_stroke(c, 7.4, s);
+            for y in [-4.5_f32, -1.5, 1.5, 4.5] {
+                line(&[(0.0, y), ((7.0_f32 * 7.0 - y * y).sqrt(), y)], false);
+            }
+            line(&[(0.0, -7.4), (0.0, 7.4)], false);
+        }
+        Icon::Bulb => {
+            arc(0.0, -2.0, 5.6, 130.0, 410.0);
+            line(&[(-3.4, 2.4), (-2.6, 4.6), (2.6, 4.6), (3.4, 2.4)], false);
+            line(&[(-2.0, 7.4), (2.0, 7.4)], false);
+        }
+        Icon::Drop => {
+            arc(0.0, 2.2, 5.4, -20.0, 200.0);
+            line(&[(-5.1, 0.4), (0.0, -8.0), (5.1, 0.4)], false);
+        }
+        Icon::Keyboard => {
+            p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(17.0, 11.0)), 2.0, s);
+            for x in [-5.0, -1.7, 1.7, 5.0] {
+                p.circle_filled(at(x, -2.0), 0.9, color);
+            }
+            line(&[(-4.0, 2.4), (4.0, 2.4)], false);
         }
         Icon::Chip => {
             p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(11.0, 11.0)), 2.0, s);
@@ -4291,51 +4363,140 @@ fn resize_edges(ctx: &egui::Context) {
     }
 }
 
-/// A choice shown as a button: filled when chosen, outlined when not.
-/// The presets as a slider: four stops, lightest to heaviest (mirrored in Arabic), the chosen
-/// one lit (none while the choices are the player's own), ★ over the one for this PC.
-/// Returns the stop clicked or dragged to.
-fn preset_slider(ui: &mut egui::Ui, l: &str, on: Option<Preset>, best: Option<Preset>) -> Option<Preset> {
-    let rtl = l == "ar";
-    let width = ui.available_width().clamp(260.0, 420.0);
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 62.0), egui::Sense::click_and_drag());
-    let n = Preset::ALL.len();
-    let x_of = |i: usize| {
-        let f = i as f32 / (n - 1) as f32;
-        let f = if rtl { 1.0 - f } else { f };
-        rect.left() + 44.0 + f * (rect.width() - 88.0)
-    };
-    let y = rect.top() + 24.0;
-    let p = ui.painter();
-    let dim = on.is_none();
-    let track = if dim { Color32::from_rgb(58, 46, 81) } else { Color32::from_rgb(78, 60, 102) };
-    p.line_segment([egui::pos2(x_of(0), y), egui::pos2(x_of(n - 1), y)], Stroke::new(4.0_f32, track));
-    let mut picked = None;
-    for (i, preset) in Preset::ALL.into_iter().enumerate() {
-        let x = x_of(i);
-        let lit = on == Some(preset);
-        let fill = if lit { SUNSET_ACTION } else if dim { Color32::from_rgb(70, 58, 92) } else { Color32::from_rgb(120, 98, 150) };
-        p.circle(egui::pos2(x, y), if lit { 9.0 } else { 6.0 }, fill, Stroke::new(if lit { 2.0_f32 } else { 0.0 }, SUNSET_BG));
-        if Some(preset) == best {
-            p.text(egui::pos2(x, y - 17.0), egui::Align2::CENTER_CENTER, "★", egui::FontId::proportional(13.0), SUNSET_PEACH);
-        }
-        let (en, ar, _, _) = preset.text();
-        let color = if lit { SUNSET_ACTION } else if dim { Color32::from_gray(140) } else { Color32::from_gray(205) };
-        p.text(egui::pos2(x, y + 22.0), egui::Align2::CENTER_CENTER, tr(l, en, ar), egui::FontId::proportional(13.0), color);
+/// The game's own options that nothing in the game reads: not offered.
+const DEAD_OPTIONS: [&str; 4] = ["desired_fps", "graphics_quality_preset", "texture_quality", "sharpen_intensity"];
+
+/// The sections of All settings.
+const GRAPHICS_PAGES: [(Icon, &str, &str); 13] = [
+    (Icon::Screen, "Picture", "الصورة"),
+    (Icon::Gauge, "Smoothness", "السلاسة"),
+    (Icon::Bolt, "DLSS 5", "DLSS 5"),
+    (Icon::Sun, "HDR", "HDR"),
+    (Icon::Sliders, "Colours and effects", "الألوان والمؤثرات"),
+    (Icon::Contrast, "Shadows", "الظلال"),
+    (Icon::Bulb, "Light and reflections", "الإضاءة والانعكاسات"),
+    (Icon::Puzzle, "Textures", "الخامات"),
+    (Icon::Target, "View distance", "مسافة الرؤية"),
+    (Icon::Drop, "Water", "الماء"),
+    (Icon::People, "World and people", "العالم والناس"),
+    (Icon::Camera, "Controls and menus", "التحكم والقوائم"),
+    (Icon::Gear, "Advanced", "متقدم"),
+];
+const ADVANCED_PAGE: usize = 12;
+
+/// The section of an option.
+fn graphics_page(i: &cnf_settings::CnfItem) -> usize {
+    match i.key {
+        "frame_rate" | "reflex" | "sync_interval" => 1,
+        "first_person" | "first_person_fov" => 11,
+        "scaling_mode" | "taa" => 0,
+        "texture_detail" => 7,
+        "draw_scale" | "lod_scale" | "grass_lod" | "small_cull_threshold" | "imposter_quality" | "vehicle_lod_bias" | "vehicle_hd_count" => 8,
+        k if k.starts_with("water_") => 9,
+        _ => match i.section {
+            0 => 0,
+            1 => 1,
+            8 => 2,
+            9 => 3,
+            2 => 4,
+            3 => 5,
+            4 => 6,
+            5 => 7,
+            6 => 10,
+            10 => 11,
+            _ => ADVANCED_PAGE,
+        },
     }
-    if response.clicked() || response.drag_stopped() {
-        if let Some(pos) = response.interact_pointer_pos() {
-            let i = (0..n).min_by(|a, b| (x_of(*a) - pos.x).abs().total_cmp(&(x_of(*b) - pos.x).abs())).unwrap_or(0);
-            if on != Some(Preset::ALL[i]) {
-                picked = Some(Preset::ALL[i]);
+}
+
+/// A ready set as a tile: its name, a few words on it, and whether it is the one for this PC.
+fn preset_tile(ui: &mut egui::Ui, l: &str, width: f32, title: String, line: String, on: bool, best: bool) -> egui::Response {
+    let rtl = l == "ar";
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 88.0), egui::Sense::click());
+    let fill = if on { Color32::from_rgb(92, 50, 84) } else if response.hovered() && ui.is_enabled() { Color32::from_rgb(44, 31, 62) } else { SUNSET_PANEL };
+    ui.painter().rect(rect, 14.0, fill, if on { Stroke::new(1.0_f32, SUNSET_ACTION) } else { Stroke::NONE });
+    let (x, side) = if rtl { (rect.right() - 16.0, egui::Align2::RIGHT_CENTER) } else { (rect.left() + 16.0, egui::Align2::LEFT_CENTER) };
+    let clip = ui.painter().with_clip_rect(rect.shrink(6.0));
+    clip.text(egui::pos2(x, rect.top() + 22.0), side, title, egui::FontId::new(16.0, egui::FontFamily::Name("bold".into())), TEXT);
+    clip.text(egui::pos2(x, rect.top() + 45.0), side, line, egui::FontId::proportional(13.0), QUIET);
+    if best {
+        clip.text(egui::pos2(x, rect.top() + 68.0), side, tr(l, "★ For this PC", "★ مناسب لجهازك"), egui::FontId::proportional(13.0), SUNSET_PEACH);
+    }
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A key of the keyboard, as it looks.
+fn keycap(ui: &mut egui::Ui, key: &str) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(38.0, 26.0), egui::Sense::hover());
+    ui.painter().rect(rect, 6.0, Color32::from_rgb(52, 37, 72), Stroke::new(1.0_f32, Color32::from_rgb(112, 92, 134)));
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, key, egui::FontId::new(13.5, egui::FontFamily::Name("bold".into())), TEXT);
+}
+
+/// An option's row. Its control follows its choices: a switch for on and off, buttons side by side when they fit, else a
+/// list. Returns the value picked.
+fn choice_row(ui: &mut egui::Ui, l: &str, id: &str, name: (&str, &str), meaning: String, values: &'static [(&'static str, &'static str, &'static str)], now: &str) -> Option<&'static str> {
+    let job = opt_name(l, name.0, name.1, false);
+    let room = ui.available_width() - ui.fonts(|f| f.layout_job(job.clone())).size().x - 24.0;
+    let at = values.iter().position(|v| v.0 == now);
+    let mut picked = None;
+    opt_row(ui, l, job, meaning, |ui| {
+        if values.iter().all(|v| matches!(v.1, "On" | "Off")) {
+            let was = at.is_some_and(|i| values[i].1 == "On");
+            let mut on = was;
+            toggle(ui, &mut on);
+            if on != was {
+                picked = values.iter().find(|v| (v.1 == "On") == on).map(|v| v.0);
+            }
+            return;
+        }
+        let names: Vec<String> = values.iter().map(|v| tr(l, v.1, v.2)).collect();
+        if names.len() <= 6 {
+            if let Some(i) = segments(ui, l, id, &names, at, room) {
+                picked = i.map(|i| values[i].0);
+                return;
             }
         }
-    }
-    if response.hovered() {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    let _ = response.on_hover_text(tr(l, "Lightest on the left, heaviest on the right. ★: the one for this PC.", "الأخف على اليمين والأثقل على اليسار. ★: المناسب لجهازك."));
+        let shown = at.map(|i| names[i].clone()).unwrap_or_else(|| now.to_owned());
+        egui::ComboBox::from_id_salt(id).width(190.0).selected_text(shown).show_ui(ui, |ui| {
+            for (v, name) in values.iter().zip(&names) {
+                if ui.selectable_label(v.0 == now, name.as_str()).clicked() && v.0 != now {
+                    picked = Some(v.0);
+                }
+            }
+        });
+    });
     picked
+}
+
+/// Choices side by side in one bar, the chosen one lit. `None` when they do not fit in `room`; else the one pressed.
+fn segments(ui: &mut egui::Ui, l: &str, id: &str, names: &[String], now: Option<usize>, room: f32) -> Option<Option<usize>> {
+    let font = egui::FontId::proportional(14.0);
+    let wide: Vec<f32> = names.iter().map(|n| ui.fonts(|f| f.layout_no_wrap(n.clone(), font.clone(), TEXT)).size().x + 24.0).collect();
+    let total = wide.iter().sum::<f32>() + 6.0;
+    if total > room {
+        return None;
+    }
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(total, 32.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 9.0, Color32::from_rgb(20, 14, 30));
+    let mut pressed = None;
+    let mut x = 3.0;
+    for (i, name) in names.iter().enumerate() {
+        let left = if l == "ar" { rect.right() - x - wide[i] } else { rect.left() + x };
+        let part = egui::Rect::from_min_size(egui::pos2(left, rect.top() + 3.0), egui::vec2(wide[i], 26.0));
+        x += wide[i];
+        let response = ui.interact(part, ui.id().with((id, i)), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        let on = now == Some(i);
+        if on {
+            ui.painter().rect(part, 7.0, Color32::from_rgb(92, 50, 84), Stroke::new(1.0_f32, SUNSET_ACTION));
+        } else if response.hovered() && ui.is_enabled() {
+            ui.painter().rect_filled(part, 7.0, Color32::from_rgb(44, 31, 62));
+        }
+        ui.painter().text(part.center(), egui::Align2::CENTER_CENTER, name, font.clone(), if on { TEXT } else { QUIET });
+        if response.clicked() && !on {
+            pressed = Some(i);
+        }
+    }
+    Some(pressed)
 }
 
 /// An on/off switch that slides.
@@ -4355,6 +4516,7 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// A choice shown as a button: lit when chosen.
 fn chip(ui: &mut egui::Ui, text: String, on: bool, width: f32) -> egui::Response {
     let button = egui::Button::new(bold(text, 14.5).color(if on { TEXT } else { QUIET }))
         .fill(if on { Color32::from_rgb(92, 50, 84) } else { Color32::from_rgb(43, 31, 59) })
@@ -5212,6 +5374,34 @@ mod hint_tests {
             });
         }
         assert!(on);
+    }
+
+    /// Choices side by side: the one pressed is picked, read from the right in Arabic; on and off are a switch.
+    #[test]
+    fn the_choice_pressed_is_picked() {
+        const SIZES: &[(&str, &str, &str)] = &[("default", "AAAA", "AAAA"), ("b", "BBBB", "BBBB"), ("c", "CCCC", "CCCC")];
+        const SWITCH: &[(&str, &str, &str)] = &[("default", "On", "تشغيل"), ("off", "Off", "إيقاف"), ("on", "On", "تشغيل")];
+        let press = |l: &str, values: &'static [(&'static str, &'static str, &'static str)], x: f32| {
+            let ctx = egui::Context::default();
+            fonts(&ctx);
+            let mut picked = None;
+            for pressed in [None, None, Some(true), Some(false)] {
+                let pos = egui::pos2(x, 18.0);
+                let mut events = vec![egui::Event::PointerMoved(pos)];
+                events.extend(pressed.map(|pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }));
+                let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))), events, ..Default::default() };
+                let _ = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
+                        picked = picked.or(choice_row(ui, l, "id", ("Name", "Name"), String::new(), values, "default"));
+                    });
+                });
+            }
+            picked
+        };
+        // The last choice is at the row's far end: the right in English, the left in Arabic.
+        assert_eq!(press("en", SIZES, 580.0), Some("c"));
+        assert_eq!(press("ar", SIZES, 20.0), Some("c"));
+        assert_eq!(press("en", SWITCH, 580.0), Some("off"));
     }
 
     /// The mark sits beside the title, takes no room, and opens its text only while it is pointed at, on a locked card too.

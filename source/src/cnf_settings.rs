@@ -25,7 +25,7 @@ const BRIEF: &[(&str, &str, &str)] = &[
     ("neural_rendering_detail", "Lower is smoother.", "الأقل أنعم."),
     ("neural_rendering_preset", "B is lighter and faster than A.", "B أخف وأسرع من A."),
     ("ray_reconstruction", "Cleaner light and reflections, but heavier.", "إضاءة وانعكاسات أنظف، لكنها أثقل."),
-    ("frame_generation", "Smoother motion. Needs the upscaler on.", "حركة أنعم. يحتاج إلى تشغيل رافع الدقة."),
+    ("frame_generation", "Smoother motion. Needs upscaling on.", "حركة أنعم. يحتاج إلى تشغيل «رفع الدقة»."),
     ("frame_generator", "DLSS for RTX cards, FSR (2x) for any card, XeSS up to 4x on Intel Arc (after restarting the game).", "DLSS لكروت RTX، وFSR ‏(2x) لأي كرت، وXeSS حتى 4x على Intel Arc (بعد إعادة تشغيل اللعبة)."),
     ("reflex", "Less input delay. NVIDIA cards only.", "يقلل تأخير الاستجابة. لكروت NVIDIA فقط."),
     ("texture_detail", "Lighter textures save the card's memory.", "الخامات الأخف توفّر ذاكرة الكرت."),
@@ -68,21 +68,6 @@ pub struct CnfItem {
     /// (value in settings.ini, English, Arabic); the first is `default`.
     pub values: &'static [(&'static str, &'static str, &'static str)],
 }
-
-/// The pages: CNF's picture options, then the game's own settings by theme.
-pub const CNF_SECTIONS: &[(&str, &str)] = &[
-    ("Picture", "الصورة"),
-    ("Frame generation", "توليد الإطارات"),
-    ("Game picture", "صورة اللعبة"),
-    ("Shadows", "الظلال"),
-    ("Lighting and reflections", "الإضاءة والانعكاسات"),
-    ("Textures and distance", "الخامات والمسافة"),
-    ("Nature, water and detail", "الطبيعة والماء والتفاصيل"),
-    ("Other", "أخرى"),
-    ("DLSS 5", "DLSS 5"),
-    ("HDR", "HDR"),
-    ("Controller and panels", "يد التحكم ولوحات F9 وF10"),
-];
 
 pub const CNF_ITEMS: &[CnfItem] = &[
     CnfItem { key: "resolution", section: 0, en: "Resolution", ar: "الدقة",
@@ -478,7 +463,7 @@ mod tests {
     #[test]
     fn every_item_has_a_section_and_default_first() {
         for i in CNF_ITEMS.iter().chain(crate::vodka_settings::VODKA_ITEMS) {
-            assert!((i.section as usize) < CNF_SECTIONS.len(), "{}", i.key);
+            assert!(i.section < 11, "{}", i.key);
             assert_eq!(i.values[0].0, "default", "{}", i.key);
         }
     }
