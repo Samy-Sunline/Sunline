@@ -8,4 +8,8 @@ fn main() {
     } else {
         println!("cargo:rustc-cdylib-link-arg={}", def.display());
     }
+    // PRIVATE build: the built-in vicki-voice's build id for its log (from vicki-voice's own
+    // build.rs). With the rerun-if line above cargo re-runs this only when winmm.def changes, so
+    // the stamp is that of the last build-script run, not of every build.
+    println!("cargo:rustc-env=VV_BUILD_TAG=sunline");
 }

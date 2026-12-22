@@ -440,12 +440,13 @@ impl Lead {
 
     /// After a change of the character or of the look, or the mod turned on: the look asked
     /// for is taken into the same 16 bytes, its files asked for, and the player dressed in it.
-    fn put_on(&self) {
+    /// Whether the look was put in place (alpha 2.4 test: the instant wardrobe follows only then).
+    fn put_on(&self) -> bool {
         if !self.wearing() {
-            return;
+            return false;
         }
         let Some(other) = lookup(self.other.load(Relaxed)) else {
-            return;
+            return false;
         };
         let count = self.looks.load(Relaxed).max(1);
         let asked = settings::look(self.index).min(count - 1 + extra_looks(self.index));
@@ -457,7 +458,7 @@ impl Lead {
                 let (new, under) = look_of(other.number, index);
                 if under as usize != self.filed.load(Relaxed) {
                     say(format_args!("{} wears: {} has no look {index}: the look stays as it is", self.name, settings::character(self.index).name));
-                    return;
+                    return false;
                 }
                 new
             }
@@ -480,6 +481,7 @@ impl Lead {
         // A look just made is at times not taken in the same frame: asked again for a while.
         let dressed = self.dress_player(look, if skin.is_some() { "the base skin" } else { "the other look" });
         self.skin_retry.store(if skin.is_some() && !dressed { 60 } else { 0 }, Relaxed);
+        true
     }
 
     /// The look whose files the worn look needs: itself, or for the base skin the character's
@@ -792,6 +794,16 @@ impl Lead {
                     Wardrobe::On => !bodiless,
                     _ => !hers && !bodiless,
                 };
+                // Alpha 2.4 test (instant wardrobe): every such decision for 120 s after a switch.
+                if just_switched(self.index) {
+                    let body = if self.index == 0 { if pieces.as_ref().is_some_and(|p| lucias_body(p)) { "yes" } else { "no" } } else { "n/a (no list of Jason's body)" };
+                    say(format_args!(
+                        "instant: {}: dress after switch: {} pieces, lead body={body}, held {held}/{of}, {}",
+                        self.name,
+                        pieces.as_ref().map_or(0, Vec::len),
+                        if through { "let through" } else { "refused" }
+                    ));
+                }
                 if through {
                     return None;
                 }
@@ -1544,6 +1556,7 @@ fn game_view_at_dress(lead: &Lead, appearance: u64) {
             if VIEW_SAID.fetch_add(1, Relaxed) < 60 {
                 say(format_args!("{}: what the game has put on them is kept: {} body pieces, clothes: {}", lead.name, flagged.len(), shown(&clothes)));
             }
+            guard_check(lead.index, &clothes);
             Some((flagged, clothes))
         }
         _ => None,
@@ -2076,32 +2089,15 @@ unsafe extern "C" fn create_entered(_regs: *mut Regs) {
     }
     VIEW_SAID.store(0, Relaxed);
     for lead in &LEADS {
-        // Asked for at once, and again when the lead's ped is built (`files_this_session`):
-        // the game puts the save's outfit together from what is loaded by then.
-        if lead.wearing() {
-            ask_files(lead.number.load(Relaxed) as u32, lead.files_look());
-            say(format_args!("{} wears: a session starts: the look's files are asked for", lead.name));
-        } else if settings::swapped(lead.index) && !settings::restore() && lead.known() && lead.own_look.load(Relaxed) != 0 {
-            // A lead who is themselves again after playing as someone else: their own look's
-            // files, asked for as early as a worn look's are, so that the game has them when it
-            // puts the save's outfit together.
-            ask_files(lead.number.load(Relaxed) as u32, lead.own_look.load(Relaxed));
-            say(format_args!("{} is themselves again: a session starts: their own look's files are asked for", lead.name));
-        }
-        lead.loaded.store(false, Relaxed);
-        // The base skin's look went with the session before: made again at the first request.
-        lead.skin_made.store(false, Relaxed);
-        lead.skin_stale.store(true, Relaxed);
-        // "Swap places": the lead's own look for the character's model, asked for at once too.
-        lead.stand_in_asked.store(false, Relaxed);
-        lead.body_asked.store(false, Relaxed);
-        if lead.body_theirs() {
-            lead.body_files();
-        }
-        if lead.played() {
-            lead.stand_in_files();
-        }
+        lead.reset_session(false);
     }
+    // Alpha 2.4 test: the slots as they stand when the session starts, noted from `tick` once
+    // the player is there and the records have been readable for a while (`presets_tick`): at
+    // this moment they may still be the session's before (review 5). A new session for the
+    // profiles too: only this session's are given back until its fingerprint is known.
+    PRESETS_DUE.store(true, Relaxed);
+    PRESETS_STEADY.store(0, Relaxed);
+    crate::profile::new_session();
     if let Ok(mut last) = WEARS_LAST.lock() {
         *last = None;
     }
@@ -2144,22 +2140,625 @@ unsafe extern "C" fn tick(_regs: *mut Regs) {
             continue;
         }
         let who = settings::character(lead.index).name;
+        // Alpha 2.4 test: who the lead is before and after (0: the lead themself).
+        let (from, to) = (if before.2 { 0 } else { before.0 }, if now.2 { 0 } else { now.0 });
+        // Instant wardrobe and profiles: only when the character changed, not the look. What
+        // the lead had as the character before is read now, before the new look is put on
+        // (review 3: dressing may already write the registry).
+        let outgoing = if from != to { outgoing_slots(lead.index) } else { None };
         if now.2 {
             if !before.2 {
                 say(format_args!("{} is now as the game has them ({})", lead.name, if settings::restore() { "the mod is OFF" } else { "no character chosen" }));
                 lead.take_off();
+                lead.switched(from, to, outgoing, true);
             }
         } else {
             say(format_args!("{} now plays as {who}, look {}", lead.name, now.1));
+            if from != to {
+                picture_burst(who);
+            }
             if lead.wearing() {
-                lead.put_on();
+                let dressed = lead.put_on();
+                if from != to {
+                    // Not dressed: what they had is still kept, nothing is written.
+                    lead.switched(from, to, outgoing, dressed);
+                }
             } else {
                 // The character cannot be worn: not left in the one before.
                 lead.take_off();
+                if from != to {
+                    lead.switched(from, to, outgoing, false);
+                }
             }
         }
     }
+    presets_tick();
+    emptied_check();
+    guard_tick();
     IN_TICK.store(false, Relaxed);
+}
+
+// ---- Alpha 2.4 test: the instant wardrobe and wardrobe profiles per character ----
+//
+// THE PROBLEM (README): after a switch in F5 the game's wardrobe, clothes shops and body armour
+// work for the new character only after a save and load. INFERRED cause (strong): the lead's
+// BASE slot in the game's outfit registry still holds the body the lead had before, and the
+// game dresses every outfit of the wardrobe from BASE + that outfit; also, on a switch the mod
+// never ran its own per-session resets (only `create_entered` does, at a load: READ).
+// So, right after a switch (`Lead::switched`, on the game's thread, from `tick`):
+// - `instant_wardrobe` reset / on: the lead's per-session resets (`Lead::reset_session`);
+// - store / on: the new look's body-side pieces into BASE and its clothes into the current
+//   outfit, with the game's own STORE (`registry::store`), then the registry's listeners told;
+// - `wardrobe_profiles` capture / on: what the lead wore and had saved as the character before
+//   is kept (`profile`), and on: what they had as the new character is given back (saved
+//   outfits, the current outfit, BASE last). The game's presets and scripted (mission) outfits
+//   are never written (`profile::may_write`).
+// After the review of test 1: capture is the default (on empties saved outfits); what the lead
+// had is read before the new look is put on, and kept whenever the character changes; a profile
+// is given back only into the save it was kept with (`profile::usable`), its saved outfits are
+// stored before anything is put away and put back as they were if one fails; the session's
+// slots are noted a second after the player is there, not at `create_entered`; the lead is
+// dressed from the registry after a profile by default (`profile_dress`).
+// Nothing of this has been run in the game yet.
+
+/// Test 2: after a profile was given back, the clothes it gave back are watched for a few seconds.
+/// A script of the game may put the clothes the lead wore before back on (seen 2026-12-21: a
+/// merge from game+0x3eb535a with the previous character's clothes, 0.15 s after the restore);
+/// then the lead is dressed from the registry again, at most `GUARD_TRIES` times.
+struct Guard {
+    id: u32,
+    name: u32,
+    clothes: Pieces,
+    until: std::time::Instant,
+    tries: u8,
+    due: bool,
+}
+static GUARD: Mutex<[Option<Guard>; 2]> = Mutex::new([None, None]);
+const GUARD_FOR: std::time::Duration = std::time::Duration::from_secs(6);
+const GUARD_TRIES: u8 = 3;
+
+/// The same clothes, in any order.
+fn same_clothes(a: &[(u32, u32)], b: &[(u32, u32)]) -> bool {
+    a.len() == b.len() && a.iter().all(|p| b.contains(p))
+}
+
+/// After a dress the game made: if it is not what a profile just gave back, a dress from the
+/// registry is asked for (done by `guard_tick` on the game's thread).
+fn guard_check(index: usize, clothes: &[(u32, u32)]) {
+    let Ok(mut g) = GUARD.lock() else { return };
+    let Some(guard) = g[index].as_mut() else { return };
+    if std::time::Instant::now() > guard.until {
+        g[index] = None;
+        return;
+    }
+    if same_clothes(clothes, &guard.clothes) {
+        say(format_args!("guard: {}: the clothes given back are on ({} pieces)", LEADS[index].name, clothes.len()));
+    } else {
+        say(format_args!(
+            "guard: {}: the game put other clothes on ({} pieces: {}), not the {} given back: dressed from the registry again",
+            LEADS[index].name,
+            clothes.len(),
+            shown(clothes),
+            guard.clothes.len()
+        ));
+        guard.due = true;
+    }
+}
+
+/// Each frame: a dress from the registry asked for by `guard_check`.
+fn guard_tick() {
+    let Ok(mut g) = GUARD.lock() else { return };
+    for (i, slot) in g.iter_mut().enumerate() {
+        let Some(guard) = slot.as_mut() else { continue };
+        if std::time::Instant::now() > guard.until {
+            *slot = None;
+            continue;
+        }
+        if guard.due {
+            guard.due = false;
+            if guard.tries >= GUARD_TRIES {
+                say(format_args!("guard: {}: {} tries used, left as it is", LEADS[i].name, GUARD_TRIES));
+                *slot = None;
+                continue;
+            }
+            guard.tries += 1;
+            crate::registry::dress_from_registry(guard.id, guard.name);
+            say(format_args!("guard: {}: dressed from the registry again (try {})", LEADS[i].name, guard.tries));
+        }
+    }
+}
+
+/// Test 2: with a capture folder (`LARP_CAPTURE`, VODKA's), a screenshot every second for 20 s
+/// after a switch: a file named `now` in the folder (VODKA saves that frame and removes it). To
+/// see when the game redraws the switch picture (hold RB meanwhile).
+fn picture_burst(who: &'static str) {
+    let Some(folder) = std::env::var_os("LARP_CAPTURE").map(std::path::PathBuf::from) else { return };
+    say(format_args!("picture: 20 screenshots, one a second, after the switch to {who}"));
+    let _ = std::thread::Builder::new().name("pswap-picture-burst".into()).spawn(move || {
+        for n in 0..20u32 {
+            let _ = std::fs::write(folder.join("now"), b"");
+            crate::log(&format!("picture: screenshot {n} asked ({who}, +{n} s)"));
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+    });
+}
+
+/// Per lead: when the character was last switched (for the `instant:` lines of `worn_under`).
+static SWITCHED_AT: Mutex<[Option<std::time::Instant>; 2]> = Mutex::new([None, None]);
+const SWITCH_WATCH: std::time::Duration = std::time::Duration::from_secs(120);
+static SWITCH_LINES: AtomicU64 = AtomicU64::new(0);
+/// Per lead: the slots as they stood when the session started (`note_presets`).
+static PRESETS: Mutex<[Option<Vec<crate::profile::PresetNote>>; 2]> = Mutex::new([None, None]);
+static PRESETS_DUE: AtomicBool = AtomicBool::new(true);
+/// Frames in a row the player and both leads' records have been there while `PRESETS_DUE`.
+static PRESETS_STEADY: AtomicU64 = AtomicU64::new(0);
+/// How many such frames before the slots are noted (GUESS: about a second is enough for the
+/// load to have filled the records from the save).
+const PRESETS_FRAMES: u64 = 60;
+/// Test 2: the records must have been there this long (instead of `PRESETS_FRAMES` calls).
+const PRESETS_SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
+static PRESETS_READY_SINCE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+/// Slots given back from a profile, looked at again a second later: (lead id, names, when).
+static EMPTIED: Mutex<Vec<(u32, Vec<u32>, std::time::Instant)>> = Mutex::new(Vec::new());
+
+/// Whether lead `index` switched character within the last 120 s (and the lines are not used up).
+fn just_switched(index: usize) -> bool {
+    let recent = SWITCHED_AT.lock().ok().and_then(|s| s[index]).is_some_and(|t| t.elapsed() < SWITCH_WATCH);
+    recent && SWITCH_LINES.fetch_add(1, Relaxed) < 400
+}
+
+/// Each frame: once the player is there and both leads' records have had slots for
+/// `PRESETS_FRAMES` frames in a row, the session's slots are noted (`note_presets`).
+fn presets_tick() {
+    if !PRESETS_DUE.load(Relaxed) {
+        return;
+    }
+    let ready = local_player() != 0 && crate::registry::LEAD_IDS.iter().all(|id| crate::registry::slots(*id).is_some_and(|(_, s)| !s.is_empty()));
+    if !ready {
+        PRESETS_STEADY.store(0, Relaxed);
+        return;
+    }
+    // Test 2: by time, not by calls: this hook runs a few times a second, not every frame, so
+    // 60 calls took about 30 s (seen 2026-12-21) and a switch in that time wrote nothing.
+    let first = PRESETS_STEADY.fetch_add(1, Relaxed) == 0;
+    if let Ok(mut since) = PRESETS_READY_SINCE.lock() {
+        if first || since.is_none() {
+            *since = Some(std::time::Instant::now());
+        }
+        if since.is_some_and(|s| s.elapsed() >= PRESETS_SETTLE) {
+            *since = None;
+            drop(since);
+            note_presets();
+        }
+    }
+}
+
+/// The slots of lead `index` as they stand, for the profile of who they are before a switch
+/// (`None` with profiles off, or without the player or the record).
+fn outgoing_slots(index: usize) -> Option<([u32; 2], Vec<crate::registry::SlotState>)> {
+    if settings::profiles() == settings::Profiles::Off || local_player() == 0 {
+        return None;
+    }
+    crate::registry::slots(crate::registry::LEAD_IDS[index])
+}
+
+/// The slots of both leads as they stand, once a session (from `presets_tick`): what the game's
+/// own presets are, and the fingerprint of the save the session started from.
+fn note_presets() {
+    let mut notes: [Option<Vec<crate::profile::PresetNote>>; 2] = [None, None];
+    let mut all_slots: Vec<crate::registry::SlotState> = Vec::new();
+    for (i, id) in crate::registry::LEAD_IDS.iter().enumerate() {
+        let Some((_, slots)) = crate::registry::slots(*id) else { return };
+        if slots.is_empty() {
+            return;
+        }
+        all_slots.extend(slots.iter().cloned());
+        notes[i] = Some(
+            slots
+                .iter()
+                .map(|s| crate::profile::PresetNote { name: s.name, flag: crate::registry::name_flag(s.name), a: s.a, b: s.b, pieces: s.pieces.as_ref().map_or(0, Vec::len) })
+                .collect(),
+        );
+    }
+    PRESETS_DUE.store(false, Relaxed);
+    let fp = crate::profile::fingerprint(all_slots.iter().map(|s| (s.name, s.a, s.b, s.pieces.as_deref().unwrap_or_default())));
+    crate::profile::set_fingerprint(fp);
+    say(format_args!("profile: this session started from registry {fp:016x}"));
+    for (i, n) in notes.iter().enumerate() {
+        let n = n.as_deref().unwrap_or_default();
+        let (all, scripted) = crate::profile::presets_counts(n);
+        say(format_args!("profile: presets noted, {all} slots, {scripted} scripted ({})", LEADS[i].name));
+    }
+    if let Ok(mut p) = PRESETS.lock() {
+        *p = notes;
+    }
+}
+
+/// A second after a profile was given back: a slot the game has emptied meanwhile is said.
+fn emptied_check() {
+    let due: Vec<(u32, Vec<u32>, std::time::Instant)> = match EMPTIED.lock() {
+        Ok(mut e) if !e.is_empty() => {
+            let (due, keep): (Vec<_>, Vec<_>) = e.drain(..).partition(|x| x.2.elapsed() >= std::time::Duration::from_secs(1));
+            *e = keep;
+            due
+        }
+        _ => return,
+    };
+    for (id, names, _) in due {
+        let Some((_, slots)) = crate::registry::slots(id) else { continue };
+        for name in names {
+            if slots.iter().find(|s| s.name == name).is_none_or(|s| s.pieces.as_ref().is_none_or(Vec::is_empty)) {
+                say(format_args!("profile: slot {name:08x} emptied by the game"));
+            }
+        }
+    }
+}
+
+/// The id of who a lead is (`key` 0: the lead themself), as the picker names them.
+fn character_id(lead: usize, key: u64) -> &'static str {
+    let list = settings::roster(lead);
+    if key == 0 {
+        return list[0].id;
+    }
+    list.iter().find(|c| c.key == key).map_or("unknown", |c| c.id)
+}
+
+impl Lead {
+    /// The lead's per-session resets, as `create_entered` makes them at a load. `at_switch`
+    /// (alpha 2.4 test, after a switch in F5): the base skin just made is left as it is, and what
+    /// the mod kept of the game's last outfits for this lead is forgotten.
+    fn reset_session(&self, at_switch: bool) {
+        // Asked for at once, and again when the lead's ped is built (`files_this_session`):
+        // the game puts the save's outfit together from what is loaded by then.
+        if self.wearing() {
+            ask_files(self.number.load(Relaxed) as u32, self.files_look());
+            say(format_args!("{} wears: a session starts: the look's files are asked for", self.name));
+        } else if settings::swapped(self.index) && !settings::restore() && self.known() && self.own_look.load(Relaxed) != 0 {
+            // A lead who is themselves again after playing as someone else: their own look's
+            // files, asked for as early as a worn look's are, so that the game has them when it
+            // puts the save's outfit together.
+            ask_files(self.number.load(Relaxed) as u32, self.own_look.load(Relaxed));
+            say(format_args!("{} is themselves again: a session starts: their own look's files are asked for", self.name));
+        }
+        self.loaded.store(false, Relaxed);
+        if !at_switch {
+            // The base skin's look went with the session before: made again at the first request.
+            self.skin_made.store(false, Relaxed);
+            self.skin_stale.store(true, Relaxed);
+        }
+        // "Swap places": the lead's own look for the character's model, asked for at once too.
+        self.stand_in_asked.store(false, Relaxed);
+        self.body_asked.store(false, Relaxed);
+        if self.body_theirs() {
+            self.body_files();
+        }
+        if self.played() {
+            self.stand_in_files();
+        }
+        if at_switch {
+            if let Ok(mut view) = GAME_VIEW.lock() {
+                view[self.index] = None;
+            }
+            if let Ok(mut pending) = PENDING_BODY.lock() {
+                pending[self.index] = None;
+            }
+            if (KEPT_STATE.load(Relaxed) >> 32) as usize == self.index + 1 {
+                KEPT_STATE.store(0, Relaxed);
+            }
+            if let Ok(mut all) = INSIST.lock() {
+                all[self.index].clear();
+            }
+            if let Ok(mut last) = WEARS_LAST.lock() {
+                *last = None;
+            }
+        }
+    }
+
+    /// The pieces of the look the lead wears now: the character's, or for the lead themself
+    /// their own default look's.
+    fn picked_pieces(&self, to: u64) -> Pieces {
+        if to == 0 {
+            let own = self.own_look.load(Relaxed) as u64;
+            return if own == 0 { Vec::new() } else { look_pieces(own).unwrap_or_default() };
+        }
+        self.wearing_pieces.lock().map(|p| p.clone()).unwrap_or_default()
+    }
+
+    /// Alpha 2.4 test: the lead has just been switched from `from` to `to` (character keys, 0 the
+    /// lead themself) in F5; `outgoing` is the lead's registry as it stood before the new look
+    /// was put on (`outgoing_slots`), `dressed` whether it was put on (if not, what they had is
+    /// only kept, nothing written). See the notes above `SWITCHED_AT`.
+    fn switched(&self, from: u64, to: u64, outgoing: Option<([u32; 2], Vec<crate::registry::SlotState>)>, dressed: bool) {
+        use crate::profile::{self, Profile, SavedSlot, SlotNow, ARMOUR_SLOT, BASE_NAME, SAVED_TAG, TRANSIENT_SLOT};
+        use crate::registry;
+        use settings::{Instant, Profiles};
+        let (instant, profiles) = (settings::instant(), settings::profiles());
+        let lead_id = settings::roster(self.index)[0].id;
+        let (from_id, to_id) = (character_id(self.index, from), character_id(self.index, to));
+        let head = format!("instant: {lead_id} -> {to_id} (from {from_id})");
+        if let Ok(mut s) = SWITCHED_AT.lock() {
+            s[self.index] = Some(std::time::Instant::now());
+        }
+        SWITCH_LINES.store(0, Relaxed);
+        if instant == Instant::Off && profiles == Profiles::Off {
+            say(format_args!("{head}: instant_wardrobe and wardrobe_profiles are off: nothing done"));
+            return;
+        }
+        let mut parts: Vec<String> = Vec::new();
+        // 1. Capture: what the lead wore and had saved as the character before, from the slots
+        // read before the new look was put on.
+        let mut captured = false;
+        if profiles != Profiles::Off {
+            match &outgoing {
+                Some((current_before, slots_before)) => {
+                    let mut p = Profile { lead: lead_id.into(), character: from_id.into(), current: *current_before, ..Profile::default() };
+                    for s in slots_before {
+                        let is_current = current_before.contains(&s.name);
+                        let saved = s.a == SAVED_TAG && registry::name_flag(s.name) == 0;
+                        if s.name != BASE_NAME && !is_current && !saved {
+                            continue;
+                        }
+                        let mut pieces = s.pieces.clone().unwrap_or_default();
+                        if is_current {
+                            pieces = profile::without_slot(&pieces, TRANSIENT_SLOT, registry::slot_of);
+                        }
+                        p.put(SavedSlot { name: s.name, a: s.a, b: s.b, pieces });
+                    }
+                    say(format_args!(
+                        "profile: {lead_id}-{from_id} kept: BASE {} pieces, current {:08x}/{:08x}, {} saved outfits",
+                        p.base().map_or(0, |b| b.pieces.len()),
+                        p.current[0],
+                        p.current[1],
+                        p.saved().count()
+                    ));
+                    profile::remember(p);
+                    captured = true;
+                }
+                None => parts.push(format!("nothing kept of {from_id}: the registry could not be read before the switch")),
+            }
+        }
+        if !dressed {
+            parts.push("the new look was not put on: nothing written".into());
+            say(format_args!("{head}: {}", parts.join(" | ")));
+            return;
+        }
+        if instant.resets() {
+            self.reset_session(true);
+            parts.push("reset done".into());
+        }
+        let id = registry::LEAD_IDS[self.index];
+        if local_player() == 0 || registry::record(id).is_none() {
+            parts.push("the player or the lead's registry record is not there: nothing written".into());
+            say(format_args!("{head}: {}", parts.join(" | ")));
+            return;
+        }
+        if instant.stores() && PRESETS_DUE.load(Relaxed) {
+            // Test 2: the player switched before the slots were noted: the game has run since the
+            // load, so they are noted now (the switch's own writes come after this).
+            note_presets();
+            if !PRESETS_DUE.load(Relaxed) {
+                parts.push("the session's slots noted at the switch".into());
+            }
+        }
+        if instant.stores() && PRESETS_DUE.load(Relaxed) {
+            // Review 5: a snapshot taken now could be the session's before; no writes until the
+            // session's slots are noted.
+            parts.push("the session's slots are not noted yet: nothing written".into());
+            say(format_args!("{head}: {}", parts.join(" | ")));
+            return;
+        }
+        let Some((current_now, slots_now)) = registry::slots(id) else {
+            parts.push("the registry's slots could not be read: nothing written".into());
+            say(format_args!("{head}: {}", parts.join(" | ")));
+            return;
+        };
+        let presets: Vec<profile::PresetNote> = PRESETS.lock().ok().and_then(|p| p[self.index].clone()).unwrap_or_default();
+        let preset = |name: u32| presets.iter().find(|p| p.name == name).copied();
+        // The slot `name` as it stands now (re-read for each write).
+        let now_of = |name: u32| -> SlotNow {
+            let s = registry::slots(id).and_then(|(_, s)| s.into_iter().find(|s| s.name == name));
+            SlotNow {
+                flag: registry::name_flag(name),
+                a: s.as_ref().map_or(0, |s| s.a),
+                b: s.as_ref().map_or(0, |s| s.b),
+                pieces: s.as_ref().and_then(|s| s.pieces.as_ref()).map_or(0, Vec::len),
+            }
+        };
+        // The outgoing character's body armour, from the slots as they stood before the new look
+        // was put on.
+        let outgoing_current: Pieces = match &outgoing {
+            Some((c, s)) => s.iter().find(|x| x.name == c[0]).and_then(|x| x.pieces.clone()).unwrap_or_default(),
+            None => slots_now.iter().find(|s| s.name == current_now[0]).and_then(|s| s.pieces.clone()).unwrap_or_default(),
+        };
+        if !instant.stores() {
+            parts.push(format!("no registry writes (instant_wardrobe = {instant:?})"));
+            say(format_args!("{head}: {}", parts.join(" | ")));
+            return;
+        }
+        say(format_args!("instant: {} BASE before: {}", self.name, registry::base_text(id, 8)));
+        // A profile is given back only when what the lead had was kept just now, and only one of
+        // this save (review 1).
+        let mut incoming = if profiles == Profiles::On && captured { profile::recall(lead_id, to_id) } else { None };
+        if profiles == Profiles::On && captured && incoming.is_none() {
+            if !profile::loaded() {
+                parts.push("the profile files are not read yet".into());
+            } else if profile::other_save(lead_id, to_id) {
+                parts.push(format!("the profile of {to_id} was kept with another save: not given back"));
+            }
+        }
+        // The game's slot flag for a write, said once per refusal.
+        let allowed = |name: u32, current: &[u32], a_after: u32| -> bool {
+            match profile::may_write(name, current, &now_of(name), a_after, preset(name).as_ref()) {
+                Ok(_) => true,
+                Err(why) => {
+                    say(format_args!("profile: refused {name:08x} ({why})"));
+                    false
+                }
+            }
+        };
+        let result = |r: Result<(), &'static str>| match r {
+            Ok(()) => "stored=ok".to_string(),
+            Err(e) => format!("stored=NO ({e})"),
+        };
+        let mut given_back: Vec<u32> = Vec::new();
+        let mut look_dress = true;
+        let mut guard_clothes: Option<(u32, Pieces)> = None;
+        // 2. Saved outfits (review 2): the incoming character's own are stored first, each
+        // slot's state before kept. If any one cannot be, every slot written is put back as it
+        // was and no profile is given back (the look is put on as with no profile). Only when all
+        // went in are the outgoing character's other saved outfits put away: they are in the
+        // profile kept above. With no profile for the incoming character nothing is put away.
+        if let Some(p) = incoming.clone() {
+            let mut undo: Vec<registry::SlotState> = Vec::new();
+            let mut failed: Option<String> = None;
+            for s in p.saved() {
+                if !allowed(s.name, &[], SAVED_TAG) {
+                    failed = Some(format!("{:08x} refused", s.name));
+                    break;
+                }
+                let before = slots_now.iter().find(|x| x.name == s.name).cloned().unwrap_or(registry::SlotState { name: s.name, a: 0, b: 0, pieces: None });
+                let r = if s.pieces.is_empty() { registry::clear(id, s.name) } else { registry::store(id, s.name, &s.pieces) };
+                match r {
+                    Ok(()) => {
+                        registry::set_ab(id, s.name, s.a, s.b);
+                        undo.push(before);
+                        given_back.push(s.name);
+                    }
+                    Err(e) => {
+                        failed = Some(format!("{:08x} not stored ({e})", s.name));
+                        break;
+                    }
+                }
+            }
+            if let Some(why) = failed {
+                let mut not_back = 0;
+                for s in undo.iter().rev() {
+                    let r = match s.pieces.as_ref().filter(|x| !x.is_empty()) {
+                        Some(x) => registry::store(id, s.name, x),
+                        None => registry::clear(id, s.name),
+                    };
+                    match r {
+                        Ok(()) => registry::set_ab(id, s.name, s.a, s.b),
+                        Err(e) => {
+                            not_back += 1;
+                            say(format_args!("profile: slot {:08x} could NOT be put back as it was ({e})", s.name));
+                        }
+                    }
+                }
+                say(format_args!("profile: the saved outfits of {to_id} not given back ({why}): {} slots put back, {not_back} not", undo.len() - not_back));
+                parts.push(format!("saved outfits of {to_id} not given back ({why}), {} written slots put back, {not_back} not: the look instead", undo.len() - not_back));
+                given_back.clear();
+                incoming = None;
+            } else {
+                parts.push(format!("{} saved outfits of {to_id} given back", given_back.len()));
+                let mut cleared = 0;
+                for s in slots_now.iter().filter(|s| s.a == SAVED_TAG && s.name != BASE_NAME && !given_back.contains(&s.name)) {
+                    if allowed(s.name, &[], 0) {
+                        match registry::clear(id, s.name) {
+                            Ok(()) => cleared += 1,
+                            Err(e) => say(format_args!("profile: slot {:08x} not emptied ({e})", s.name)),
+                        }
+                    }
+                }
+                parts.push(format!("{cleared} saved outfits of {from_id} put away"));
+            }
+        }
+        if let Some(p) = &incoming {
+            // 3. The current outfit: not during a mission (a scripted current name).
+            if registry::name_flag(current_now[0]) != 0 || registry::name_flag(p.current[0]) != 0 {
+                parts.push(format!("current {:08x} is a mission's: not given back", current_now[0]));
+                say(format_args!("profile: during a mission (current {:08x}): the current outfit is not given back", current_now[0]));
+            } else {
+                let target = p.current[0];
+                if let Some(cs) = p.slot(target) {
+                    let is_saved = cs.a == SAVED_TAG;
+                    let clothes = if is_saved { cs.pieces.clone() } else { profile::carry_slot(&outgoing_current, &cs.pieces, ARMOUR_SLOT, registry::slot_of) };
+                    if !given_back.contains(&target) && allowed(target, &[current_now[0]], now_of(target).a) {
+                        let r = registry::store(id, target, &clothes);
+                        if r.is_ok() {
+                            given_back.push(target);
+                            guard_clothes = Some((target, clothes.clone()));
+                        }
+                        parts.push(format!("current {target:08x} clothes={} {}", clothes.len(), result(r)));
+                    }
+                }
+                for which in 0..2 {
+                    if registry::name_flag(p.current[which]) == 0 {
+                        registry::set_current(id, p.current[which], which as u32);
+                    }
+                }
+            }
+            // 4. BASE last.
+            match p.base().filter(|b| !b.pieces.is_empty()) {
+                Some(b) => {
+                    let r = registry::store(id, BASE_NAME, &b.pieces);
+                    if r.is_ok() {
+                        given_back.push(BASE_NAME);
+                    }
+                    parts.push(format!("BASE from the profile body={} {}", b.pieces.len(), result(r)));
+                }
+                None => parts.push("the profile has no BASE: BASE left as it is".into()),
+            }
+            look_dress = !settings::profile_dress_registry();
+        } else {
+            // Phase A (and profiles with no file yet): BASE and the current outfit from the look.
+            let picked = self.picked_pieces(to);
+            if picked.is_empty() {
+                parts.push("the look's pieces are not known: nothing stored".into());
+            } else {
+                let split = profile::split(&picked, registry::body_flag);
+                let raw = registry::handle(id, BASE_NAME).is_some_and(registry::is_raw);
+                if split.usable() {
+                    let r = registry::store(id, BASE_NAME, &split.body);
+                    parts.push(format!("BASE raw={} body={} {}", u8::from(raw), split.body.len(), result(r)));
+                    let cur = current_now[0];
+                    let clothes = profile::carry_slot(&outgoing_current, &split.clothes, ARMOUR_SLOT, registry::slot_of);
+                    if allowed(cur, &[cur], now_of(cur).a) {
+                        let r = registry::store(id, cur, &clothes);
+                        parts.push(format!("current {cur:08x} clothes={} {}", clothes.len(), result(r)));
+                    } else {
+                        parts.push(format!("current {cur:08x} left alone"));
+                    }
+                } else {
+                    // The split is not what it is taken to be: the whole look into BASE and the
+                    // current outfit left alone (what test 15 did and saw working).
+                    say(format_args!(
+                        "instant: {}: the slot flags gave nothing usable (body {}, clothes {}, of unknown slot {}): the whole look into BASE",
+                        self.name,
+                        split.body.len(),
+                        split.clothes.len(),
+                        split.unknown
+                    ));
+                    let r = registry::store(id, BASE_NAME, &picked);
+                    parts.push(format!("BASE raw={} whole look={} {} (fallback) | current {:08x} left alone", u8::from(raw), picked.len(), result(r), current_now[0]));
+                }
+            }
+        }
+        registry::tell_base(id);
+        parts.push("listeners told".into());
+        say(format_args!("{head}: {}", parts.join(" | ")));
+        say(format_args!("instant: {} BASE after: {}", self.name, registry::base_text(id, 8)));
+        if incoming.is_some() {
+            if look_dress {
+                let look = if to == 0 { self.own_look.load(Relaxed) } else { self.look.load(Relaxed) };
+                if look != 0 {
+                    self.dress_player(look, "the look, after the profile was given back");
+                }
+            } else {
+                let name = registry::slots(id).map_or(current_now[0], |(c, _)| c[0]);
+                registry::dress_from_registry(id, name);
+                say(format_args!("profile: the game dresses {} from its registry ({name:08x})", self.name));
+                if let Some((_, clothes)) = guard_clothes.take() {
+                    if let Ok(mut g) = GUARD.lock() {
+                        g[self.index] = Some(Guard { id, name, clothes, until: std::time::Instant::now() + GUARD_FOR, tries: 0, due: false });
+                    }
+                }
+            }
+            if let Ok(mut e) = EMPTIED.lock() {
+                e.push((id, given_back, std::time::Instant::now()));
+            }
+        }
+    }
 }
 
 /// Every committed read-write stretch of the process, handed to `each` in pieces of at most
@@ -2550,6 +3149,9 @@ pub fn research_scan() {
 /// Places the hooks, all at once with the game's other threads held.
 pub fn install(base: usize) -> Result<(), String> {
     BASE.store(base, Relaxed);
+    // Alpha 2.4 test: the registry's writer and the state reads it uses (no hook of the watch).
+    crate::registry::set_base(base);
+    crate::watch::set_base(base);
     let mut patches: Vec<Patch> = vec![
         hook::hook_entry(base + APPLY_OUTFIT, &APPLY_OUTFIT_PROLOGUE, outfit_entered, "dress hook")?,
         hook::hook_entry(base + BUILD_PED, &BUILD_PED_PROLOGUE, build_entered, "build hook")?,

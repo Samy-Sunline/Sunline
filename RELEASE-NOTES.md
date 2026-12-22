@@ -7,6 +7,8 @@
 ### الجديد في هذا التحديث
 - **قائمة F10 ولوحة F9 بالعربية:** إعدادات الرسوم داخل اللعبة ولوحة الأداء والتنبيهات صارت بالعربية ومن اليمين إلى اليسار. تطفئها أو تشغّلها من صفحة الرسوم.
 - **خانات الكتابة في الأونلاين أوضح وأكبر:** زر لصق لكود Steam مع التنبيه إن كان ناقصًا، وكلمة السر مخفية ولها زر إظهار. وأسماء السيرفرات العربية لم تعد تظهر معكوسة.
+- **ملابس ماندي وبقية الشخصيات:** تحديث «تبديل الشخصية» إلى Alpha 2.5.1. تغيّر ملابسها من خزانة اللعبة والمحلات فور التبديل، بلا حفظ وتحميل، وتختار زيّها من صفحة المودات.
+- **عدّاد سرعة جديد (اختياري):** السرعة والغيار ودورات المحرك بخمسة أشكال، من صفحة المودات. يحتاج إلى تفعيل صفحة الغش.
 - **التعريب باللهجات (اختياري):** في صفحة التعريب تختار الفصحى أو **السعودية** (من DVR Launcher) أو **المصرية** (من ERROR404). اللهجتان للكبار فقط (+18)، وتدخلان كمود دون تغيير ملفات اللعبة.
 - **Sunline Engine 4.0:** الاسم الجديد للمحرك، وهو مبني على Vodka 0.9.0-rc.4 (إصدار تجريبي من مطوّريه): إطارات أكثر انتظامًا، وتقطيع أقل في القيادة السريعة، واستهلاك أقل للمعالج وذاكرة الكرت.
 - **شكل جديد لـSunline،** وكل قوائم الإضافات داخل اللعبة (F10 وF9 وF5 وواجهة الأونلاين) صارت بألوانه.
@@ -24,6 +26,8 @@
 ### New in 3.0
 - **The F10 menu and the F9 panel in Arabic:** the engine's settings, performance panel and notices, right to left, with a switch on the Graphics page (when Sunline is in Arabic).
 - **Clearer boxes to write in on the Online page:** larger, with a Paste button for the Steam code (and a note when it is not complete), and a hidden password with a Show button. Arabic server names in the public list are no longer shown reversed.
+- **Clothes for Mandy and the others:** Protagonist Swap is now alpha 2.5.1. The game's wardrobe and shops dress the character right after the change, with no save and load, and the Mods page also picks one of their own outfits.
+- **A speedometer (optional):** speed, gear and engine speed in five looks (Better Speedometer), on the Mods page. It needs the Cheats page on.
 - **Arabic dialects (optional):** the Arabic page now offers Saudi (by DVR Launcher) and Egyptian (by ERROR404) beside Modern Standard Arabic. Both are for adults only (18+); each is downloaded from its author's own release and checked, and goes in as a mod without changing the game's files.
 - **A new look:** a sunset home page with Play in its middle, a side bar with icons, a clearer Arabic font, and the same cards on every page. Your own home picture still takes the sunset's place.
 - **The engine is now called Sunline Engine 4.0** in Sunline, in the game's F10 menu and in Discord. It is still built from Vodka's source with our patch (credits in `THIRD-PARTY-NOTICES.txt`). Older notes below call it Vodka 2.0.

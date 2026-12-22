@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::Relaxed};
 
+use windows_sys::Win32::Globalization::{CP_ACP, MultiByteToWideChar};
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wardrobe {
     Off,
@@ -104,17 +106,12 @@ pub fn other_kind(lead: usize, index: usize) -> bool {
 /// The characters a lead was last given in the picker (ids, newest first, five at most), kept
 /// in the file: the picker shows them first.
 static RECENT: Mutex<[Vec<&'static str>; LEADS]> = Mutex::new([Vec::new(), Vec::new()]);
-/// EXPERIMENTAL (alpha 1.5): the lead is built from the character's own model, skeleton and
-/// all, where otherwise the lead keeps their own model and wears the character's look. Off
-/// unless the file or the menu says so. See `wears::build_entered`.
-static BODY: [AtomicBool; LEADS] = [AtomicBool::new(false), AtomicBool::new(false)];
-/// Whether the body switch is offered at all. Off since alpha 1.5 test 6: on test 4 it worked
-/// (a new game with Lucia built from Raul's model and Jason from Vicki's), but the lead built
-/// that way had no voice once rebuilt, no melee, and a red health bar until a save and load
-/// made while playing as them (the user, 2026-12-07). Left out of the release until what a
-/// playable lead's model carries can be given to the other model. The file's lines are still
-/// read and kept, so turning this on brings a setting back as it was.
-pub const BODY_SWITCH: bool = true;
+/// VERY EXPERIMENTAL: a lead is built from the character's own model, skeleton and all, where
+/// otherwise the lead keeps their own model and wears the character's look. One switch for both
+/// leads, at the bottom of the menu (until alpha 2.3 it was a lead's "Body" row). Off unless the
+/// file's `characters_own_body` or the menu says so. The old `lucia_body` and `jason_body` lines
+/// are not read any more, so an update starts with it off. See `wears::build_entered`.
+static OWN_BODY: AtomicBool = AtomicBool::new(false);
 /// TEST 22: whose moves (the brawling style) a lead built from a character's model gets:
 /// 0 the lead's own, 1 the other lead's, 2 the character's own. See `wears::body_lend`.
 static MOVES: [AtomicU8; LEADS] = [AtomicU8::new(0), AtomicU8::new(0)];
@@ -151,6 +148,14 @@ pub fn menu_key_name() -> String {
 /// not mouse buttons, Shift, Ctrl, Alt or the Windows keys.
 pub fn key_allowed(k: u16) -> bool {
     (0x08..=0xFE).contains(&k) && !matches!(k, 0x0D | 0x1B | 0x25..=0x28 | 0x10..=0x12 | 0xA0..=0xA5 | 0x5B | 0x5C)
+}
+
+/// The game's folder, from the file's `game_dir` line: where the characters' pictures are read
+/// from (`pics`) when the runtime does not say where the game is. Empty: not given.
+static GAME_DIR: Mutex<String> = Mutex::new(String::new());
+
+pub fn game_dir() -> String {
+    GAME_DIR.lock().map(|d| d.clone()).unwrap_or_default()
 }
 
 fn parse_menu_key(v: &str) -> Option<u16> {
@@ -204,6 +209,96 @@ pub fn set_moves(lead: usize, moves: u8) {
     save();
 }
 
+/// Instant wardrobe (alpha 2.4 test): what the mod does to the game's outfit registry right after
+/// a character switch in F5, so that the wardrobe, the shops and body armour work without a save
+/// and load. See `wears::Lead::switched`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Instant {
+    /// Nothing (as alpha 2.4).
+    Off,
+    /// Only the registry writes: the new look's body into the lead's BASE, its clothes into the
+    /// current outfit (and, with profiles on, a profile given back).
+    Store,
+    /// Only the mod's own per-session resets for that lead, as at a load.
+    Reset,
+    /// Both (the default).
+    On,
+}
+
+impl Instant {
+    pub fn stores(self) -> bool {
+        matches!(self, Instant::Store | Instant::On)
+    }
+    pub fn resets(self) -> bool {
+        matches!(self, Instant::Reset | Instant::On)
+    }
+}
+
+/// Wardrobe profiles per character: on (kept and given back at a switch), capture (only written
+/// to files, nothing given back) or off.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Profiles {
+    Off,
+    Capture,
+    On,
+}
+
+static INSTANT: AtomicU8 = AtomicU8::new(3);
+/// Capture by default until giving profiles back has been run in the game (review of test 1:
+/// `on` empties the lead's saved outfits at a switch).
+static PROFILES: AtomicU8 = AtomicU8::new(1);
+/// After a profile is given back: 0 the player is dressed in the look again (as the plan had it),
+/// 1 the game dresses the lead from its own registry (`0x27718b0`, head-gear byte 0), the
+/// default: with the look, the scripts' repeated STORE of the ped's outfit would write the look
+/// over the current outfit just given back (INFERRED from test 25's 58 STOREs in 30 s).
+static PROFILE_DRESS: AtomicU8 = AtomicU8::new(1);
+
+/// `instant_wardrobe` as written in the file; `None` for a word it does not know.
+pub fn parse_instant(v: &str) -> Option<Instant> {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "on" | "1" | "yes" => Some(Instant::On),
+        "store" => Some(Instant::Store),
+        "reset" => Some(Instant::Reset),
+        "off" | "0" | "no" => Some(Instant::Off),
+        _ => None,
+    }
+}
+
+/// `wardrobe_profiles` as written in the file; `None` for a word it does not know.
+pub fn parse_profiles(v: &str) -> Option<Profiles> {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "on" | "1" | "yes" => Some(Profiles::On),
+        "capture" => Some(Profiles::Capture),
+        "off" | "0" | "no" => Some(Profiles::Off),
+        _ => None,
+    }
+}
+
+pub fn instant() -> Instant {
+    [Instant::Off, Instant::Store, Instant::Reset, Instant::On][INSTANT.load(Relaxed).min(3) as usize]
+}
+
+pub fn profiles() -> Profiles {
+    [Profiles::Off, Profiles::Capture, Profiles::On][PROFILES.load(Relaxed).min(2) as usize]
+}
+
+/// Whether a profile given back is put on by the game's own dress from its registry.
+pub fn profile_dress_registry() -> bool {
+    PROFILE_DRESS.load(Relaxed) == 1
+}
+
+fn instant_text() -> &'static str {
+    ["off", "store", "reset", "on"][INSTANT.load(Relaxed).min(3) as usize]
+}
+
+fn profiles_text() -> &'static str {
+    ["off", "capture", "on"][PROFILES.load(Relaxed).min(2) as usize]
+}
+
+fn profile_dress_text() -> &'static str {
+    if profile_dress_registry() { "registry" } else { "look" }
+}
+
 /// The places in a lead's list of the characters last picked for them.
 pub fn recent(lead: usize) -> Vec<usize> {
     let ids = RECENT.lock().map(|r| r[lead].clone()).unwrap_or_default();
@@ -214,14 +309,16 @@ fn recent_text(lead: usize) -> String {
     RECENT.lock().map(|r| r[lead].join(", ")).unwrap_or_default()
 }
 
-/// Whether the lead is to be built from the character's own model (experimental).
-pub fn body_theirs(lead: usize) -> bool {
-    BODY_SWITCH && BODY[lead].load(Relaxed)
+/// Whether the experimental switch is on, whoever the leads play as.
+pub fn own_body() -> bool {
+    OWN_BODY.load(Relaxed)
 }
 
-/// What the file says of the body switch, kept as it is while the switch is not offered.
-fn body_text(lead: usize) -> &'static str {
-    if BODY[lead].load(Relaxed) { "theirs" } else { "own" }
+/// Whether the lead is to be built from the character's own model: the switch is on, and the lead
+/// plays as a character who is neither themselves nor the other lead.
+pub fn body_theirs(lead: usize) -> bool {
+    let key = character(lead).key;
+    own_body() && key != 0 && !LEAD_KEYS.contains(&key)
 }
 /// Both leads start as themselves; a character is chosen in the menu.
 static CHARACTER: [AtomicUsize; LEADS] = [AtomicUsize::new(0), AtomicUsize::new(0)];
@@ -241,9 +338,51 @@ static PLACES: AtomicBool = AtomicBool::new(false);
 /// load right after the mod had read an outfit of Lucia's own with only her head in it, which
 /// that rule took for one made as another character.
 static SWAPPED: [AtomicBool; LEADS] = [AtomicBool::new(false), AtomicBool::new(false)];
+/// PRIVATE build: Vicki's own voice on Lucia's lines (the built-in vicki-voice, `crate::voice`),
+/// on unless the file or the menu says off. It splices only while Lucia plays as Vicki with the
+/// mod on ([`voice_gate`]).
+static VOICE: AtomicBool = AtomicBool::new(false);
+/// The gate as last logged: 0 off, 1 on, 2 not yet worked out.
+static VOICE_LOGGED: AtomicU8 = AtomicU8::new(2);
 /// Held while the file is read or written, so that a read never puts back what the menu has
 /// just changed.
 static FILE: Mutex<()> = Mutex::new(());
+
+/// Whether vicki_voice is on in the file or the menu (the gate needs more, see [`voice_gate`]).
+pub fn voice() -> bool {
+    VOICE.load(Relaxed)
+}
+
+/// Whether the swap's own hooks went in ([`set_swap_active`]). If they never do, Lucia is shown
+/// as herself, so she must not speak as Vicki either.
+static SWAP_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// The voice's gate: the swap's hooks in, vicki_voice on, the mod on (`mod_off` is [`restore`])
+/// and Lucia playing as Vicki. Off, every read passes through untouched.
+pub fn voice_gate(swap_active: bool, voice_on: bool, mod_off: bool, lucia: &str) -> bool {
+    swap_active && voice_on && !mod_off && lucia == "vicki"
+}
+
+/// Works the gate out from the current settings, hands it to the voice's hooks (one atomic,
+/// read on every read) and logs it when it changed (also in vicki-voice.log). Called after every
+/// read of the file and every change from the menu.
+fn update_voice_gate() {
+    let swap = SWAP_ACTIVE.load(Relaxed);
+    let on = voice_gate(swap, voice(), restore(), character(0).id);
+    crate::voice::GATE.store(on, Relaxed);
+    if VOICE_LOGGED.swap(on as u8, Relaxed) != on as u8 {
+        let line = format!(
+            "vicki voice gate {}: swap hooks {}, vicki_voice {}, mod {}, Lucia as {}",
+            if on { "ON (Vicki's voice on Lucia's lines)" } else { "OFF (reads pass through untouched)" },
+            if swap { "in" } else { "NOT in" },
+            if voice() { "on" } else { "off" },
+            if restore() { "off" } else { "on" },
+            character(0).id
+        );
+        crate::log(&line);
+        crate::voice::logring::text(format!("GATE {}", line.trim_start_matches("vicki voice gate ")));
+    }
+}
 
 pub fn character_index(lead: usize) -> usize {
     CHARACTER[lead].load(Relaxed).min(roster(lead).len() - 1)
@@ -286,16 +425,21 @@ const HEAD: &str = "\
 ; The Protagonist Swap mod (standalone DLL). Read again while the game runs.
 ; F5 in the game opens the menu, where all of these are set; its changes are written here.
 ; mod: on, or off (both leads as the game has them).
+; vicki_voice: on (the default) or off. PRIVATE: Vicki's own voice on Lucia's lines, only while Lucia plays as Vicki; lines already loaded may keep the old voice until a load.
 ; lucia: lucia (herself), or a character's id as the F5 picker lists them (vicki, mandy, baelux, roxy, raul, mia, kat, ...).   lucia_look: that character's outfit, from 0.
 ; wardrobe: off (always the look above) or on (the game's wardrobe, barber and shops on Lucia).
 ; jason_wardrobe: off or on, the same for Jason.
 ; jason: jason (himself), or a character's id (cal, boobie, drequan, raul, brian, vicki, mattia, ...).   jason_look: that character's outfit, from 0.
 ; swap_places: on, the character a lead plays as is shown as that lead (no doubles in scenes); off, as the game has them.
-; lucia_body, jason_body: own (the lead keeps their own skeleton and wears the character's look) or theirs (EXPERIMENTAL: the lead is built from the character's own model; shows after a load).
-; lucia_moves, jason_moves: with body theirs, whose fighting moves the lead gets: own (the lead's), other (the other lead's) or theirs (the character's own); shows after a load.
+; lucia_moves, jason_moves: whose fighting moves the lead gets: own (the lead's), other (the other lead's) or theirs (the character's own); shows after a load.
 ; menu_key: the key that opens and closes the menu (also set in the menu itself): F1 to F12, A to Z, 0 to 9, Numpad0 to Numpad9, Insert, Delete, Home, End, PageUp, PageDown, Pause, ScrollLock, Tab, or a Windows virtual-key code like 0x2D. F5 by default.
+; game_dir: the folder of your game (the one with game_scarlett_master.exe), only needed if the menu shows no pictures of the characters; read when the menu is first opened.
+; characters_own_body: off, or on (VERY EXPERIMENTAL: Lucia and Jason are built from the character's own model; the wardrobe and swap places are not used, and scenes with the partner may break; shows after a load).
 ; lucia_recent, jason_recent: the characters last picked, kept by the mod for the picker.
 ; lucia_was_swapped, jason_was_swapped: kept by the mod (yes once that lead has played as someone else: only then is their own look given back).
+; instant_wardrobe: on (default), store, reset or off: what the mod does right after a switch in the menu so the wardrobe, shops and body armour work without a save and load (TEST; a word it does not know counts as off).
+; wardrobe_profiles: capture (default), on or off: each character keeps their own clothes, hair and saved outfits, in the folder protagonist-swap-wardrobe beside the mod (TEST; capture only writes the files; on also gives them back, but only those kept in this session or at the start of this very save; a word it does not know counts as off).
+; profile_dress: registry (default) or look: how the lead is dressed after a profile is given back (TEST).
 ";
 
 pub fn file() -> Option<PathBuf> {
@@ -305,8 +449,9 @@ pub fn file() -> Option<PathBuf> {
 fn text_now() -> String {
     let head: String = HEAD.lines().map(|l| format!("{l}\r\n")).collect();
     format!(
-        "{head}mod = {}\r\nlucia = {}\r\nlucia_look = {}\r\nwardrobe = {}\r\njason = {}\r\njason_look = {}\r\njason_wardrobe = {}\r\nswap_places = {}\r\nlucia_was_swapped = {}\r\njason_was_swapped = {}\r\nlucia_body = {}\r\njason_body = {}\r\nlucia_moves = {}\r\njason_moves = {}\r\nmenu_key = {}\r\nlend_extra = {}\r\nlucia_recent = {}\r\njason_recent = {}\r\n",
+        "{head}mod = {}\r\nvicki_voice = {}\r\nlucia = {}\r\nlucia_look = {}\r\nwardrobe = {}\r\njason = {}\r\njason_look = {}\r\njason_wardrobe = {}\r\nswap_places = {}\r\nlucia_was_swapped = {}\r\njason_was_swapped = {}\r\nlucia_moves = {}\r\njason_moves = {}\r\nmenu_key = {}\r\ncharacters_own_body = {}\r\ngame_dir = {}\r\nlend_extra = {}\r\nlucia_recent = {}\r\njason_recent = {}\r\ninstant_wardrobe = {}\r\nwardrobe_profiles = {}\r\nprofile_dress = {}\r\n",
         if restore() { "off" } else { "on" },
+        if voice() { "on" } else { "off" },
         character(0).id,
         look(0),
         if wardrobe(0) == Wardrobe::Off { "off" } else { "on" },
@@ -316,42 +461,104 @@ fn text_now() -> String {
         if swap_places() { "on" } else { "off" },
         if swapped(0) { "yes" } else { "no" },
         if swapped(1) { "yes" } else { "no" },
-        body_text(0),
-        body_text(1),
         moves_text(0),
         moves_text(1),
         menu_key_name(),
+        if own_body() { "on" } else { "off" },
+        game_dir(),
         lend_extra_text(),
         recent_text(0),
         recent_text(1),
+        instant_text(),
+        profiles_text(),
+        profile_dress_text(),
     )
 }
 
 fn summary() -> String {
     format!(
-        "settings: mod {}, Lucia as {} look {}, wardrobe {:?}, Jason as {} look {}, wardrobe {:?}, swap places {}",
+        "settings: mod {}, vicki voice {}, Lucia as {} look {}, wardrobe {:?}, Jason as {} look {}, wardrobe {:?}, swap places {}, own body {}, instant wardrobe {}, wardrobe profiles {}, profile dress {}",
         if restore() { "OFF" } else { "ON" },
+        if voice() { "ON" } else { "OFF" },
         character(0).name,
         look(0),
         wardrobe(0),
         character(1).name,
         look(1),
         wardrobe(1),
-        if swap_places() { "ON" } else { "OFF" }
+        if swap_places() { "ON" } else { "OFF" },
+        if own_body() { "ON" } else { "OFF" },
+        instant_text(),
+        profiles_text(),
+        profile_dress_text()
     )
 }
 
+/// Whether the file has been read since the start. Until then nothing is written over one that is
+/// there: the choices in it are not known.
+static KNOWN: AtomicBool = AtomicBool::new(false);
+
+/// The file's text. It is written as UTF-8, but a folder's name typed into it may come from an
+/// editor that saves in Windows' own code page or in UTF-16: the other lines must count all the same.
+fn decode(bytes: &[u8]) -> String {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.trim_start_matches('\u{feff}').to_string();
+    }
+    if let Some(wide) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        let wide: Vec<u16> = wide.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+        return String::from_utf16_lossy(&wide);
+    }
+    let size = bytes.len().min(1 << 20);
+    let mut wide = vec![0u16; size];
+    // SAFETY: both lengths are those of the two buffers; a code page never gives more than one
+    // UTF-16 word for a byte.
+    let n = unsafe { MultiByteToWideChar(CP_ACP, 0, bytes.as_ptr(), size as i32, wide.as_mut_ptr(), size as i32) };
+    match wide.get(..usize::try_from(n).unwrap_or(0)) {
+        Some(w) if !w.is_empty() => String::from_utf16_lossy(w),
+        _ => String::from_utf8_lossy(bytes).into_owned(),
+    }
+}
+
 /// Reads the file (writing one if there is none). Returns a line for the log when something
-/// changed.
+/// changed, or the first time the file cannot be read.
 pub fn reload() -> Option<String> {
     let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
     let path = file()?;
     if !path.exists() {
         let _ = std::fs::write(&path, text_now());
     }
-    let text = std::fs::read_to_string(&path).ok()?;
+    let text = match std::fs::read(&path) {
+        Ok(bytes) => decode(&bytes),
+        Err(e) => {
+            static SAID: AtomicBool = AtomicBool::new(false);
+            return (!SAID.swap(true, Relaxed)).then(|| format!("settings: {} could not be read ({e}): what is in it does not count for now", path.display()));
+        }
+    };
+    KNOWN.store(true, Relaxed);
     let before = summary();
+    apply(&text);
+    // A file of an earlier version, or one written by hand, with a character for Lucia: she has
+    // played as someone else. Kept in the file from here on.
+    for lead in 0..LEADS {
+        if character(lead).key != 0 && !SWAPPED[lead].swap(true, Relaxed) {
+            save();
+        }
+    }
+    update_voice_gate();
+    let after = summary();
+    (after != before).then_some(after)
+}
+
+/// The file's keys into the settings (keys it does not know are left alone).
+fn apply(text: &str) {
     for line in text.lines() {
+        // A path is taken as it is written: a folder's name may hold a semicolon.
+        if let Some((_, v)) = line.split_once('=').filter(|l| l.0.trim().eq_ignore_ascii_case("game_dir")) {
+            if let Ok(mut d) = GAME_DIR.lock() {
+                *d = v.trim().trim_matches('"').to_string();
+            }
+            continue;
+        }
         let line = line.split(';').next().unwrap_or("").trim();
         let Some((k, v)) = line.split_once('=') else { continue };
         let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_ascii_lowercase());
@@ -359,6 +566,7 @@ pub fn reload() -> Option<String> {
         let named = |lead: usize| roster(lead).iter().position(|c| c.id == v);
         match k.as_str() {
             "mod" => RESTORE.store(matches!(v.as_str(), "off" | "0"), Relaxed),
+            "vicki_voice" => VOICE.store(!matches!(v.as_str(), "off" | "0"), Relaxed),
             "wardrobe" | "lucia_wardrobe" => WARDROBE[0].store(
                 match v.as_str() {
                     // "on" is what "auto" was (and "auto" is still read): the menu has
@@ -370,8 +578,7 @@ pub fn reload() -> Option<String> {
             ),
             "jason_wardrobe" => WARDROBE[1].store(if matches!(v.as_str(), "off" | "0") { 0 } else { 1 }, Relaxed),
             "swap_places" => PLACES.store(matches!(v.as_str(), "on" | "1"), Relaxed),
-            "lucia_body" => BODY[0].store(v == "theirs", Relaxed),
-            "jason_body" => BODY[1].store(v == "theirs", Relaxed),
+            "characters_own_body" => OWN_BODY.store(matches!(v.as_str(), "on" | "1"), Relaxed),
             "lend_extra" => {
                 let list: Vec<usize> = v.split(',').filter_map(|x| usize::from_str_radix(x.trim().trim_start_matches("0x").trim_start_matches('+'), 16).ok()).collect();
                 if let Ok(mut e) = LEND_EXTRA.lock() {
@@ -379,6 +586,24 @@ pub fn reload() -> Option<String> {
                 }
             }
             "menu_key" => MENU_KEY.store(parse_menu_key(&v).unwrap_or(0x74), Relaxed),
+            "instant_wardrobe" => INSTANT.store(
+                match parse_instant(&v).unwrap_or(Instant::Off) {
+                    Instant::Off => 0,
+                    Instant::Store => 1,
+                    Instant::Reset => 2,
+                    Instant::On => 3,
+                },
+                Relaxed,
+            ),
+            "wardrobe_profiles" => PROFILES.store(
+                match parse_profiles(&v).unwrap_or(Profiles::Off) {
+                    Profiles::Off => 0,
+                    Profiles::Capture => 1,
+                    Profiles::On => 2,
+                },
+                Relaxed,
+            ),
+            "profile_dress" => PROFILE_DRESS.store(u8::from(v != "look"), Relaxed),
             "lucia_moves" | "jason_moves" => MOVES[usize::from(k == "jason_moves")].store(
                 match v.as_str() {
                     "other" => 1,
@@ -429,15 +654,6 @@ pub fn reload() -> Option<String> {
             _ => {}
         }
     }
-    // A file of an earlier version, or one written by hand, with a character for Lucia: she has
-    // played as someone else. Kept in the file from here on.
-    for lead in 0..LEADS {
-        if character(lead).key != 0 && !SWAPPED[lead].swap(true, Relaxed) {
-            save();
-        }
-    }
-    let after = summary();
-    (after != before).then_some(after)
 }
 
 /// The menu's changes: applied at once and written to the file, so the next start keeps them.
@@ -484,9 +700,9 @@ pub fn set_wardrobe(lead: usize, w: Wardrobe) {
     save();
 }
 
-pub fn set_body(lead: usize, theirs: bool) {
+pub fn set_own_body(on: bool) {
     let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
-    BODY[lead].store(theirs, Relaxed);
+    OWN_BODY.store(on, Relaxed);
     save();
 }
 
@@ -502,12 +718,148 @@ pub fn set_restore(off: bool) {
     save();
 }
 
+/// PRIVATE build: the swap's own hooks are in (`wears::install` returned Ok). Until then the
+/// voice's gate stays shut, whatever the file says.
+pub fn set_swap_active() {
+    let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
+    SWAP_ACTIVE.store(true, Relaxed);
+    update_voice_gate();
+}
+
+/// PRIVATE build: Vicki's voice on or off.
+pub fn set_voice(on: bool) {
+    let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
+    VOICE.store(on, Relaxed);
+    save();
+}
+
 /// Writes the file with the current values (to a new file, then put in place, so that a read
-/// never sees half of it). Called with [`FILE`] held.
+/// never sees half of it). Called with [`FILE`] held. Every change from the menu comes through
+/// here, so the voice's gate is worked out again here too.
 fn save() {
+    update_voice_gate();
     let Some(path) = file() else { return };
+    if !KNOWN.load(Relaxed) && path.exists() {
+        return;
+    }
     let tmp = path.with_extension("ini.new");
     if std::fs::write(&tmp, text_now()).is_ok() {
         let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_game_folder_is_read_as_written_and_kept() {
+        let dir = std::env::temp_dir().join(format!("pswap-test-{}-ini", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::SELF_PATH.set(dir.join("protagonist-swap.dll")).unwrap();
+        let ini = file().unwrap();
+        // One that is there and cannot be read (here: a folder of its name) is said once, and
+        // nothing is written over it.
+        std::fs::create_dir(&ini).unwrap();
+        assert!(reload().unwrap().contains("could not be read"));
+        assert_eq!(reload(), None);
+        set_menu_key(0x76);
+        assert!(ini.is_dir() && !ini.with_extension("ini.new").exists());
+        std::fs::remove_dir(&ini).unwrap();
+        // A file of the version before, with the line added by hand.
+        std::fs::write(&ini, "mod = on\r\n; game_dir = no\r\ngame_dir = \"C:\\My Games; Old\\GTA\"\r\nmenu_key = F8\r\n").unwrap();
+        reload();
+        assert_eq!(game_dir(), "C:\\My Games; Old\\GTA");
+        assert_eq!(menu_key_name(), "F8");
+        // The menu writes the file anew: the line stays.
+        set_menu_key(0x74);
+        assert!(std::fs::read_to_string(&ini).unwrap().contains("\r\ngame_dir = C:\\My Games; Old\\GTA\r\n"));
+        reload();
+        assert_eq!(game_dir(), "C:\\My Games; Old\\GTA");
+        // A name with an accent, saved in Windows' own code page: every line still counts.
+        std::fs::write(&ini, b"menu_key = F9\r\ngame_dir = D:\\Jeux vid\xE9o\\GTA\r\nswap_places = on\r\n").unwrap();
+        reload();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(game_dir().starts_with("D:\\Jeux vid") && game_dir().ends_with("o\\GTA"), "{}", game_dir());
+        assert_eq!((menu_key_name().as_str(), swap_places()), ("F9", true));
+        PLACES.store(false, Relaxed);
+        MENU_KEY.store(0x74, Relaxed);
+    }
+
+    #[test]
+    fn instant_and_profile_words() {
+        assert_eq!(parse_instant("on"), Some(Instant::On));
+        assert_eq!(parse_instant(" Store "), Some(Instant::Store));
+        assert_eq!(parse_instant("reset"), Some(Instant::Reset));
+        assert_eq!(parse_instant("off"), Some(Instant::Off));
+        assert_eq!(parse_instant("maybe"), None);
+        assert_eq!(parse_profiles("capture"), Some(Profiles::Capture));
+        assert_eq!(parse_profiles("ON"), Some(Profiles::On));
+        assert_eq!(parse_profiles("0"), Some(Profiles::Off));
+        assert_eq!(parse_profiles("store"), None);
+        assert!(Instant::On.stores() && Instant::On.resets());
+        assert!(Instant::Store.stores() && !Instant::Store.resets());
+        assert!(!Instant::Reset.stores() && Instant::Reset.resets());
+        assert!(!Instant::Off.stores() && !Instant::Off.resets());
+    }
+
+    #[test]
+    fn text_in_other_encodings() {
+        assert_eq!(decode("a = \u{e9}".as_bytes()), "a = \u{e9}");
+        assert_eq!(decode(b"\xEF\xBB\xBFmod = on"), "mod = on");
+        let wide: Vec<u8> = [0xFF, 0xFE].into_iter().chain("mod = \u{e9}".encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        assert_eq!(decode(&wide), "mod = \u{e9}");
+        assert!(decode(b"mod = \xE9").starts_with("mod = "));
+        assert_eq!(decode(b""), "");
+    }
+
+    /// PRIVATE build: the voice splices only with the swap's hooks in, vicki_voice on, the mod on
+    /// and Lucia as Vicki.
+    #[test]
+    fn voice_gate_rules() {
+        assert!(voice_gate(true, true, false, "vicki"));
+        assert!(!voice_gate(false, true, false, "vicki"), "swap hooks not in");
+        assert!(!voice_gate(true, false, false, "vicki"), "vicki_voice off");
+        assert!(!voice_gate(true, true, true, "vicki"), "mod off");
+        assert!(!voice_gate(true, true, false, "lucia"), "Lucia herself");
+        assert!(!voice_gate(true, true, false, "mandy"), "another character");
+        assert!(!voice_gate(true, true, false, "Vicki"), "ids are lower case: exact match only");
+        assert!(!voice_gate(true, false, true, "lucia"));
+        // Lucia's roster has Vicki under that id, with the model key the mod dresses her by.
+        let v = roster(0).iter().find(|c| c.id == "vicki").expect("vicki in Lucia's roster");
+        assert_eq!(v.key, 0x6307_3d1e_e4a0_783a);
+        assert_eq!(roster(0)[0].key, 0, "index 0 is Lucia herself");
+        assert!(!voice_gate(true, true, false, roster(0)[0].id));
+    }
+
+    /// PRIVATE build: vicki_voice is read, written back and read again like the other keys
+    /// (on by default, off|0 is off, anything else on; a file without the key leaves it be).
+    #[test]
+    fn vicki_voice_ini_round_trip() {
+        assert!(HEAD.contains("; vicki_voice: on (the default) or off. PRIVATE:"));
+        apply("vicki_voice = off");
+        assert!(!voice());
+        let t = text_now();
+        assert!(t.contains("\r\nvicki_voice = off\r\n"), "{t}");
+        assert!(t.contains("\r\n; vicki_voice: on (the default) or off."));
+        assert_eq!(t.matches("vicki_voice = ").count(), 1);
+        VOICE.store(true, Relaxed);
+        apply(&t);
+        assert!(!voice(), "the written file reads back as off");
+        apply("  VICKI_VOICE = On   ; a comment");
+        assert!(voice());
+        let t = text_now();
+        assert!(t.contains("\r\nvicki_voice = on\r\n"));
+        VOICE.store(false, Relaxed);
+        apply(&t);
+        assert!(voice(), "the written file reads back as on");
+        apply("vicki_voice=0");
+        assert!(!voice());
+        apply("vicki_voice = 1");
+        assert!(voice());
+        apply("vicki_voice = off\r\n");
+        apply("swap_places = off");
+        assert!(!voice(), "a file without the key leaves it as it was");
+        VOICE.store(true, Relaxed);
     }
 }

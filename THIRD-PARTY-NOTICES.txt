@@ -29,7 +29,7 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    their source with our patches (patches\). Each engine's LICENSE is in its folder.
 
 6. Protagonist Swap (Sweet-Victory), GPL-3.0-or-later: mods\protagonist-swap\protagonist-swap.dll, built from
-   https://github.com/Sweet-Victory/protagonist-swap-mod (commit b832c22) with the change in
+   https://github.com/Sweet-Victory/protagonist-swap-mod (alpha 2.5.1, commit 92f82f3) with the changes in
    mods-source\protagonist-swap\SUNLINE.md. Its source and LICENSE are in the Sunline repository, mods-source\.
 
 8. Mandy's voice (JoJohanse, mandy-total-replace), GPL-3.0: mandy-voice\mandy-voice.dll and mandy-voice.ini, built
@@ -81,3 +81,7 @@ Sunline is GPL-3.0-or-later (LICENSE). No game files are included.
     author's own release and checks it against a SHA-256 kept in source\src\dialect.rs: Saudi, by DVR Launcher
     (https://github.com/godfathermurphy/DVR-Launcher, release arabic-2); Egyptian, by ERROR404
     (https://github.com/ERROR404-OG/GTA6-Egyptian-Arabic, release v2.3.0), after Tetn_5's GTA6-Arabic.
+
+16. Better Speedometer 1.0.0 (Pranav Yannam and contributors, https://github.com/Yannam-Builds/better-speedometer, commit
+    8f195a3), GPL-3.0-or-later: mods\better-speedometer\BetterSpeedometer.asi, built from its source with the change in
+    mods-source\better-speedometer\SUNLINE.md. Its source and LICENSE are in the Sunline repository, mods-source\.

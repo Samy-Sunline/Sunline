@@ -1,8 +1,8 @@
-﻿[package]
+[package]
 name = "protagonist-swap"
-version = "0.8.0"
+version = "0.8.0-vicki-private"
 edition = "2021"
-description = "Protagonist Swap Mod: Lucia or Jason plays as a side character (standalone DLL)"
+description = "PRIVATE: Protagonist Swap 2.2 + Vicki Voice (personal use only)"
 license = "GPL-3.0-or-later"
 publish = false
 
@@ -10,17 +10,25 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
+# Inflates the characters' portraits in the player's own game file (MIT, Zlib or Apache-2.0; see
+# THIRD-PARTY-LICENSES.txt).
+miniz_oxide = "=0.8.9"
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
     "Win32_System_Kernel",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
     "Win32_System_SystemInformation",
     "Win32_System_SystemServices",
     "Win32_System_Threading",
+    "Win32_System_Time",
     "Win32_Graphics_Gdi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Input_XboxController",

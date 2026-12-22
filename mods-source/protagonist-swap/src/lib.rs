@@ -1,7 +1,8 @@
 //! The Protagonist Swap mod, a standalone DLL (grown out of the Vicky mod): it loads into the
 //! runtime (Darner, larp/CNF or VODKA), finds the game's image in memory, places its hooks ("a lead
 //! wears", `wears`), reads its settings from `protagonist-swap.ini` (`settings`), and has a
-//! menu on F5 (`ui`, with `iat` hiding its keys from the game while it is open). `datapatch`
+//! menu on F5 (`ui`, with `iat` hiding its keys from the game while it is open, `grid` for the
+//! picker's layout, and `pics`, `ttdb` and `bc7` for the characters' pictures). `datapatch`
 //! (the Vicky mod's two outfit-data changes in memory) is kept but not used.
 //!
 //! Two ways in:
@@ -13,17 +14,29 @@
 
 #![allow(non_snake_case, static_mut_refs, clippy::missing_safety_doc)]
 
+mod bc7;
 #[allow(dead_code)]
 mod datapatch;
 mod exports;
+mod grid;
 mod hook;
 mod iat;
 mod mem;
+mod pics;
+mod profile;
+mod registry;
 mod roster;
 mod settings;
+mod ttdb;
 mod ui;
+/// PRIVATE build: vicki-voice built in (Vicki's own voice on Lucia's lines while she plays as Vicki).
+mod voice;
 mod watch;
 mod wears;
+
+/// Pictures of the menu for looking at, made by its own drawing code (tests only).
+#[cfg(test)]
+mod shots;
 
 use std::ffi::c_void;
 use std::io::Write;
@@ -45,7 +58,32 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcess, GetCurrentProcessId};
 
 
-const VERSION: &str = "alpha 2.2";
+const VERSION: &str = "alpha 2.5.1 (Sunline, without the voice)";
+
+/// Sunline: whether the built-in voice may start.
+pub(crate) const VOICE_IN: bool = false;
+
+/// The hosts the built-in voice starts on. The installer (install.ps1) looks for this exact text
+/// in the DLL's bytes before it installs on a host other than VODKA; it is written into the
+/// voice's start line below, so it stays in the binary.
+const VOICE_HOSTS: &str = "vicki voice hosts: vodka larp darner";
+
+/// The runtime this DLL runs in, by the host exe's file name: `vodka.exe`, `larp*.exe` (CNF /
+/// LarpCity, larp-more-better incl. larp-znver5 / larp-alderlake) or `darner*.exe`.
+fn host_kind(host: &std::path::Path) -> Option<&'static str> {
+    let name = host.file_name()?.to_string_lossy().to_ascii_lowercase();
+    if !name.ends_with(".exe") {
+        None
+    } else if name == "vodka.exe" {
+        Some("vodka")
+    } else if name.starts_with("larp") {
+        Some("larp")
+    } else if name.starts_with("darner") {
+        Some("darner")
+    } else {
+        None
+    }
+}
 
 /// The game this is for: game_scarlett_master.exe of the Xbox version 1.0.2.1, by its PE header.
 const GAME_MACHINE: u16 = 0x8664;
@@ -129,6 +167,29 @@ pub(crate) fn log(line: &str) {
 
 unsafe extern "system" fn worker(_: *mut c_void) -> u32 {
     let host = module_path(std::ptr::null_mut());
+    // PRIVATE build: the built-in vicki-voice starts first, as vicki-voice.dll's own worker did
+    // right after its attach (its own thread: reads vicki-voice.ini, loads the pack, checks the
+    // archive; its hooks stay inert until the settings below open the gate). Its read hook (H2)
+    // is the host exe's own import of ntdll!NtReadFile, which VODKA, larp (CNF, larp-more-better)
+    // and Darner all read the game's files through. VODKA: from its mods folder only (as in the
+    // build proven on 0.7.3). larp* and darner*: from a mods folder or as winmm.dll. On every host
+    // the exe must import NtReadFile, or the voice is not started.
+    let kind = host_kind(&host);
+    let has_ntreadfile = voice::host_imports_ntreadfile();
+    let voice_why_not: Option<String> = match kind {
+        // Sunline: the voice part stays off (no voice pack is shipped, no hook of its is placed).
+        _ if !VOICE_IN => Some("not in Sunline's build".to_string()),
+        None => Some(format!("host exe {} is not vodka.exe, larp*.exe or darner*.exe", host.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()))),
+        Some("vodka") if AS_PROXY => Some("vodka.exe with this DLL as winmm.dll (VODKA: use its mods folder)".to_string()),
+        Some(_) if !has_ntreadfile => Some("the host exe does not import ntdll!NtReadFile (the voice's read hook)".to_string()),
+        Some(_) => None,
+    };
+    let voice_host = voice_why_not.is_none();
+    if voice_host {
+        if let Some(path) = SELF_PATH.get() {
+            voice::start(path.clone());
+        }
+    }
     let how = if AS_PROXY {
         let bound = exports::VS_SLOTS.iter().filter(|&&s| s != 0).count();
         format!("as winmm.dll ({bound} of {} winmm functions passed on)", exports::COUNT)
@@ -147,6 +208,31 @@ unsafe extern "system" fn worker(_: *mut c_void) -> u32 {
         host.display(),
         GetCurrentProcessId()
     ));
+    // One line that says where this runs and which game folder the voice will use.
+    let (game_dir, game_dir_from) = voice::game_dir_for_log();
+    log(&format!(
+        "host: {} ({}, {}); game dir: {} ({game_dir_from}){}",
+        kind.unwrap_or("unknown"),
+        host.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()),
+        if AS_PROXY { "as winmm.dll" } else { "from a mods folder" },
+        game_dir.as_ref().map_or("not known yet".to_string(), |d| d.display().to_string()),
+        voice::host_env_note()
+    ));
+    if voice_host {
+        log(&format!(
+            "vicki voice: built in and started on {} ({VOICE_HOSTS}; vicki-voice.ini/.pack/.log beside this DLL); gate OFF until the swap's hooks are in and the settings are read{}",
+            kind.unwrap_or("?"),
+            match voice::separate_dll() {
+                Some(name) => format!("; a separate {name} is loaded: the built-in voice will place NO hooks"),
+                None => String::new(),
+            }
+        ));
+    } else {
+        log(&format!(
+            "vicki voice: not started: {} ({VOICE_HOSTS})",
+            voice_why_not.unwrap_or_default()
+        ));
+    }
 
     // The game's image: looked for every 0.25 s for up to five minutes (the runtime maps it
     // some time after the start).
@@ -175,7 +261,11 @@ unsafe extern "system" fn worker(_: *mut c_void) -> u32 {
         steady = if wears::code_ready(game) { steady + 1 } else { 0 };
         if steady >= 12 {
             match wears::install(game) {
-                Ok(()) => installed = true,
+                Ok(()) => {
+                    installed = true;
+                    // Only now may the voice's gate open (the swap is really in).
+                    settings::set_swap_active();
+                }
                 Err(e) => log(&format!("the hooks were NOT placed, the mod stays off: {e}")),
             }
             break;
@@ -203,6 +293,8 @@ unsafe extern "system" fn worker(_: *mut c_void) -> u32 {
         }
         // Test 22: what "body: theirs" lent to a character's record goes back after a few seconds.
         wears::body_give_back(None, true);
+        // Alpha 2.4 test: the wardrobe profiles are read in once and written here, off the game's thread.
+        profile::worker_tick();
         std::thread::sleep(Duration::from_secs(1));
     }
 }

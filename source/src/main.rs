@@ -1132,7 +1132,7 @@ impl App {
             for m in &mods {
                 let swap = m.id == mods::SWAP;
                 let tpfov = m.id == mods::TPFOV;
-                let title = if swap { tr(&l, "Protagonist Swap", "تبديل الشخصية") } else if tpfov { tr(&l, "Third-person view width (FOV)", "زاوية الرؤية بالمنظور الثالث (FOV)") } else { m.id.clone() };
+                let title = if swap { tr(&l, "Protagonist Swap", "تبديل الشخصية") } else if m.id == mods::GOALS { tr(&l, "Achievements, 100% and map", "الإنجازات وقائمة 100% والخريطة") } else if m.id == mods::SPEEDO { tr(&l, "Speedometer", "عدّاد السرعة") } else if tpfov { tr(&l, "Third-person view width (FOV)", "زاوية الرؤية بالمنظور الثالث (FOV)") } else { m.id.clone() };
                 card(ui, &title, |ui| {
                     let mut on = self.s.mods_on.get(&m.id).copied().unwrap_or(false);
                     row(ui, &l, |ui| {
@@ -1157,7 +1157,31 @@ impl App {
                                     }
                                 });
                             });
+                            if now != key {
+                                // What the character wears: the game's own wardrobe and shops, or one of their outfits.
+                                let (wardrobe, look) = if key == "lucia" { ("wardrobe", "lucia_look") } else { ("jason_wardrobe", "jason_look") };
+                                let shop = mods::swap_value(wardrobe).is_none_or(|v| !matches!(v.as_str(), "off" | "0"));
+                                let worn = mods::swap_value(look).unwrap_or_else(|| "0".into());
+                                let from_game = tr(&l, "The game's wardrobe and shops", "خزانة اللعبة والمحلات");
+                                let own = |n: &str| tr(&l, &format!("Own outfit {n}"), &format!("زيّ الشخصية {n}"));
+                                row(ui, &l, |ui| {
+                                    opt_label(ui, tr(&l, "Clothes", "الملابس"));
+                                    egui::ComboBox::from_id_salt(("clothes", key)).selected_text(if shop { from_game.clone() } else { own(&worn) }).width(220.0).show_ui(ui, |ui| {
+                                        if ui.selectable_label(shop, from_game).clicked() {
+                                            mods::set_swap(&[(wardrobe, "on")]);
+                                        }
+                                        // The main cast has nine outfits or more; the rest are in F5.
+                                        for n in 0..9 {
+                                            let n = n.to_string();
+                                            if ui.selectable_label(!shop && worn == n, own(&n)).clicked() {
+                                                mods::set_swap(&[(wardrobe, "off"), (look, &n)]);
+                                            }
+                                        }
+                                    });
+                                });
+                            }
                         }
+                        desc_label(ui, &l, tr_wrap(&l, "The game's wardrobe and shops: dress them there as usual, right after the change. Own outfits: the character's, numbered as in F5.", "«خزانة اللعبة والمحلات»: غيّر الملابس منها كالمعتاد فور تبديل الشخصية. «زيّ الشخصية»: ملابسها هي، بالأرقام التي في قائمة F5.", 80));
                         ui.add_space(6.0);
                         ui.separator();
                         self.voice_section(ui, ctx);
@@ -1176,6 +1200,13 @@ impl App {
                             });
                         });
                         desc_label(ui, &l, tr(&l, "Changes apply in the game within a few seconds.", "يُطبَّق التغيير داخل اللعبة خلال ثوانٍ."));
+                    } else if m.id == mods::GOALS {
+                        desc_label(ui, &l, tr_wrap(&l, "Press F7 in the game: achievements, what is left for 100%, and a map of the collectibles with an arrow to the one you choose (by Kindeeer). It only reads the game: your saves are not changed. Its texts are in English. Borderless window only.", "اضغط F7 داخل اللعبة: الإنجازات، وما بقي للوصول إلى 100%، وخريطة للمقتنيات مع سهم يدلّك على ما تختاره (من Kindeeer). يقرأ من اللعبة فقط ولا يغيّر حفظك. نصوصه بالإنجليزية. يظهر في وضع النافذة بلا حدود فقط.", 80));
+                    } else if m.id == mods::SPEEDO {
+                        desc_label(ui, &l, tr_wrap(&l, "Speed, gear and engine speed while you drive, in five looks (by Yannam-Builds). Its options are in the cheats menu (F4), under Better Speedometer. Borderless window only.", "السرعة والغيار ودورات المحرك أثناء القيادة، بخمسة أشكال (من Yannam-Builds). خياراته في قائمة الغش (F4) تحت «عدّاد السرعة». يظهر في وضع النافذة بلا حدود فقط.", 80));
+                        if on && !self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
+                            ui.label(RichText::new(tr(&l, "It works through the cheats menu: turn on the Cheats page (you may leave every cheat off).", "يعمل من خلال قائمة الغش: فعّل صفحة الغش، ويمكنك ترك كل الغش مطفأ.")).color(Color32::from_rgb(255, 150, 120)));
+                        }
                     } else {
                         let names: Vec<String> = m.files.iter().filter_map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
                         desc_label(ui, &l, format!("{}: {}", tr(&l, "Files", "الملفات"), names.join(", ")));

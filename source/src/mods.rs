@@ -38,6 +38,13 @@ pub fn set_tpfov_scale(v: &str) {
     let _ = std::fs::write(home().join(TPFOV).join(TPFOV_INI), format!("[fov]\r\nscale={v}\r\n"));
 }
 
+/// Better Speedometer (Yannam-Builds, GPL-3.0-or-later): an add-on of Kerosene, so it goes in only with
+/// the cheats on. Its options are in Kerosene's menu.
+pub const SPEEDO: &str = "better-speedometer";
+/// Local Achievements (Kindeeer, GPL-3.0-or-later): achievements, the 100% checklist and a map, on F7.
+/// What it keeps is in the engine's mods folder, in `Local-interactives`.
+pub const GOALS: &str = "local-achievements";
+
 /// The list of the files Sunline put into an engine's mods folder.
 const PLACED: &str = "sunline-mods.txt";
 
@@ -198,7 +205,7 @@ pub fn list() -> Vec<Mod> {
             files.iter().any(|p| is_code(p)).then(|| Mod { id: e.file_name().to_string_lossy().into_owned(), files })
         })
         .collect();
-    mods.sort_by_key(|m| (m.id != SWAP, m.id != TPFOV, m.id.to_lowercase()));
+    mods.sort_by_key(|m| ([SWAP, GOALS, SPEEDO, TPFOV].iter().position(|x| *x == m.id).unwrap_or(9), m.id.to_lowercase()));
     mods
 }
 
@@ -232,6 +239,9 @@ pub fn remove(id: &str) -> std::io::Result<()> {
 /// Whether a mod is loaded this time: on, or Protagonist Swap after it was used (it is loaded
 /// with `mod = off` then, which gives the leads their own looks back in the save).
 fn loaded(id: &str, on: &BTreeMap<String, bool>) -> bool {
+    if id == SPEEDO && !on.get(CHEATS).copied().unwrap_or(false) {
+        return false;
+    }
     on.get(id).copied().unwrap_or(false) || (id == SWAP && home().join(SWAP).join(SWAP_INI).is_file())
 }
 
@@ -358,6 +368,14 @@ mod tests {
         let name = "mandy-love.asi";
         let out = format!("{}.dll", name.trim_end_matches(".asi"));
         assert_eq!(out, "mandy-love.dll");
+    }
+
+    #[test]
+    fn the_speedometer_needs_the_cheats() {
+        let mut on = BTreeMap::from([(SPEEDO.to_owned(), true), (GOALS.to_owned(), true)]);
+        assert!(!loaded(SPEEDO, &on) && loaded(GOALS, &on));
+        on.insert(CHEATS.to_owned(), true);
+        assert!(loaded(SPEEDO, &on));
     }
 
     #[test]

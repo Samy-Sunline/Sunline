@@ -131,6 +131,18 @@ fn state(handle: u32) -> Option<(u8, [u8; 5], Pieces)> {
     Some((w[0x60 / 4] as u8, marks, pieces))
 }
 
+/// The game's base for the reads alone, with no hook placed (alpha 2.4 test: `registry` reads the
+/// lead's slots with `state`).
+pub fn set_base(base: usize) {
+    BASE.store(base, Relaxed);
+}
+
+/// The pieces of the state `handle` as the state table has them (memory reads only); `None` when
+/// the handle names no live state.
+pub fn state_pieces(handle: u32) -> Option<Pieces> {
+    state(handle).map(|s| s.2)
+}
+
 fn read() -> Vec<Record> {
     let mut out = Vec::new();
     let (Some(records), Some(count)) = (mem::u64(at(RECORDS)), mem::u32(at(RECORDS_COUNT))) else {
