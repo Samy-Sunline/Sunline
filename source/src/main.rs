@@ -2313,7 +2313,7 @@ impl App {
         let mut meaning = tr_wrap(&l, en, ar, 60);
         // What the card allows: NVIDIA stops RTX 40 at 2x by DLSS; more goes through MFG Unlocker (on by itself).
         if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
-            meaning = format!("{meaning}\n{}", tr(&l, "On RTX 40, 3x and more use MFG Unlocker.", "على RTX 40، يعمل 3x وما فوقه عبر MFG Unlocker."));
+            meaning = format!("{meaning}\n{}", tr(&l, "2x also turns on inside the game. 3x and 4x: choose them here before Play.", "يمكن تشغيل 2x من داخل اللعبة. أما 3x و4x فاخترهما هنا قبل التشغيل."));
         }
         // Found by the search, a name that leans on its section is said with it.
         let page = GRAPHICS_PAGES[graphics_page(item)];

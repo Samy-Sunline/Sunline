@@ -575,6 +575,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             }
         }
     }
+    if vodka && s.gpu != Gpu::Amd && dlss_frames_ready(&card, by) {
+        // DLSS frame generation is loaded at every start: 2x goes on and off in F10 with no restart.
+        env.insert("LARP_SL_PRELOAD".into(), "1".into());
+    }
     if vodka && s.nr_risky() {
         // DLSS 5 goes on beside MFG Unlocker's frames: the graphics page has warned the player.
         env.insert("LARP_NR_DIRECT_LEGACY".into(), "1".into());
@@ -858,6 +862,11 @@ pub(crate) fn darner_key(k: &str) -> String {
 /// Sunline's colours by the engine's names for them (`larp-overlay`'s theme.rs).
 const OVERLAY_THEME: &str = "bg=#140e1d;bg-elevated=#21172e;surface=#2c1f3d;surface-hover=#3a2950;border=#3b2c50;border-strong=#705c86;fg=#f6f0fa;fg-muted=#b3a6c4;fg-subtle=#85759c;accent=#ff8e89;accent-fg=#140e1d;ok=#85dea9;warn=#ffbe5a;danger=#ff5c78";
 
+/// Whether the card makes DLSS frames by itself (RTX 40 and 50) and no other generator is chosen.
+fn dlss_frames_ready(card: &str, generator: &str) -> bool {
+    (card.contains("RTX 40") || card.contains("RTX 50")) && matches!(generator, "dlss" | "default")
+}
+
 /// The Darner commit and our patch's version this Sunline is made for (setup\\setup-nv.bat builds it).
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
@@ -934,7 +943,17 @@ pub(crate) fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
 
 #[cfg(test)]
 mod memory_guard_tests {
-    use super::memory_guard_parse;
+    use super::{dlss_frames_ready, memory_guard_parse};
+    #[test]
+    fn dlss_frames_are_loaded_only_where_they_run() {
+        assert!(dlss_frames_ready("NVIDIA GeForce RTX 4070 Ti", "dlss"));
+        assert!(dlss_frames_ready("NVIDIA GeForce RTX 5080", "default"));
+        assert!(!dlss_frames_ready("NVIDIA GeForce RTX 4070 Ti", "fsr"));
+        assert!(!dlss_frames_ready("NVIDIA GeForce RTX 4070 Ti", "xess"));
+        assert!(!dlss_frames_ready("NVIDIA GeForce RTX 3080", "dlss"));
+        assert!(!dlss_frames_ready("NVIDIA GeForce GTX 1660", "dlss"));
+    }
+
     #[test]
     fn parses_the_powershell_line() {
         assert_eq!(memory_guard_parse("32|48|"), Some((32, 48, String::new())));
