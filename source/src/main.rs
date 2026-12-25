@@ -2623,9 +2623,12 @@ impl App {
                 (Some(Action::Ui { .. }), false) => ("Interface language changed ✔", "تم تغيير لغة الواجهة ✔"),
                 (Some(Action::AddVideos), false) => ("Videos added ✔", "تمت إضافة الفيديوهات ✔"),
                 (Some(Action::Uninstall), false) => ("Removed: the original files are back ✔", "تمت الإزالة وأُعيدت الملفات الأصلية ✔"),
-                (_, true) => ("It did not finish: make sure the game is closed and there is free space, then try again", "لم يكتمل: تأكد أن اللعبة مغلقة وأن هناك مساحة فارغة، ثم حاول مرة أخرى"),
+                (_, true) => ("It did not finish, and the installer gave no reason. Close the game and any torrent program, check the free space, then try again.", "لم يكتمل، ولم يذكر المثبّت السبب. أغلق اللعبة وأي برنامج تورنت، وتأكد من المساحة الفارغة، ثم حاول مرة أخرى."),
             };
             note = tr(&l, en, ar);
+        } else if failed && note.chars().any(|c| ('\u{600}'..='\u{6FF}').contains(&c)) {
+            // The installer's own reason, in Arabic.
+            note = tr_wrap("ar", "", &note, 90);
         }
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
             page_title(ui, tr(&l, "Arabic translation", "التعريب"), None);
@@ -2680,6 +2683,7 @@ impl App {
                 });
                 let detail = match status.state {
                     _ if busy => tr(&l, "This can take several minutes.", "قد يستغرق بضع دقائق."),
+                    State::Installed if have.as_deref().is_some_and(arabic::for_other_launchers) => tr_wrap(&l, "This version does not work through Sunline: remove it, then install the translation again.", "هذا الإصدار لا يعمل مع Sunline: أزله، ثم ثبّت التعريب من جديد.", 90),
                     State::Installed => format!(
                         "{} · {}",
                         if status.videos { tr(&l, "with videos", "مع الفيديوهات") } else { tr(&l, "no videos", "بدون الفيديوهات") },

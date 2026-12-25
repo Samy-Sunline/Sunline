@@ -1,6 +1,6 @@
 //! The Arabic translation (Kindiboy, enmaworld.com, GTA6-Arabic). Sunline takes its installer
 //! and its translated videos from the project's own releases (git.gtahub.st/enma/gta6-arabic)
-//! with Windows' curl, checks the installer against the release's CHECKSUMS.txt, and runs it
+//! with Windows' curl (one version: VERSION), checks the installer against the release's CHECKSUMS.txt, and runs it
 //! by its command line. The installer patches the game's own files and keeps the originals in
 //! `arabic-mod-backup`; it checks the videos zip against its own hash.
 //!
@@ -16,6 +16,9 @@ const API: &str = "https://git.gtahub.st/api/v1/repos/enma/gta6-arabic/releases"
 /// installer's own link to one zip answers 404.
 const VIDEOS_TAG: &str = "videos-1.0.0";
 const VIDEOS_ZIP: &str = "GTA6-Arabic-Videos.zip";
+/// The translation Sunline installs: the last that goes into the game's own files and that the engine knows
+/// the EXE of. From 1.1.0 it is a mod for the launchers its installer names, and Sunline is not among them.
+const VERSION: &str = "1.0.8-beta-2";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum State {
@@ -63,17 +66,23 @@ pub fn folder() -> PathBuf {
     std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)).unwrap_or_default().join("arabic")
 }
 
-/// The newest installer already in [`folder`].
-pub fn local_installer() -> Option<PathBuf> {
-    std::fs::read_dir(folder())
-        .ok()?
-        .flatten()
-        .filter(|e| {
-            let n = e.file_name().to_string_lossy().to_ascii_lowercase();
-            n.starts_with("gta6-arabic-") && n.ends_with(".exe")
-        })
-        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
-        .map(|e| e.path())
+/// The version whose installer does the work: the one in the game when it is a newer one than ours (it alone
+/// knows how to take itself out), else ours.
+fn version_for(installed: Option<&str>) -> String {
+    match installed {
+        Some(v) if newer(v, VERSION) => v.to_owned(),
+        _ => VERSION.to_owned(),
+    }
+}
+
+/// Whether the translation in the game is one that does not work through Sunline (1.1.0 and later).
+pub fn for_other_launchers(installed: &str) -> bool {
+    newer(installed, "1.0.99")
+}
+
+/// That version's installer in [`folder`], when it is there.
+fn local_installer(version: &str) -> Option<PathBuf> {
+    Some(folder().join(format!("GTA6-Arabic-v{version}.exe"))).filter(|p| p.is_file())
 }
 
 /// Windows' own curl; plain curl elsewhere (the Linux test run).
@@ -128,6 +137,31 @@ pub(crate) fn curl_file(url: &str, to: &Path, tick: &dyn Fn(u64)) -> Result<(), 
     }
 }
 
+/// The installer with its console in UTF-8: in Windows' own code page its Arabic lines, the reason of a failure
+/// among them, came out as '?'.
+#[cfg(windows)]
+fn utf8(installer: &Path, args: &[String]) -> Command {
+    use std::os::windows::process::CommandExt;
+    let mut c = Command::new("cmd.exe");
+    c.raw_arg(cmd_line(installer, args));
+    hidden(&mut c);
+    c
+}
+
+#[cfg(not(windows))]
+fn utf8(installer: &Path, args: &[String]) -> Command {
+    let mut c = Command::new(installer);
+    hidden(c.args(args));
+    c
+}
+
+/// What cmd.exe is given: each word in quotes (a folder's last `\\` would take its closing quote with it).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn cmd_line(installer: &Path, args: &[String]) -> String {
+    let words: Vec<String> = std::iter::once(installer.to_string_lossy().into_owned()).chain(args.iter().cloned()).map(|w| format!("\"{}\"", w.trim_end_matches('\\'))).collect();
+    format!("/d /s /c \"chcp 65001>nul & {}\"", words.join(" "))
+}
+
 pub(crate) fn sha256(path: &Path) -> Result<String, String> {
     // certutil prints a line naming the file, the hash, and a line that it is done.
     let out = if cfg!(windows) {
@@ -175,20 +209,20 @@ pub(crate) fn assets(json: &str) -> Vec<(String, u64, String)> {
         .unwrap_or_default()
 }
 
-/// The latest installer, taken from the releases when it is not here yet, and checked.
-fn ensure_installer(bar: &dyn Fn(Phase, u64, u64)) -> Result<PathBuf, String> {
+/// A version's installer, taken from its release when it is not here yet, and checked.
+fn ensure_installer(version: &str, bar: &dyn Fn(Phase, u64, u64)) -> Result<PathBuf, String> {
     let dir = folder();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let latest = match curl_text(&format!("{API}/latest")) {
+    let latest = match curl_text(&format!("{API}/tags/v{version}")) {
         Ok(j) => assets(&j),
         // Offline: the one here, if any.
-        Err(e) => return local_installer().ok_or(e),
+        Err(e) => return local_installer(version).ok_or(e),
     };
     let (name, size, url) = latest
         .iter()
         .find(|(n, _, _)| n.starts_with("GTA6-Arabic-") && n.ends_with(".exe"))
         .cloned()
-        .ok_or("no installer in the latest release")?;
+        .ok_or("no installer in the release")?;
     let sums = latest.iter().find(|(n, _, _)| n == "CHECKSUMS.txt").map(|(_, _, u)| curl_text(u)).transpose()?;
     let want = sums.as_deref().and_then(|t| checksum_for(t, &name)).ok_or("no checksum for the installer")?;
     let path = dir.join(&name);
@@ -322,13 +356,6 @@ pub fn installed_version(game: &str) -> Option<String> {
     v.get("version")?.as_str().map(str::to_owned)
 }
 
-/// The latest release's version (its tag without the `v`), or nothing offline.
-fn latest_version() -> Option<String> {
-    let json = curl_text(&format!("{API}/latest")).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&json).ok()?;
-    v.get("tag_name")?.as_str().map(|t| t.trim_start_matches('v').to_owned())
-}
-
 /// Whether `latest` is a newer translation than `installed`: by their numbers (1.0.8 > 1.0.3).
 /// A release of the installer alone (`1.0.8-beta-2`) keeps the translation's number, and the
 /// game says `1.0.8-beta` for it: no update.
@@ -360,24 +387,25 @@ pub fn run(game: String, action: Action, job: Arc<Mutex<Job>>, ctx: eframe::egui
             ctx.request_repaint();
         };
         let call = |installer: &Path, args: &[String]| -> Result<String, String> {
-            let out = hidden(&mut Command::new(installer)).args(args).output().map_err(|e| e.to_string())?;
+            let out = utf8(installer, args).output().map_err(|e| e.to_string())?;
             let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-            match text.lines().find_map(|l| l.trim().strip_prefix("error:")) {
+            match text.lines().find_map(|l| l.trim().trim_start_matches('\u{feff}').strip_prefix("error:")) {
                 Some(e) => Err(e.trim().to_owned()),
                 None => Ok(text),
             }
         };
         let ui = |en: bool| if en { "en" } else { "ar" }.to_owned();
+        let version = version_for(installed_version(&game).as_deref());
         let result = (|| -> Result<(PathBuf, String), String> {
             // The status needs the installer; with none here yet, nothing is installed by it
             // unless its backup folder says so.
             let backed_up = Path::new(&game).join("arabic-mod-backup").is_dir();
-            if action == Action::Status && local_installer().is_none() && !backed_up {
+            if action == Action::Status && local_installer(&version).is_none() && !backed_up {
                 return Err(String::new());
             }
-            let installer = match local_installer() {
+            let installer = match local_installer(&version) {
                 Some(here) if action == Action::Status => here,
-                _ => ensure_installer(&bar)?,
+                _ => ensure_installer(&version, &bar)?,
             };
             let args: Vec<String> = match &action {
                 Action::Status => return Ok((installer, String::new())),
@@ -400,7 +428,7 @@ pub fn run(game: String, action: Action, job: Arc<Mutex<Job>>, ctx: eframe::egui
             }
             Ok((installer, text))
         })();
-        let (installed_version, latest_version) = (installed_version(&game), latest_version());
+        let (installed_version, latest_version) = (installed_version(&game), Some(VERSION.to_owned()));
         let status = match &result {
             Ok((installer, _)) => call(installer, &["--status".into(), game.clone()]).map(|t| parse_status(&t)),
             Err(_) => Ok(Status {
@@ -411,7 +439,6 @@ pub fn run(game: String, action: Action, job: Arc<Mutex<Job>>, ctx: eframe::egui
         let mut j = job.lock().unwrap();
         j.note.clear();
         match &result {
-            // (The installer's own lines reach us as '?': its console's code page has no Arabic.)
             Ok(_) => {}
             Err(e) if !e.is_empty() => {
                 j.note = if readable(e) { e.clone() } else { String::new() };
@@ -444,6 +471,20 @@ fn readable(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_installer_is_ours_or_the_one_in_the_game() {
+        use super::{cmd_line, for_other_launchers, version_for, VERSION};
+        assert_eq!(version_for(None), VERSION);
+        assert_eq!(version_for(Some("1.0.3-beta")), VERSION);
+        assert_eq!(version_for(Some("1.0.9-beta")), "1.0.9-beta");
+        assert_eq!(version_for(Some("1.1.0-beta")), "1.1.0-beta");
+        assert!(for_other_launchers("1.1.0-beta") && !for_other_launchers("1.0.9-beta"));
+        assert_eq!(
+            cmd_line(std::path::Path::new(r"O:\GTA VI\a.exe"), &["--uninstall".into(), r"O:\GTA VI\game\".into()]),
+            r#"/d /s /c "chcp 65001>nul & "O:\GTA VI\a.exe" "--uninstall" "O:\GTA VI\game"""#
+        );
+    }
+
     #[test]
     fn a_newer_translation_is_by_its_numbers() {
         assert!(super::newer("1.0.8-beta-2", "1.0.3-beta"));

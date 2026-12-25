@@ -6,6 +6,7 @@
 
 ### الجديد في هذا التحديث
 - **قائمة F10 ولوحة F9 بالعربية:** إعدادات الرسوم داخل اللعبة ولوحة الأداء والتنبيهات صارت بالعربية ومن اليمين إلى اليسار. تطفئها أو تشغّلها من صفحة الرسوم.
+- **إصلاح تثبيت التعريب وإزالته:** يستخدم Sunline الآن إصدارًا من التعريب يعمل معه، ويعرض سبب الفشل الحقيقي بدل رسالة المساحة العامة.
 - **توليد الإطارات من داخل اللعبة:** على RTX 40 و50 يعمل DLSS 2x ويتوقف من F10 دون إعادة تشغيل. أما 3x و4x على RTX 40 فاخترهما من Sunline قبل التشغيل.
 - **إصلاح L1 وR1 في قائمة F10 بالعربية:** كل زر ينقلك إلى التبويب الذي في جهته.
 - **صفحة الرسوم والأداء من جديد:** الأوضاع الجاهزة بطاقات، والخيارات أزرار تضغطها مباشرة، و«كل الإعدادات» في 13 قسمًا مع بحث، وأسماء أوضح مطابقة لقائمة F10.
@@ -33,6 +34,7 @@
 
 ### New in 3.0
 - **The F10 menu and the F9 panel in Arabic:** the engine's settings, performance panel and notices, right to left, with a switch on the Graphics page (when Sunline is in Arabic).
+- **Installing and removing the Arabic translation:** Sunline now takes a version that works with it, and shows the real reason when it fails.
 - **Frame generation from inside the game:** on RTX 40 and 50, DLSS 2x goes on and off in F10 with no restart. On RTX 40, choose 3x and 4x in Sunline before Play.
 - **L1 and R1 in the Arabic F10 menu:** each now goes to the tab on its own side.
 - **The Graphics page made anew:** the presets are tiles, most choices are one press away, All settings has 13 sections with a search, and the names are plainer.
