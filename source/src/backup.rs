@@ -1,15 +1,16 @@
-//! Save backups for both engines. Taken before a build, an engine switch and a
-//! translation change, kept in <Sunline>\backups\<time> <reason>\{darner,cnf},
+//! Save backups for every engine. Taken before a build, an engine switch, a new engine's first
+//! start and a translation change, kept in <Sunline>\backups\<time> <reason>\{vodka,darner,cnf},
 //! the last 10 only. A restore first backs up what is there now.
 
 use std::path::{Path, PathBuf};
 
 const KEEP: usize = 10;
 
-/// The two save folders: (name in the backup, folder).
-pub fn sources() -> [(&'static str, PathBuf); 2] {
+/// The save folders: (name in the backup, folder).
+pub fn sources() -> [(&'static str, PathBuf); 3] {
     let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
     [
+        ("vodka", local.join("vodka").join("data").join("7952987A")),
         ("darner", super::darner_home().join("data").join("7952987A")),
         ("cnf", local.join("larp").join("data").join("7952987A")),
     ]
@@ -49,11 +50,27 @@ fn now() -> String {
     }
 }
 
+/// Before a new engine's first start: the saves, once. `mark` names the engine that last ran.
+pub fn before_engine(mark: &Path, engine: &str) -> Option<PathBuf> {
+    if std::fs::read_to_string(mark).is_ok_and(|t| t.trim() == engine) {
+        return None;
+    }
+    let made = take("engine");
+    if made.is_none() && sources().iter().any(|(_, d)| has_files(d)) {
+        return None; // The copy failed: tried again at the next start.
+    }
+    if let Some(dir) = mark.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(mark, engine);
+    made
+}
+
 fn has_files(dir: &Path) -> bool {
     std::fs::read_dir(dir).map(|mut d| d.next().is_some()).unwrap_or(false)
 }
 
-/// Copies both save folders. `reason` is a short ASCII word: build, engine, arabic, restore.
+/// Copies the save folders. `reason` is a short ASCII word: build, engine, arabic, restore.
 pub fn take(reason: &str) -> Option<PathBuf> {
     let present: Vec<_> = sources().into_iter().filter(|(_, d)| has_files(d)).collect();
     if present.is_empty() {

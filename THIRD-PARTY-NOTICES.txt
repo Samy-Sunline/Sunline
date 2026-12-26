@@ -25,7 +25,7 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    AMD's licence, which allows redistribution in binary form, is beside them: amd-fidelityfx-license.md.
    Copyright Advanced Micro Devices, Inc. AMD and FidelityFX are trademarks of AMD. Not made or endorsed by AMD.
 
-5. The engines: Vodka (skuza-oss), CNF / larp (gamingwithhomie) and Darner, each GPL-3.0-or-later, built from
+5. The engines: Vodka (skuza-oss) as continued in Vodka Continued 1.1.0-beta.2 (ClemEsBot1), CNF / larp (gamingwithhomie) and Darner, each GPL-3.0-or-later, built from
    their source with our patches (patches\). Each engine's LICENSE is in its folder.
 
 6. Protagonist Swap (Sweet-Victory), GPL-3.0-or-later: mods\protagonist-swap\protagonist-swap.dll, built from

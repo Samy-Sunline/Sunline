@@ -1,50 +1,62 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title Sunline - build Vodka 2.0 (for the Sunline release)
-rem Builds Vodka 2.0: Vodka (skuza-oss/vodka) v0.9.0-rc.4 with our fixes, beside Sunline in Vodka2, for
-rem NVIDIA and AMD Radeon cards alike (Sunline's only Vodka). Sunline itself
-rem never runs this: the engines come built inside the Sunline download. Git and Rust are needed here.
+title Sunline - build Sunline Engine 4.0 (for the Sunline release)
+rem Builds Sunline Engine 4.0: Vodka Continued 1.1.0-beta.2 with our fixes, beside Sunline in Vodka2, for
+rem NVIDIA and AMD Radeon cards alike. Sunline itself never runs this: the engine comes built inside the
+rem Sunline download. Git and Rust are needed here, and the engine's source as a zip:
+rem   setup-vodka2.bat [Vodka2 folder] [source zip]
+rem With no zip named it is looked for in "Engine Source", beside the Script folder or beside Sunline.
 set "ROOT=%~dp0.."
 set "REPO=%ROOT%\Vodka2"
 if not "%~1"=="" set "REPO=%~1"
-set "DARNER=%ROOT%\Darner"
-if not exist "%DARNER%\target\release\D3D12" set "DARNER=%ROOT%\VIctory-NVIDIA"
-rem %2: the Darner folder Sunline uses (its D3D12 runtime is shared).
-if not "%~2"=="" set "DARNER=%~2"
-set "COMMIT=2c103816123d2fb1e4d79acba11674e3e5d9d4dc"
+set "NAME=vodka-continued-1.1.0-beta.2"
+set "SRCZIP=%~2"
+if "%SRCZIP%"=="" for %%d in ("%ROOT%\Engine Source" "%ROOT%\..\Engine Source") do if exist "%%~d\%NAME%.zip" set "SRCZIP=%%~d\%NAME%.zip"
+set "SHA=d0b7e5edeba3be12bf903c10d8f3a73ab27efd5c776ab0c8d7f0e471decd4615"
 set "PATCH=%ROOT%\patches\vodka2-ours.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
 if not exist "%LOGS%" mkdir "%LOGS%"
 set "OUT=%LOGS%\vodka2-setup.txt"
-echo %DATE% %TIME% REPO=%REPO% DARNER=%DARNER%> "%OUT%"
+echo %DATE% %TIME% REPO=%REPO% SOURCE=%SRCZIP%> "%OUT%"
 where git >nul 2>&1 || (echo Git is missing:   winget install Git.Git& echo git missing>> "%OUT%"& pause& exit /b 1)
 where cargo >nul 2>&1 || (echo Rust is missing:  winget install Rustlang.Rustup   and Visual Studio Build Tools with C++& echo cargo missing>> "%OUT%"& pause& exit /b 1)
-if exist "%REPO%\.git" git -C "%REPO%" fetch -q --tags origin
-git -C "%REPO%" cat-file -e %COMMIT% >nul 2>&1 || (
-  if exist "%REPO%" rd /s /q "%REPO%"
-  git -c core.autocrlf=false clone https://github.com/skuza-oss/vodka "%REPO%" 2>> "%OUT%" || (echo Download failed& echo clone failed>> "%OUT%"& pause& exit /b 1)
-)
-pushd "%REPO%"
+if not exist "%SRCZIP%" (echo The engine's source is missing: put %NAME%.zip in "Engine Source".& echo no source zip>> "%OUT%"& pause& exit /b 1)
+certutil -hashfile "%SRCZIP%" SHA256 | find /i "%SHA%" >nul || (echo This is not the source zip our patch is made for.& echo wrong source zip>> "%OUT%"& pause& exit /b 1)
+rem The sources in "source", kept apart from the built engine; "target" stays, so a second build is short.
+set "SRC=%REPO%\source"
+if exist "%SRC%.new" rmdir /s /q "%SRC%.new"
+mkdir "%SRC%.new"
+tar -xf "%SRCZIP%" -C "%SRC%.new" --strip-components 1 2>> "%OUT%" || (echo Could not unpack the source& echo unpack failed>> "%OUT%"& pause& exit /b 1)
+if exist "%SRC%\target" move "%SRC%\target" "%SRC%.new\target" >nul
+if exist "%SRC%" rmdir /s /q "%SRC%"
+move "%SRC%.new" "%SRC%" >nul || (echo Could not place the source& echo move failed>> "%OUT%"& pause& exit /b 1)
+pushd "%SRC%"
+git init -q
 git config core.autocrlf false
-git reset -q --hard %COMMIT% 2>> "%OUT%" || (echo Checkout failed& echo checkout failed>> "%OUT%"& popd& pause& exit /b 1)
-git clean -fdq -e target
-git apply "%PATCH%" 2>> "%OUT%" || (echo Patch failed& echo patch failed>> "%OUT%"& popd& pause& exit /b 1)
+git apply --whitespace=nowarn "%PATCH%" 2>> "%OUT%" || (echo Patch failed& echo patch failed>> "%OUT%"& popd& pause& exit /b 1)
+rem AMD's 13 shader files the frame generation fixes are built from, each checked by its hash.
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\fetch-ffx.ps1 >> "%OUT%" 2>&1 || (echo AMD's files could not be downloaded& echo ffx failed>> "%OUT%"& popd& pause& exit /b 1)
+set "VODKA_BUILD_ID=1.1.0-beta.2-sunline-v3a"
+set "RUSTFLAGS=-C target-cpu=x86-64-v3"
 echo === Building Sunline Engine 4.0 - about 20-40 minutes the first time ===
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%REPO%" -Log "%LOGS%\vodka2-build.log" -Package larp || (echo Build failed - see logs\vodka2-build.log& echo build failed>> "%OUT%"& popd& pause& exit /b 1)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%SRC%" -Log "%LOGS%\vodka2-build.log" -Package larp || (echo Build failed - see logs\vodka2-build.log& echo build failed>> "%OUT%"& popd& pause& exit /b 1)
 set "BIN=%REPO%\target\release"
 rem The replacement shaders beside vodka.exe, where it looks for them (as in its release zip), with
 rem every file of each (v0.7.2's .cbvs, .srvs, .tsrvs and .tuavs binding files among them).
-if exist "%REPO%\target\shader-replace" robocopy "%REPO%\target\shader-replace" "%BIN%\shader-replace" /mir /njh /njs /nfl /ndl >nul
+if not exist "%BIN%" mkdir "%BIN%"
+copy /y "%SRC%\target\release\vodka.exe" "%BIN%\" >nul || (echo vodka.exe is missing after the build& echo no exe>> "%OUT%"& popd& pause& exit /b 1)
+copy /y "%SRC%\LICENSE" "%REPO%\LICENSE" >nul
+robocopy "%SRC%\target\shader-replace" "%BIN%\shader-replace" /mir /njh /njs /nfl /ndl >nul
 rem Its runtimes for both makes of card: Microsoft's D3D12 1.620, NVIDIA's Streamline and DLSS (in
 rem streamline\ and dlss\), AMD's FidelityFX SDK (FSR upscaling and frame generation, in fsr\) and
 rem SDL3.dll (DualSense and DualShock 4 pads).
 rem Taken by Vodka's own script from their publishers, each checked by its hash and signature.
 if exist "%BIN%\D3D12" rmdir /s /q "%BIN%\D3D12"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%REPO%\scripts\get-runtimes.ps1' -Destination '%BIN%' -Components D3D12,DLSS,Streamline,FSR,SDL3" >> "%OUT%" 2>&1 || (echo Runtime download failed& echo runtimes failed>> "%OUT%"& popd& pause& exit /b 1)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%SRC%\scripts\get-runtimes.ps1' -Destination '%BIN%' -Components D3D12,DLSS,Streamline,FSR,SDL3" >> "%OUT%" 2>&1 || (echo Runtime download failed& echo runtimes failed>> "%OUT%"& popd& pause& exit /b 1)
 if not exist "%BIN%\vodka.exe" (echo vodka.exe is missing after the build& echo no exe>> "%OUT%"& popd& pause& exit /b 1)
-echo %COMMIT% v2h> sunline-build.txt
+echo %NAME% v3a> "%REPO%\sunline-build.txt"
 echo built>> "%OUT%"
 popd
 echo === Done. Open Sunline and press PLAY ===

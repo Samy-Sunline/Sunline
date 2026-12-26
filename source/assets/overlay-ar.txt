@@ -635,3 +635,223 @@ Tap	ضغط متكرر
 Hold	ضغط مطوّل
 Click	نقرة
 Sharpening	الحدّة
+DualSense	DualSense
+For PlayStation controllers.	لأيدي تحكم PlayStation.
+Sound and light	الصوت والإضاءة
+Touchpad	لوحة اللمس
+Flying	الطيران
+Boats and swimming	القوارب والسباحة
+DualSense Edge	DualSense Edge
+Aircraft bumper yaw (Controls) puts yaw on L1/R1, fire on Cross and the weapon wheel on Square.	«انعراج الطائرة بأزرار الكتف» في صفحة التحكم يضع الانعراج على L1 وR1، والإطلاق على X، وعجلة الأسلحة على المربع.
+Swimming uses your On foot buttons. Changing one here changes it on foot too.	تستخدم السباحة أزرار المشي نفسها. تغيير زر هنا يغيّره على الأقدام أيضًا.
+Reset controller buttons	إعادة ضبط أزرار اليد
+Puts every action back on its own button, on foot and in every vehicle.	يعيد كل فعل إلى زره الأصلي، على الأقدام وفي كل مركبة.
+Press Cross or Enter, then the new button; Esc or 5 seconds cancels. Its old button takes what the new one did. Only while you play.	اضغط X أو Enter ثم الزر الجديد، ويُلغى بـEsc أو بعد 5 ثوانٍ. يأخذ الزر القديم وظيفة الزر الجديد. أثناء اللعب فقط.
+Sprint on foot, swim faster and confirm.	الركض والسباحة السريعة والتأكيد.
+Jump and climb on foot.	القفز والتسلق على الأقدام.
+Crouch on foot.	الانحناء على الأقدام.
+Look behind on foot.	النظر إلى الخلف على الأقدام.
+Enter vehicle	ركوب المركبة
+Get into a vehicle.	ركوب مركبة.
+Interact, and the partner menu.	التفاعل، وقائمة الشريك.
+The left contextual action on foot.	الفعل المتاح على سهم اليسار أثناء المشي.
+Fire or attack.	الإطلاق أو الهجوم.
+Aim.	التصويب.
+Reload, cancel and melee.	إعادة التعبئة والإلغاء والضرب باليد.
+Hold it for the weapon wheel.	اضغطه مطولًا لعجلة الأسلحة.
+Hold it for the weapon wheel while driving.	اضغطه مطولًا لعجلة الأسلحة أثناء القيادة.
+Take cover.	الاحتماء.
+Accelerate	التسارع
+Accelerate in a car or on a bike.	التسارع في السيارة أو على الدراجة.
+Brake	الفرامل
+Brake in a car or on a bike.	الفرامل في السيارة أو على الدراجة.
+The handbrake.	فرامل اليد.
+The horn.	البوق.
+Fire from vehicle	الإطلاق من المركبة
+Fire from a car or a bike.	الإطلاق من السيارة أو الدراجة.
+Look behind while driving.	النظر إلى الخلف أثناء القيادة.
+Radio	الراديو
+The radio.	الراديو.
+The headlights.	المصابيح.
+Exit vehicle	النزول من المركبة
+Get out of a car or off a bike.	النزول من السيارة أو الدراجة.
+Throttle / Accelerate	دفع المحرك / التسارع
+Throttle in a plane, a helicopter or a blimp.	دفع المحرك في الطائرة أو المروحية أو المنطاد.
+Yaw left	الانعراج يسارًا
+Turn the nose left.	توجيه مقدمة الطائرة يسارًا.
+Yaw right	الانعراج يمينًا
+Turn the nose right.	توجيه مقدمة الطائرة يمينًا.
+Fire the aircraft's weapons.	إطلاق أسلحة الطائرة.
+Raise and lower the landing gear.	رفع عجلات الهبوط وإنزالها.
+Exit aircraft	النزول من الطائرة
+Get out of the aircraft.	النزول من الطائرة.
+Drone up	صعود الدرون
+Fly a drone up. Drones have their own buttons.	صعود الدرون. للدرون أزراره الخاصة.
+Drone down	نزول الدرون
+Fly a drone down. Drones have their own buttons.	نزول الدرون. للدرون أزراره الخاصة.
+Accelerate a boat.	تسارع القارب.
+Brake a boat.	فرامل القارب.
+Boat jump	قفزة القارب
+Jump with a boat.	القفز بالقارب.
+The boat's horn.	بوق القارب.
+Fire from boat	الإطلاق من القارب
+Fire from a boat.	الإطلاق من القارب.
+Look behind in a boat.	النظر إلى الخلف في القارب.
+Exit boat	النزول من القارب
+Get out of the boat.	النزول من القارب.
+Swim faster	السباحة السريعة
+Swim faster. The same button as Sprint / Confirm on foot.	السباحة السريعة. الزر نفسه للركض والتأكيد على الأقدام.
+Open the phone. Up in menus. In every seat.	فتح الهاتف، والأعلى في القوائم. في كل مقعد.
+Hold it for quick navigation. In every seat.	اضغطه مطولًا للتنقل السريع. في كل مقعد.
+Open the map. In every seat.	فتح الخريطة. في كل مقعد.
+Open the pause menu. In every seat.	فتح قائمة الإيقاف. في كل مقعد.
+Raw reflections	الانعكاسات الخام
+Sharper, fuller reflections, especially on water. Costs some FPS. If they fail, most of that stays until a restart. Needs DLSS with Ray Reconstruction, and both stay on while raw reflections run.	انعكاسات أوضح وأكمل، وخاصة على الماء. تأخذ بعض الإطارات. إذا تعطلت بقي أغلب أثرها حتى إعادة التشغيل. تحتاج إلى DLSS مع إعادة بناء الأشعة، ويبقى الاثنان مفعّلين ما دامت تعمل.
+Texture sharpness	حدّة الخامات
+Sharp keeps fine texture detail when upscaling. Choose Soft if metal grating or fabric shimmers. Applies after a restart.	«حادة» تحفظ تفاصيل الخامات الدقيقة مع رفع الدقة. اختر «ناعمة» إذا لمعت الشبكات المعدنية أو الأقمشة. يُطبَّق بعد إعادة تشغيل اللعبة.
+16x anisotropic filtering	ترشيح الخامات 16x
+Keeps roads, floors and walls sharp when seen at a low angle. Off uses the game's own, lower levels. Applies after a restart, which prepares some shaders again.	يُبقي الطرق والأرضيات والجدران واضحة من الزوايا المنخفضة. عند الإيقاف تُستخدم مستويات اللعبة الأقل. يُطبَّق بعد إعادة تشغيل اللعبة، ويُعاد معه تجهيز بعض الشيدرز.
+Smooth lamp shadows	تنعيم ظلال المصابيح
+Softens the grainy edges of ray-traced lamp shadows. Only works with Ray-traced local shadows on Medium or higher. Costs some FPS. Applies after a restart.	ينعّم الحواف المحببة لظلال المصابيح بتتبع الأشعة. يعمل فقط مع ظلال الأضواء القريبة بتتبع الأشعة على «متوسط» فأعلى. يأخذ بعض الإطارات. يُطبَّق بعد إعادة تشغيل اللعبة.
+Full-detail reflections	انعكاسات بكامل التفاصيل
+Reflections in water and glass look sharper. Costs some FPS. Applies after a restart.	تصبح انعكاسات الماء والزجاج أوضح. تأخذ بعض الإطارات. تُطبَّق بعد إعادة تشغيل اللعبة.
+Shows your character's view everywhere, or only while you are in a vehicle. Requires game version 1.0.2.1.	يعرض منظور شخصيتك في كل مكان، أو داخل المركبات فقط. يحتاج إلى إصدار اللعبة 1.0.2.1.
+Settings menu key	مفتاح قائمة الإعدادات
+Open or close settings. Reset to restore F10.	يفتح قائمة الإعدادات ويغلقها. أعده إلى الأصل ليرجع F10.
+First-person key	مفتاح منظور الشخص الأول
+Choose Off to free F7 for another action.	اختر «إيقاف» لتستخدم F7 لفعل آخر.
+Performance overlay	لوحة الأداء
+Show a compact frame rate display or detailed performance statistics.	يعرض عدد الإطارات فقط، أو تفاصيل الأداء كاملة.
+Choose where on the screen to show the performance overlay.	اختر موضع لوحة الأداء على الشاشة.
+Resize the settings menu and its text. The menu stays centered.	يغيّر حجم قائمة الإعدادات ونصوصها، وتبقى في الوسط.
+Top center	أعلى الوسط
+Bottom center	أسفل الوسط
+Everywhere	في كل مكان
+In vehicles	في المركبات
+1 level down	أقل بدرجة
+2 levels down	أقل بدرجتين
+Controller only	اليد فقط
+Controller and main output	اليد ومخرج الصوت
+Simple	مختصرة
+Sharp	حادة
+Soft	ناعمة
+Controller buttons reset.	أُعيد ضبط أزرار اليد.
+That key is already in use.	هذا المفتاح مستخدم.
+That key is used by a shortcut.	هذا المفتاح مستخدم لاختصار.
+{} is used by a shortcut.	{} مستخدم لاختصار.
+Gas ramp	تدرّج التسارع
+How long W takes to reach full gas while driving, like an analog trigger. A quick tap stays light. Off gives full gas at once.	المدة التي يحتاجها W للوصول إلى أقصى تسارع أثناء القيادة، كزناد اليد. الضغطة السريعة تبقى خفيفة. عند الإيقاف يصل فورًا.
+700 ms (recommended)	700 ms (موصى به)
+Auto uses FSR this session. For DLSS, check the frame generation settings in the launcher and restart the game.	يستخدم التلقائي FSR في هذه الجلسة. لاستخدام DLSS راجع توليد الإطارات في Sunline ثم أعد تشغيل اللعبة.
+Auto uses FSR this session. {}	يستخدم التلقائي FSR في هذه الجلسة. {}
+Apply	تطبيق
+Match trigger strength	كقوة الزناد
+match trigger strength	كقوة الزناد
+Not applied	لم يُطبَّق
+Press a controller button within 5 seconds. Esc cancels.	اضغط زرًا في اليد خلال 5 ثوانٍ. يلغي Esc.
+Press a button	اضغط زرًا
+Press Enter or {}, or click this row, to switch to {}.	اضغط Enter أو {}، أو انقر هذا السطر، للتبديل إلى {}.
+Button remapping is not active on this game version. Your choices are saved.	تغيير الأزرار لا يعمل على هذا الإصدار من اللعبة. اختياراتك محفوظة.
+Raw reflections failed and could not be switched off. Restart the game to change this.	تعطلت الانعكاسات الخام وتعذّر إيقافها. أعد تشغيل اللعبة لتغيير هذا الخيار.
+Stays on while Raw reflections run. To change it, remove the environment variable LARP_RR_RAW, turn off Raw reflections and restart the game.	يبقى مفعّلًا ما دامت الانعكاسات الخام تعمل. لتغييره احذف المتغير LARP_RR_RAW وأوقف الانعكاسات الخام ثم أعد تشغيل اللعبة.
+Stays on while Raw reflections run. To change it, remove the environment variable LARP_RR_RAW and restart the game.	يبقى مفعّلًا ما دامت الانعكاسات الخام تعمل. لتغييره احذف المتغير LARP_RR_RAW ثم أعد تشغيل اللعبة.
+Stays on while Raw reflections run. To change it, turn off Raw reflections and restart the game.	يبقى مفعّلًا ما دامت الانعكاسات الخام تعمل. لتغييره أوقف الانعكاسات الخام ثم أعد تشغيل اللعبة.
+Stays on until you restart the game. Raw reflections are off from the next start.	يبقى مفعّلًا حتى تعيد تشغيل اللعبة. تتوقف الانعكاسات الخام من التشغيل التالي.
+Rain Fix unavailable. Requires the weather hook for build 1.0.2.1.	إصلاح المطر غير متاح. يحتاج إلى إصدار اللعبة 1.0.2.1.
+Raise the frame rate limit in Settings	ارفع حد الإطارات من الإعدادات
+Settings has no higher frame rate limit	لا يوجد حد إطارات أعلى في الإعدادات
+Rooms may look blue or white. You can keep playing.	قد تظهر الغرف زرقاء أو بيضاء. يمكنك متابعة اللعب.
+VRAM used	ذاكرة الكرت المستخدمة
+/ {} GiB target	/ {} GB الهدف
+/ {} GiB budget	/ {} GB المتاح
+GiB	GB
+Cross	X
+Circle	الدائرة
+Square	المربع
+Triangle	المثلث
+D-pad up	سهم الأعلى
+D-pad down	سهم الأسفل
+D-pad right	سهم اليمين
+Options	Options
+Touchpad click	ضغط لوحة اللمس
+Left paddle	العتلة اليسرى
+Right paddle	العتلة اليمنى
+Left Fn	زر Fn الأيسر
+Right Fn	زر Fn الأيمن
+Cross / A	X / A
+Circle / B	الدائرة / B
+Square / X	المربع / X
+Triangle / Y	المثلث / Y
+D-Pad Up	سهم الأعلى
+D-Pad Down	سهم الأسفل
+D-Pad Left	سهم اليسار
+D-Pad Right	سهم اليمين
+Create / Touchpad Click / View	Create / ضغط لوحة اللمس / View
+Controller connection	اتصال اليد
+Auto: cable if it's in, else Bluetooth. Bluetooth: always wireless. USB: no haptics or sound without cable. Also works with a PS4 controller.	تلقائي: السلك إن كان موصولًا، وإلا فالبلوتوث. بلوتوث: لاسلكي دائمًا. USB: لا اهتزاز دقيق ولا صوت دون سلك. يعمل مع يد PS4 أيضًا.
+Vibration strength	قوة الاهتزاز
+DualSense, on top of the game's own vibration setting: off there is off here. A low Windows volume for the controller makes it weaker.	ليد DualSense، فوق إعداد الاهتزاز في اللعبة: إيقافه هناك يوقفه هنا. انخفاض صوت اليد في ويندوز يُضعف الاهتزاز.
+Haptics boost	تقوية الاهتزاز
+DualSense, USB and Bluetooth. Makes vibration stronger than on PS5, up to about Xbox strength at Max.	ليد DualSense بالسلك والبلوتوث. يجعل الاهتزاز أقوى من PS5، ويقارب قوة يد Xbox عند الأقصى.
+Trigger strength	قوة الزناد
+DualSense: how strong the adaptive triggers are. 10 is as on PS5. Above 10: stronger than PS5, uses more battery.	قوة مقاومة الزنادين في يد DualSense. القيمة 10 كما في PS5، وما فوقها أقوى ويستهلك البطارية أكثر.
+Aim trigger	زناد التصويب
+Shoot trigger	زناد الإطلاق
+Brake trigger	زناد الفرامل
+Gas trigger	زناد التسارع
+Not on PS5. L2 on foot and as a passenger. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.	ليس في PS5. الزناد L2 على الأقدام وفي مقعد الراكب. الأصل: «قوة الزناد». ما فوق 10 أقوى من PS5 ويستهلك البطارية أكثر.
+Not on PS5. R2 on foot and as a passenger. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.	ليس في PS5. الزناد R2 على الأقدام وفي مقعد الراكب. الأصل: «قوة الزناد». ما فوق 10 أقوى من PS5 ويستهلك البطارية أكثر.
+Not on PS5. L2 in the driver's seat of any vehicle. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.	ليس في PS5. الزناد L2 في مقعد السائق لأي مركبة. الأصل: «قوة الزناد». ما فوق 10 أقوى من PS5 ويستهلك البطارية أكثر.
+Not on PS5. R2 in the driver's seat of any vehicle. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.	ليس في PS5. الزناد R2 في مقعد السائق لأي مركبة. الأصل: «قوة الزناد». ما فوق 10 أقوى من PS5 ويستهلك البطارية أكثر.
+Always on stiffness	مقاومة دائمة
+Not on PS5, uses more battery. Steady resistance on both triggers, 10 is full. Adds to light game effects. Off in menus, the map and F10.	ليس في PS5، ويستهلك البطارية أكثر. مقاومة ثابتة على الزنادين، وأقصاها 10. تُضاف إلى مؤثرات اللعبة الخفيفة. تتوقف في القوائم والخريطة وF10.
+Controller speaker	سماعة اليد
+DualSense: phone, calls, GPS and police radio on its speaker, or on your normal output too. Off with headphones in the controller.	في يد DualSense: الهاتف والمكالمات وGPS ولاسلكي الشرطة من سماعتها، أو من مخرج الصوت أيضًا. تتوقف عند توصيل سماعة رأس باليد.
+Controller speaker volume	صوت سماعة اليد
+DualSense: how loud its speaker is, 1 to 10. Needs Controller speaker on.	مستوى صوت سماعة يد DualSense من 1 إلى 10. يحتاج إلى تشغيل سماعة اليد.
+Mute button	زر كتم الصوت
+DualSense: a press moves its speaker's sounds to the normal output, or back. Lit while muted.	في يد DualSense: ضغطة تنقل أصوات سماعتها إلى مخرج الصوت أو تعيدها. يضيء الزر أثناء الكتم.
+Controller phone and GPS	الهاتف وGPS من اليد
+DualSense: phone, calls and GPS play on the controller. Needs Controller speaker on.	في يد DualSense: الهاتف والمكالمات وGPS من سماعة اليد. يحتاج إلى تشغيل سماعة اليد.
+Controller cop scanner	لاسلكي الشرطة من اليد
+DualSense: the cop scanner plays on the controller. Needs Controller speaker on.	في يد DualSense: لاسلكي الشرطة من سماعة اليد. يحتاج إلى تشغيل سماعة اليد.
+Light bar effect	تأثير شريط الإضاءة
+Police lights on the light bar. Turn this off to keep your Light bar color on all the time. Also works with a PS4 controller.	أضواء الشرطة على شريط الإضاءة. أوقفه ليبقى لونك ظاهرًا دائمًا. يعمل مع يد PS4 أيضًا.
+Light bar color	لون شريط الإضاءة
+Not on PS5. The light bar's color while the police are not chasing you. Also works with a PS4 controller.	ليس في PS5. لون الشريط حين لا تطاردك الشرطة. يعمل مع يد PS4 أيضًا.
+Jason's light bar color	لون الشريط مع جيسون
+Not on PS5. Instead of Light bar color while you play Jason. Police lights still win. Also works with a PS4 controller.	ليس في PS5. يحل محل لون الشريط أثناء اللعب بجيسون، وتبقى أضواء الشرطة هي الأولى. يعمل مع يد PS4 أيضًا.
+Lucia's light bar color	لون الشريط مع لوسيا
+Not on PS5. Instead of Light bar color while you play Lucia. Police lights still win. Also works with a PS4 controller.	ليس في PS5. يحل محل لون الشريط أثناء اللعب بلوسيا، وتبقى أضواء الشرطة هي الأولى. يعمل مع يد PS4 أيضًا.
+Wanted stars on player lights	نجوم المطاردة على أضواء اللاعب
+DualSense only, not on PS5. Player lights show wanted stars like PS5 player numbers. All off with none, all five blink at six.	ليد DualSense فقط، وليس في PS5. تعرض أضواء اللاعب عدد نجوم المطاردة. تنطفئ كلها دون نجوم، وتومض الخمسة عند ست نجوم.
+Not on PS5. One finger moves around the map, two zoom it. Swipes are D-pad presses outside the map. Also works with a PS4 controller.	ليس في PS5. إصبع يحرّك الخريطة وإصبعان يقرّبانها. خارج الخريطة تعمل السحبات كأسهم اليد. يعمل مع يد PS4 أيضًا.
+Touchpad sensitivity	حساسية لوحة اللمس
+How fast the touchpad moves and zooms the map, 1 to 10. Higher also takes shorter swipes. Also works with a PS4 controller.	سرعة تحريك الخريطة وتقريبها من 1 إلى 10. القيمة الأعلى تلتقط السحبات الأقصر أيضًا. يعمل مع يد PS4 أيضًا.
+Invert touchpad map	عكس تحريك الخريطة
+Off: you move across the map the way your finger goes. On: your finger pulls the map along. Also works with a PS4 controller.	عند الإيقاف تتحرك على الخريطة باتجاه إصبعك. عند التشغيل يسحب إصبعك الخريطة نفسها. يعمل مع يد PS4 أيضًا.
+Swipe up	السحب للأعلى
+Swipe down	السحب للأسفل
+Swipe left	السحب لليسار
+Swipe right	السحب لليمين
+Swipe up and hold	السحب للأعلى مع التثبيت
+Swipe down and hold	السحب للأسفل مع التثبيت
+Swipe left and hold	السحب لليسار مع التثبيت
+Swipe right and hold	السحب لليمين مع التثبيت
+What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.	الزر الذي تضغطه هذه السحبة أثناء اللعب. يحتاج إلى تفعيل السحبات في «لوحة اللمس». يعمل مع يد PS4 أيضًا.
+Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.	الزر الذي يبقى مضغوطًا ما دام إصبعك ثابتًا بعد السحب. عند الإيقاف تعمل السحبة وحدها. يحتاج إلى تفعيل السحبات. يعمل مع يد PS4 أيضًا.
+DualSense Edge only, untested: the button its left paddle also presses.	ليد DualSense Edge فقط، ولم يُختبر: الزر الذي تضغطه العتلة اليسرى أيضًا.
+DualSense Edge only, untested: the button its right paddle also presses.	ليد DualSense Edge فقط، ولم يُختبر: الزر الذي تضغطه العتلة اليمنى أيضًا.
+DualSense Edge only, untested: the button its left Fn button also presses.	ليد DualSense Edge فقط، ولم يُختبر: الزر الذي يضغطه زر Fn الأيسر أيضًا.
+DualSense Edge only, untested: the button its right Fn button also presses.	ليد DualSense Edge فقط، ولم يُختبر: الزر الذي يضغطه زر Fn الأيمن أيضًا.
+Blue	أزرق
+Red	أحمر
+Amber	كهرماني
+Magenta	أرجواني
+Green	أخضر
+Purple	بنفسجي
+White	أبيض
+Swipes	السحبات
+Map and swipes	الخريطة والسحبات
+Bluetooth	بلوتوث
+Max	الأقصى

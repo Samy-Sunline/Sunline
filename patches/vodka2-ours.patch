@@ -1,114 +1,53 @@
 diff --git a/apps/larp/build.rs b/apps/larp/build.rs
-index bf8c9d1..88c2d21 100644
+index 2399a5e9176a202e23393f8d94e75a039d072ccb..977ccfb53f59e7ae02e1137c7cbf9fb8e50ce9c8 100644
 --- a/apps/larp/build.rs
 +++ b/apps/larp/build.rs
-@@ -39,8 +39,88 @@ fn main() {
-     }
-     replacements();
-     build_id();
-+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
-+        version();
-+    }
- }
- 
-+/// The file's version resource (RT_VERSION), as a `.res` handed to the linker. Task Manager names
-+/// a process by its `FileDescription`, so the program shows as "Sunline Engine 4.0" while the file
-+/// keeps its name, vodka.exe: the display driver keys its shader cache on the program's path.
-+fn version() {
-+    fn entry(out: &mut Vec<u8>, kind: u16, id: u16, data: &[u8]) {
-+        out.extend((data.len() as u32).to_le_bytes());
-+        out.extend(32u32.to_le_bytes());
-+        for n in [0xFFFF, kind, 0xFFFF, id] {
-+            out.extend(n.to_le_bytes());
-+        }
-+        out.extend(0u32.to_le_bytes());
-+        out.extend(0x1030u16.to_le_bytes());
-+        out.extend(0x0409u16.to_le_bytes());
-+        out.extend([0u8; 8]);
-+        out.extend(data);
-+        while out.len() % 4 != 0 {
-+            out.push(0);
-+        }
-+    }
-+    let mut res = Vec::new();
-+    entry(&mut res, 0, 0, &[]);
-+    entry(&mut res, 16, 1, &version_info());
-+    let out = Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("larp-version.res");
-+    std::fs::write(&out, res).expect("the .res is written into OUT_DIR");
-+    println!("cargo:rustc-link-arg-bins={}", out.display());
-+}
-+
-+fn version_info() -> Vec<u8> {
-+    fn utf16z(s: &str) -> Vec<u8> {
-+        s.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect()
-+    }
-+    fn pad(b: &mut Vec<u8>) {
-+        while b.len() % 4 != 0 {
-+            b.push(0);
-+        }
-+    }
-+    fn node(key: &str, value: &[u8], value_len: u16, text: bool, children: &[Vec<u8>]) -> Vec<u8> {
-+        let mut b = vec![0, 0];
-+        b.extend(value_len.to_le_bytes());
-+        b.extend(u16::from(text).to_le_bytes());
-+        b.extend(utf16z(key));
-+        pad(&mut b);
-+        b.extend(value);
-+        for c in children {
-+            pad(&mut b);
-+            b.extend(c);
-+        }
-+        let len = b.len() as u16;
-+        b[..2].copy_from_slice(&len.to_le_bytes());
-+        b
-+    }
-+    let string = |k: &str, v: &str| {
-+        let value = utf16z(v);
-+        node(k, &value, (value.len() / 2) as u16, true, &[])
-+    };
-+    let strings = [
-+        string("CompanyName", "Sunline"),
-+        string("FileDescription", "Sunline Engine 4.0"),
-+        string("FileVersion", env!("CARGO_PKG_VERSION")),
-+        string("InternalName", "vodka"),
-+        string("OriginalFilename", "vodka.exe"),
-+        string("ProductName", "Sunline Engine 4.0 (built from Vodka)"),
-+        string("ProductVersion", env!("CARGO_PKG_VERSION")),
-+    ];
-+    let table = node("040904b0", &[], 0, true, &strings);
-+    let string_info = node("StringFileInfo", &[], 0, true, &[table]);
-+    let translation: Vec<u8> = [0x0409u16, 0x04b0].iter().flat_map(|w| w.to_le_bytes()).collect();
-+    let var = node("Translation", &translation, 4, false, &[]);
-+    let var_info = node("VarFileInfo", &[], 0, true, &[var]);
-+    let mut fixed = Vec::new();
-+    for v in [0xFEEF_04BDu32, 0x0001_0000, 0, 0, 0, 0, 0x3F, 0, 0x0004_0004, 1, 0, 0, 0] {
-+        fixed.extend(v.to_le_bytes());
-+    }
-+    node("VS_VERSION_INFO", &fixed, 52, false, &[string_info, var_info])
-+}
-+
-+
- /// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
- /// and a per-build nonce; `dev` otherwise) as `BUILD_ID` in `main.rs`. The
- /// release script looks for that exact text in the executable it packages,
+@@ -57,13 +57,13 @@ fn icon() {
+     let res = exe_icon::resource(&ico).unwrap_or_else(|| panic!("{}: not a whole icon file", from.display()));
+     let version = env!("CARGO_PKG_VERSION");
+     let strings = [
+-        ("CompanyName", "Vodka Continued"),
+-        ("FileDescription", "Vodka Continued"),
++        ("CompanyName", "Sunline"),
++        ("FileDescription", "Sunline Engine 4.0"),
+         ("FileVersion", version),
+-        ("InternalName", "vodka-continued"),
++        ("InternalName", "vodka"),
+         ("LegalCopyright", "VODKA by skuza and contributors, GPL-3.0-or-later"),
+-        ("OriginalFilename", "vodka-continued.exe"),
+-        ("ProductName", "Vodka Continued"),
++        ("OriginalFilename", "vodka.exe"),
++        ("ProductName", "Sunline Engine 4.0 (built from Vodka Continued)"),
+         ("ProductVersion", version),
+     ];
+     let res = exe_icon::with_version(res, version, &strings).unwrap_or_else(|| panic!("no version in {version}"));
 diff --git a/crates/larp-game/src/settings.rs b/crates/larp-game/src/settings.rs
-index 8770ca9..e0ea7b7 100644
+index 59c175fbce04a753dd7f194b22088daab9a08479..054438ff79a40ff3b2cbe4efd36ed4bb230f3dd4 100644
 --- a/crates/larp-game/src/settings.rs
 +++ b/crates/larp-game/src/settings.rs
-@@ -941,7 +941,7 @@ pub const SETTINGS: &[Setting] = &[
+@@ -1295,7 +1295,7 @@ pub const SETTINGS: &[Setting] = &[
          key: "frame_generator",
          page: Page::Picture,
          label: "Frame generator",
--        about: "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka.exe; takes effect on restart).",
+-        about: "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka-continued.exe; takes effect on restart).",
 +        about: "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in the engine's xess folder; takes effect on restart).",
          target: Target::FrameGenerator,
          choices: &[c("dlss", 1.0), c("fsr", 2.0), c("xess", 3.0)],
          when: When::Now,
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
-index b868412..5f1054f 100644
+index ae4f974118921ee155f6c192d960f4db6442021c..845103533495fe152805500efe4f6326e5c77ed2 100644
 --- a/crates/larp-gpu/src/host.rs
 +++ b/crates/larp-gpu/src/host.rs
-@@ -3921,8 +3921,8 @@ impl DeviceFailure {
+@@ -3846,7 +3846,7 @@ fn removal_text(mut text: String, data: &str, notes: &str, reason: &str) -> (Str
+ 
+ /// The reason given where the device was still there and the layer removed
+ /// it ([`Host::remove_device`]).
+-const REMOVED_HERE: &str = "by VODKA after this wait, to read what the card was doing (0x887A0005)";
++const REMOVED_HERE: &str = "by the engine after this wait, to read what the card was doing (0x887A0005)";
+ 
+ /// Writes the report and ends the run, on the one thread that does
+ /// ([`ending::claim`]). What a stop of the driver or of the log could cost
+@@ -4122,8 +4122,8 @@ impl DeviceFailure {
          match self.error.code().0 as u32 {
              0x887e_0003 => "The D3D12 SDK version configuration of the host exe is invalid. (0x887E0003)".into(),
              0x887a_0004 if self.missing_barriers =>
@@ -119,7 +58,7 @@ index b868412..5f1054f 100644
          }
      }
  }
-@@ -3965,15 +3965,15 @@ mod device_startup_tests {
+@@ -4174,15 +4174,15 @@ mod device_startup_tests {
          let slot = OnceLock::<Result<(), String>>::new();
          assert!(initialize_once(&slot, || Err(failure(0x8000_4005))).ok().is_none());
          let required = initialize_once(&slot, || panic!("retried failed device creation"));
@@ -138,15 +77,15 @@ index b868412..5f1054f 100644
          assert_eq!(
              failure(0x887e_0003).startup_message(),
              "The D3D12 SDK version configuration of the host exe is invalid. (0x887E0003)"
-@@ -22019,6 +22019,7 @@ impl Meter {
+@@ -22654,6 +22654,7 @@ impl Meter {
              self.copy_stats_frames += 1;
          }
          self.plots.frame();
 +        crate::ramtrim::frame(crate::frame::current());
-         crate::list::thin_frame(now);
-         crate::overlay::perf::frame();
+         crate::list::thin_frame(std::time::Instant::now());
+         crate::overlay::perf::frame(now);
          crate::cardzones::frame();
-@@ -22376,7 +22377,7 @@ impl Meter {
+@@ -23011,7 +23012,7 @@ impl Meter {
              self.caption = Some(buffer);
          }
          let Some(caption) = &self.caption else { return };
@@ -155,7 +94,16 @@ index b868412..5f1054f 100644
          let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
          text.push(0);
          // Setting the text waits for the window's thread (a title thread,
-@@ -22933,6 +22934,12 @@ impl Host {
+@@ -23485,7 +23486,7 @@ impl Host {
+                 CHECK_RTSS.call_once(|| {
+                     if GetModuleHandleW(w!("RTSSHooks64.dll")).is_ok() {
+                         tracing::warn!(
+-                            "RTSSHooks64.dll is loaded with DLSS Frame Generation. If the game crashes, close RTSS or set Application detection level to None for vodka-continued.exe and restart the game."
++                            "RTSSHooks64.dll is loaded with DLSS Frame Generation. If the game crashes, close RTSS or set Application detection level to None for vodka.exe and restart the game."
+                         );
+                     }
+                 });
+@@ -23585,6 +23586,12 @@ impl Host {
  /// shown yet, a large mod window must not win the race, so the layer makes
  /// its own window instead, as it does without mods.
  fn title_window() -> Option<HWND> {
@@ -168,7 +116,7 @@ index b868412..5f1054f 100644
      #[derive(Default)]
      struct Found {
          title: Option<HWND>,
-@@ -24389,6 +24396,9 @@ fn window(width: u32, height: u32) -> windows::core::Result<HWND> {
+@@ -25123,6 +25130,9 @@ fn window(width: u32, height: u32) -> windows::core::Result<HWND> {
          .name("larp-window".into())
          .spawn(move || {
              let made = make_window(width, height);
@@ -178,7 +126,7 @@ index b868412..5f1054f 100644
              let ok = made.is_ok();
              let _ = sender.send(made.map(|h| h.0 as usize));
              if ok {
-@@ -25022,6 +25032,36 @@ fn fit_borderless(hwnd: HWND) -> Option<Fit> {
+@@ -25781,6 +25791,36 @@ fn fit_borderless(hwnd: HWND) -> Option<Fit> {
      }
  }
  
@@ -215,8 +163,8 @@ index b868412..5f1054f 100644
  fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
      const CLASS: PCWSTR = w!("larp");
      // SAFETY: registers our class once and creates a window of it.
-@@ -25046,8 +25086,10 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
-         CreateWindowExW(
+@@ -25811,8 +25851,10 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
+         let hwnd = CreateWindowExW(
              WINDOW_EX_STYLE(0),
              CLASS,
 -            w!("VODKA"),
@@ -225,11 +173,11 @@ index b868412..5f1054f 100644
 +            // Sunline: a preload run, or a start whose launcher shows the shader progress,
 +            // makes this window hidden ([`sunline_show_later`] shows it after the menu hold).
 +            if sunline_hidden() { WS_OVERLAPPEDWINDOW } else { WS_OVERLAPPEDWINDOW | WS_VISIBLE },
-             CW_USEDEFAULT,
-             CW_USEDEFAULT,
-             rect.right - rect.left,
+             x,
+             y,
+             w,
 diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
-index 4283a16..711c148 100644
+index fc2eaf13692457230c6ece9c3f8a862f0aecbe4b..e9d40e36f5f0acbccebf2bd3e1256be7175a476b 100644
 --- a/crates/larp-gpu/src/lib.rs
 +++ b/crates/larp-gpu/src/lib.rs
 @@ -17,6 +17,17 @@
@@ -250,7 +198,7 @@ index 4283a16..711c148 100644
  pub mod framewaits;
  #[cfg(feature = "aftermath")]
  mod aftermath;
-@@ -104,6 +115,16 @@ mod outputrate;
+@@ -110,6 +121,16 @@ mod outputrate;
  pub mod overlay;
  mod perf_flags;
  pub mod pipeline;
@@ -267,11 +215,42 @@ index 4283a16..711c148 100644
  mod primitive;
  pub mod query;
  pub mod queue;
+diff --git a/crates/larp-gpu/src/nvprofile.rs b/crates/larp-gpu/src/nvprofile.rs
+index f3176c98261129fc8c3960cc98021fe1828d66ec..1f5b7f39d7a90c379089df9819cce5594175da46 100644
+--- a/crates/larp-gpu/src/nvprofile.rs
++++ b/crates/larp-gpu/src/nvprofile.rs
+@@ -26,7 +26,7 @@
+ //!   `NvAPI_DRS_SetSetting` to a user without them with
+ //!   `NVAPI_INVALID_USER_PRIVILEGE` (-137, `nvapi_lite_common.h`), and the
+ //!   game is not started as administrator. So the steps are also the
+-//!   command `vodka-continued.exe nvprofile` ([`command`]). If it exits with code 2,
++//!   command `vodka.exe nvprofile` ([`command`]). If it exits with code 2,
+ //!   run it once as administrator. At each start the game checks the same
+ //!   setting ([`apply`]) and only writes it if needed.
+ //!
+@@ -388,7 +388,7 @@ pub(crate) fn apply() {
+             bit = format_args!("{BIT:#010x}"),
+             why,
+             "NVIDIA driver profile: the shader heap setting is not set, and writing it needs administrator rights: \
+-             run `vodka-continued.exe nvprofile` as administrator once, or set \
++             run `vodka.exe nvprofile` as administrator once, or set \
+              it by hand in this program's profile (NVIDIA Profile Inspector)"
+         ),
+         Outcome::Refused { why, needs_administrator: false } => tracing::warn!(
+@@ -401,7 +401,7 @@ pub(crate) fn apply() {
+     }
+ }
+ 
+-/// `vodka-continued.exe nvprofile`: [`ensure`], said in one line on standard output. The
++/// `vodka.exe nvprofile`: [`ensure`], said in one line on standard output. The
+ /// exit code: 0 the setting is set (now or before), 1 a step failed, 2 the
+ /// write needs administrator rights, 3 nothing to do here (no NVIDIA
+ /// driver settings).
 diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
-index 14fb7d3..e9bc139 100644
+index bb97b84370a7567db3d55e2c30c1411686f8babd..156bbbd04f5793ba76d1d0c5a8b64d636d93029c 100644
 --- a/crates/larp-gpu/src/pipeline.rs
 +++ b/crates/larp-gpu/src/pipeline.rs
-@@ -2485,6 +2485,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
+@@ -2482,6 +2482,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
  }
  
  /// Host pipelines queued and not made yet.
@@ -289,7 +268,7 @@ index 14fb7d3..e9bc139 100644
  pub(crate) fn making() -> u64 {
      make::waiting()
  }
-@@ -2839,6 +2850,7 @@ pub(crate) mod host;
+@@ -2836,6 +2847,7 @@ pub(crate) mod host;
  pub(crate) mod samplers;
  pub(crate) mod headroom;
  mod make;
@@ -298,10 +277,10 @@ index 14fb7d3..e9bc139 100644
  
  pub use host::compiler_guard::with_offline_shader;
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index d3a654c..a360870 100644
+index 891dc6fa069edb7e419496ac681e717e8f349dd7..f26f981a352e4d909c2323f50df35039160f069d 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
-@@ -1947,6 +1947,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
+@@ -1972,6 +1972,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
          let predict_list = plan.cuts || (plan.siblings && !prior_draws().is_empty());
          if lazy && !replay_drawn && !predict_list {
              set_worker_phase(&HOLD, true);
@@ -309,7 +288,7 @@ index d3a654c..a360870 100644
              tracing::info!(drawn = prior_draws().len(), "pipelines: selective startup for lazy compilation");
              progress(baseline);
          } else {
-@@ -2040,6 +2041,7 @@ fn select_lazy(
+@@ -2065,6 +2066,7 @@ fn select_lazy(
  fn listed(lazy: bool, replay_drawn: bool, plan: Predictions, baseline: ProgressCounts) {
      let listing = Listing::begin(&LISTING);
      set_worker_phase(&HOLD, true);
@@ -317,7 +296,7 @@ index d3a654c..a360870 100644
      let spawned = std::thread::Builder::new().name("larp-pipelines-listed".into()).spawn(move || {
          let _listing = listing;
          let began = Instant::now();
-@@ -2210,6 +2212,7 @@ pub(super) fn startup_active() -> bool {
+@@ -2235,6 +2237,7 @@ pub(super) fn startup_active() -> bool {
  
  fn end_startup() {
      set_worker_phase(&HOLD, false);
@@ -325,7 +304,7 @@ index d3a654c..a360870 100644
      if let Some(observer) = super::PSO_OBSERVER.get() {
          (observer.drained)();
      }
-@@ -2218,6 +2221,14 @@ fn end_startup() {
+@@ -2243,6 +2246,14 @@ fn end_startup() {
  
  const HOLD_EMPTY: Duration = Duration::from_secs(3);
  
@@ -340,7 +319,7 @@ index d3a654c..a360870 100644
  /// Whether the title stands in [`wait_until_all_made`] (its watchdog is
  /// fed meanwhile, [`feeder`]).
  static AT_PHASES: AtomicBool = AtomicBool::new(false);
-@@ -2676,7 +2687,14 @@ fn progress(baseline: ProgressCounts) {
+@@ -2776,7 +2787,14 @@ fn progress(baseline: ProgressCounts) {
              let state = (text, made, of, pressure);
              if visible && shown != Some(state) {
                  shown = Some(state);
@@ -358,7 +337,7 @@ index d3a654c..a360870 100644
              }
 diff --git a/crates/larp-gpu/src/ramtrim.rs b/crates/larp-gpu/src/ramtrim.rs
 new file mode 100644
-index 0000000..cb65f06
+index 0000000000000000000000000000000000000000..cb65f067028644a839bd4f099dc3fb682b83f0f3
 --- /dev/null
 +++ b/crates/larp-gpu/src/ramtrim.rs
 @@ -0,0 +1,1272 @@
@@ -1635,32 +1614,58 @@ index 0000000..cb65f06
 +    }
 +}
 diff --git a/crates/larp-gpu/src/shader_replace.rs b/crates/larp-gpu/src/shader_replace.rs
-index 6eed7dd..f4eb0dd 100644
+index 0236316fc6267633f1e2f7f8521c47020c0d4492..5e517589df6df10b4c7f9be51d691f1542f3b3df 100644
 --- a/crates/larp-gpu/src/shader_replace.rs
 +++ b/crates/larp-gpu/src/shader_replace.rs
-@@ -686,7 +686,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
+@@ -777,9 +777,9 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
+     if !legacy.is_empty() {
+         return Err(format!(
              "Incompatible lighting-tile shaders: pre-v0.9.0 shaders use an 8-bit tile layout. \
-              This v0.9.0+ vodka.exe uses a 9-bit wide-tile layout. Mixing them causes horizontal \
-              shadow striping and broken lighting. Restore vodka.exe and shader-replace/ together \
+-             This v0.9.0+ vodka-continued.exe uses a 9-bit wide-tile layout. Mixing them causes horizontal \
+-             shadow striping and broken lighting. Restore vodka-continued.exe and shader-replace/ together \
 -             from the same complete VODKA release. Folder {}. Affected files: {}",
++             This v0.9.0+ vodka.exe uses a 9-bit wide-tile layout. Mixing them causes horizontal \
++             shadow striping and broken lighting. Restore vodka.exe and shader-replace/ together \
 +             from the same complete Sunline release. Folder {}. Affected files: {}",
              dir.display(), legacy.join(", ")
          ));
      }
-@@ -860,7 +860,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
+@@ -953,7 +953,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
          tracing::warn!(
              file = %file.path.display(),
              "shader replacement refused: {why}. \
--             Using the translation. Reinstall with VODKA-Setup.exe or extract the full vodka-win64.zip."
+-             Using the translation. Reinstall with Vodka-Continued-Setup.exe or extract the full vodka-continued-win64.zip."
 +             Using the translation. Update or extract Sunline again."
          );
          false
      });
+@@ -2094,7 +2094,7 @@ mod tests {
+         for bundled in [true, false] {
+             let error = super::read(&dir, bundled).err().expect("legacy pack accepted");
+             assert!(error.contains(&dir.display().to_string()));
+-            assert!(error.contains("8-bit") && error.contains("9-bit") && error.contains("vodka-continued.exe"));
++            assert!(error.contains("8-bit") && error.contains("9-bit") && error.contains("vodka.exe"));
+             assert!(error.contains("b8f3f7979d6bbc50.compute.dxil"));
+             assert!(error.contains(super::SHADOW_OD_PATH));
+             assert_eq!(error.matches(".compute.dxil").count(), 17, "{error}");
+diff --git a/crates/larp-gpu/src/xess.rs b/crates/larp-gpu/src/xess.rs
+index 38612fe5ec73a86b1666f7da0591ba6f842234c9..5251b12a98a8982806d32bb25f68821a11f4f5e5 100644
+--- a/crates/larp-gpu/src/xess.rs
++++ b/crates/larp-gpu/src/xess.rs
+@@ -184,7 +184,7 @@ fn library_path() -> Result<String, String> {
+         .map(|folder| folder.join(LIBRARY))
+         .find(|file| file.is_file())
+         .map(|file| file.display().to_string())
+-        .ok_or_else(|| format!("Could not find {LIBRARY} beside vodka-continued.exe or in its xess subfolder. Set LARP_XESS_PATH to the folder containing {LIBRARY}."))
++        .ok_or_else(|| format!("Could not find {LIBRARY} beside vodka.exe or in its xess subfolder. Set LARP_XESS_PATH to the folder containing {LIBRARY}."))
+ }
+ 
+ fn wide(s: &str) -> Vec<u16> {
 diff --git a/crates/larp-hle/src/modules/gameinput.rs b/crates/larp-hle/src/modules/gameinput.rs
-index 02f23fe..d8790eb 100644
+index b58d482aba51481edf2f15d5c1cb2440a9d0a49e..8c4e89765ea478b9af05c67c85157400d1df48de 100644
 --- a/crates/larp-hle/src/modules/gameinput.rs
 +++ b/crates/larp-hle/src/modules/gameinput.rs
-@@ -659,16 +659,16 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
+@@ -1068,16 +1068,16 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
          (0x21, menu::PREV_PAGE),
          (0x22, menu::NEXT_PAGE),
      ];
@@ -1677,10 +1682,10 @@ index 02f23fe..d8790eb 100644
      ];
 +    // The tab beside the open one on the shoulder's own side: in Arabic the tabs run from the right.
 +    let (left, right) = if larp_overlay::lang::on() { (menu::NEXT_PAGE, menu::PREV_PAGE) } else { (menu::PREV_PAGE, menu::NEXT_PAGE) };
-     let mut held = KEYS
+     let mut held = shortcuts
          .iter()
-         .filter(|(vk, _)| keys.iter().any(|k| k.virtual_key == *vk))
-@@ -693,7 +693,7 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
+         .filter(|(vk, _)| *vk != 0 && keys.iter().any(|k| k.virtual_key == *vk))
+@@ -1101,7 +1101,7 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
          TAB.set(Some(if shift { menu::PREV_PAGE } else { menu::NEXT_PAGE }));
      }
      held |= TAB.get().unwrap_or_default();
@@ -1689,7 +1694,7 @@ index 02f23fe..d8790eb 100644
      // The left stick as a d-pad.
      for (on, action) in [(pad.left_y > 0.5, menu::UP), (pad.left_y < -0.5, menu::DOWN), (pad.left_x < -0.5, menu::LEFT), (pad.left_x > 0.5, menu::RIGHT)] {
          if on {
-@@ -735,6 +735,10 @@ fn menu_page_and_reset_shortcuts() {
+@@ -1143,6 +1143,10 @@ fn menu_page_and_reset_shortcuts() {
      }
      assert_eq!(held(0, &[0x2E]), RESET);
      assert_eq!(held(X, &[]), RESET);
@@ -1701,13 +1706,13 @@ index 02f23fe..d8790eb 100644
  
  #[test]
 diff --git a/crates/larp-hle/src/modules/lifecycle.rs b/crates/larp-hle/src/modules/lifecycle.rs
-index fdcf322..b3ad246 100644
+index 3cd6df44f81110276888561a02fc60a48ba88d83..27a6c7cbfbdc830f4f6fd46586c28d28534e70bc 100644
 --- a/crates/larp-hle/src/modules/lifecycle.rs
 +++ b/crates/larp-hle/src/modules/lifecycle.rs
 @@ -74,6 +74,9 @@ pub extern "system" fn CreateWindowExW(
      param: *const c_void,
  ) -> HWND {
-     let (x, y, width, height) = fit(parent, x, y, width, height);
+     let (x, y, width, height) = fit(ex_style, style, parent, x, y, width, height);
 +    // Sunline: a preload run (shaders before the game) keeps the title's window hidden.
 +    let preload = hidden_start();
 +    let style = if preload { style & !wm::WS_VISIBLE } else { style };
@@ -1782,7 +1787,7 @@ index fdcf322..b3ad246 100644
 @@ -100,6 +158,8 @@ pub extern "system" fn CreateWindowExA(
      param: *const c_void,
  ) -> HWND {
-     let (x, y, width, height) = fit(parent, x, y, width, height);
+     let (x, y, width, height) = fit(ex_style, style, parent, x, y, width, height);
 +    let preload = hidden_start();
 +    let style = if preload { style & !wm::WS_VISIBLE } else { style };
      // SAFETY: the title's own arguments, forwarded (the size fitted).
@@ -1799,7 +1804,7 @@ index fdcf322..b3ad246 100644
      hwnd
  }
  
-@@ -507,6 +571,7 @@ pub(crate) fn module() -> HleModule {
+@@ -522,6 +586,7 @@ pub(crate) fn module() -> HleModule {
              hle_export!(UnregisterAppStateChangeNotification),
              hle_export!(CreateWindowExW),
              hle_export!(CreateWindowExA),
@@ -1808,7 +1813,7 @@ index fdcf322..b3ad246 100644
      }
  }
 diff --git a/crates/larp-loader/src/prepare.rs b/crates/larp-loader/src/prepare.rs
-index 6fd452f..0390c6b 100644
+index 6fd452fa4b7590586451d640307ea2a6d2e71d16..0390c6bd0bec88edbbd5928614f7e8a75dfda77c 100644
 --- a/crates/larp-loader/src/prepare.rs
 +++ b/crates/larp-loader/src/prepare.rs
 @@ -20,14 +20,17 @@ pub struct PreparedImage {
@@ -2179,7 +2184,7 @@ HcmV?d00001
 
 diff --git a/crates/larp-overlay/assets/OFL-Arabic.txt b/crates/larp-overlay/assets/OFL-Arabic.txt
 new file mode 100644
-index 0000000..01497cc
+index 0000000000000000000000000000000000000000..01497cc60dc7de39750e702c395530760cb014cf
 --- /dev/null
 +++ b/crates/larp-overlay/assets/OFL-Arabic.txt
 @@ -0,0 +1,93 @@
@@ -2278,7 +2283,7 @@ index 0000000..01497cc
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/crates/larp-overlay/assets/make-arabic.py b/crates/larp-overlay/assets/make-arabic.py
 new file mode 100644
-index 0000000..7faa394
+index 0000000000000000000000000000000000000000..7faa394de73b6bfc48fc199251372eeea3bf406f
 --- /dev/null
 +++ b/crates/larp-overlay/assets/make-arabic.py
 @@ -0,0 +1,25 @@
@@ -2308,10 +2313,10 @@ index 0000000..7faa394
 +    assert font["head"].unitsPerEm == 1000
 +    font.save(HERE / f"{name}.ttf")
 diff --git a/crates/larp-overlay/src/canvas.rs b/crates/larp-overlay/src/canvas.rs
-index 0947e5f..ac80420 100644
+index e0996757f7f18adf66d124cd0e4325b592208fb2..3c3a7b7b38594a505769e0390ccd588d5a7ef020 100644
 --- a/crates/larp-overlay/src/canvas.rs
 +++ b/crates/larp-overlay/src/canvas.rs
-@@ -37,9 +37,19 @@ impl Picture {
+@@ -34,9 +34,19 @@ impl Picture {
      }
  }
  
@@ -2331,7 +2336,7 @@ index 0947e5f..ac80420 100644
      scale: f32,
      width: u32,
      height: u32,
-@@ -108,6 +118,7 @@ impl Canvas {
+@@ -105,6 +115,7 @@ impl Canvas {
              pixels: vec![premultiply(background, opacity); width as usize * height as usize],
              alpha: vec![opacity; width as usize * height as usize],
              opacity,
@@ -2339,7 +2344,7 @@ index 0947e5f..ac80420 100644
              columns: 0..if valid { width as i32 } else { 0 },
              rows: 0..if valid { height as i32 } else { 0 },
          }
-@@ -176,12 +187,33 @@ impl Canvas {
+@@ -173,12 +184,33 @@ impl Canvas {
              let edge = |v: f32| (v * self.scale - 0.5).ceil() as i32;
              range.start.max(edge(a))..range.end.min(edge(b))
          };
@@ -2373,22 +2378,40 @@ index 0947e5f..ac80420 100644
      pub fn fill(&mut self, rect: Rect, colour: Rgb) {
          self.rounded(rect, 0.0, colour);
      }
-@@ -209,7 +241,14 @@ impl Canvas {
-         self.draw_rect(rect, radius, 0.0, SLANT, top, bottom, 255);
+@@ -205,12 +237,15 @@ impl Canvas {
+         if !(rect.width > 0.0 && rect.x.is_finite() && rect.width.is_finite()) {
+             return;
+         }
+-        let first = ((rect.x * self.scale).floor() as i32).max(self.columns.start);
+-        let last = ((rect.right() * self.scale).ceil() as i32).min(self.columns.end);
++        let placed = self.placed(rect);
++        let mirrored = matches!(self.side, Side::Mirrored(_));
++        let first = ((placed.x * self.scale).floor() as i32).max(self.columns.start);
++        let last = ((placed.right() * self.scale).ceil() as i32).min(self.columns.end);
+         let columns = self.columns.clone();
+         for x in first..last {
+             self.columns = x..x + 1;
+-            let t = ((x as f32 + 0.5) / self.scale - rect.x) / rect.width;
++            let t = ((x as f32 + 0.5) / self.scale - placed.x) / placed.width;
++            let t = if mirrored { 1.0 - t } else { t };
+             self.rounded(rect, radius, left.mix(right, t.clamp(0.0, 1.0)));
+         }
+         self.columns = columns;
+@@ -222,7 +257,13 @@ impl Canvas {
+         self.draw_rect(rect, 0.0, 0.0, top, bottom, self.opacity);
      }
  
 +    /// `rect` with rounded corners, shaded from `top` to `bottom`.
 +    pub fn shaded(&mut self, rect: Rect, radius: f32, top: Rgb, bottom: Rgb) {
-+        self.draw_rect(rect, radius, 0.0, 0.0, top, bottom, 255);
++        self.draw_rect(rect, radius, 0.0, top, bottom, 255);
 +    }
 +
-     fn draw_rect(&mut self, rect: Rect, radius: f32, stroke: f32, skew: f32, top: Rgb, bottom: Rgb, alpha: u8) {
+     fn draw_rect(&mut self, rect: Rect, radius: f32, stroke: f32, top: Rgb, bottom: Rgb, alpha: u8) {
 +        let rect = self.placed(rect);
-+        let skew = if matches!(self.side, Side::Mirrored(_)) { -skew } else { skew };
          let s = self.scale;
          let (l, r) = (rect.x * s, rect.right() * s);
          let (t, b) = (rect.y * s, rect.bottom() * s);
-@@ -377,7 +416,7 @@ impl Canvas {
+@@ -389,7 +430,7 @@ impl Canvas {
          let mut bottom = self.rows.start;
          let mut path = Vec::with_capacity(points.len());
          for p in points {
@@ -2397,7 +2420,7 @@ index 0947e5f..ac80420 100644
              if !x.is_finite() || !y.is_finite() {
                  return;
              }
-@@ -409,7 +448,13 @@ impl Canvas {
+@@ -421,7 +462,13 @@ impl Canvas {
  
      /// Draws `text` with its baseline's left end at `at`; its width.
      pub fn text(&mut self, at: Point, text: &str, style: TextStyle, colour: Rgb) -> f32 {
@@ -2414,7 +2437,7 @@ index 0947e5f..ac80420 100644
      fn corner(&self, radius: f32) -> u32 {
 diff --git a/crates/larp-overlay/src/lang.rs b/crates/larp-overlay/src/lang.rs
 new file mode 100644
-index 0000000..f43461b
+index 0000000000000000000000000000000000000000..f43461bf1f4baab1c6612d26e00325e194b34326
 --- /dev/null
 +++ b/crates/larp-overlay/src/lang.rs
 @@ -0,0 +1,286 @@
@@ -2705,7 +2728,7 @@ index 0000000..f43461b
 +    }
 +}
 diff --git a/crates/larp-overlay/src/lib.rs b/crates/larp-overlay/src/lib.rs
-index f0f9bd6..c837cec 100644
+index f507f2849aabcce5aee0795dbf41c443323c4456..6557ae596fae385ef6bcdde7a34b048063cf7531 100644
 --- a/crates/larp-overlay/src/lib.rs
 +++ b/crates/larp-overlay/src/lib.rs
 @@ -12,6 +12,7 @@
@@ -2714,13 +2737,13 @@ index f0f9bd6..c837cec 100644
  pub mod geometry;
 +pub mod lang;
  pub mod notice;
+ pub mod pad;
  pub mod perf;
- pub mod settings;
 diff --git a/crates/larp-overlay/src/notice.rs b/crates/larp-overlay/src/notice.rs
-index a713a0f..d053b4f 100644
+index afd1fa6e210014f584bbfe421bb81b88201f8255..28c69eccf385aec9f5354cc7f209ec079339b1ca 100644
 --- a/crates/larp-overlay/src/notice.rs
 +++ b/crates/larp-overlay/src/notice.rs
-@@ -161,7 +161,8 @@ fn limiter(limit: &Limiter, most: f32) -> Layout<'_> {
+@@ -156,7 +156,8 @@ fn limiter(limit: &Limiter, most: f32) -> Layout<'_> {
          (limit.figure.as_deref(), BODY, Tone::Muted),
          (limit.tip.as_deref(), BODY, Tone::Muted),
      ] {
@@ -2731,32 +2754,32 @@ index a713a0f..d053b4f 100644
              x += 11.0;
          }
 diff --git a/crates/larp-overlay/src/perf/draw.rs b/crates/larp-overlay/src/perf/draw.rs
-index 0cd823e..ce27e9e 100644
+index 916932182f2579b09b07a800163f42130ecbacb2..f6325c9133bd94e2c5922f23caa2979d2e0d3d44 100644
 --- a/crates/larp-overlay/src/perf/draw.rs
 +++ b/crates/larp-overlay/src/perf/draw.rs
-@@ -12,7 +12,7 @@ impl Layout<'_> {
+@@ -13,7 +13,7 @@ impl Layout<'_> {
                  Block::Header(version) => {
-                     widgets::logo(&mut canvas, t, Point::new(r.x, r.y), ROW);
-                     let brand = TextStyle::new(Face::ItalicBlack, 15.0);
--                    let end = left(&mut canvas, r.x + ROW + 7.0, y, "VODKA", brand, t.fg);
-+                    let end = left(&mut canvas, r.x + ROW + 7.0, y, "Sunline", brand, t.fg);
+                     widgets::logo(&mut canvas, Point::new(r.x, r.y), ROW);
+                     let brand = TextStyle::new(Face::Heading, 14.5);
+-                    let end = left(&mut canvas, r.x + ROW + 7.0, y, "Vodka Continued", brand, t.day);
++                    let end = left(&mut canvas, r.x + ROW + 7.0, y, "Sunline", brand, t.day);
                      let version = fit(version, VALUE, r.right() - end - 10.0);
-                     right(&mut canvas, r.right(), y, &version, VALUE, t.muted);
+                     right(&mut canvas, r.right(), y, &version, VALUE, t.day);
                  }
 diff --git a/crates/larp-overlay/src/perf/layout.rs b/crates/larp-overlay/src/perf/layout.rs
-index 50706a6..5540f43 100644
+index f1893aa579edaca3ad5fea7f91f803608323e1f2..8a1981d12f7dcd251e239b63eaa77c0f89859781 100644
 --- a/crates/larp-overlay/src/perf/layout.rs
 +++ b/crates/larp-overlay/src/perf/layout.rs
-@@ -51,7 +51,7 @@ impl<'a> Layout<'a> {
+@@ -53,7 +53,7 @@ impl<'a> Layout<'a> {
          let full = view.full.as_deref();
          let width = if full.is_some() { 316.0 } else { 280.0 };
          let mut layout = Self { size: Size::new(width, 0.0), blocks: Vec::with_capacity(20) };
--        layout.push(12.0, ROW, Block::Header(&view.version));
-+        layout.push(12.0, ROW, Block::Header("Engine 4.0"));
+-        layout.push(10.0, ROW, Block::Header(&view.version));
++        layout.push(10.0, ROW, Block::Header("Engine 4.0"));
          let fg = view.frame_generation.as_ref();
          if let Some(displayed) = fg.map(|f| f.fps).or(view.fps) {
-             layout.push(8.0, 40.0, Block::Rate { displayed, real: fg.and(view.fps) });
-@@ -181,6 +181,7 @@ impl<'a> Layout<'a> {
+             layout.push(16.0, 40.0, Block::Rate { displayed, real: fg.and(view.fps) });
+@@ -182,6 +182,7 @@ impl<'a> Layout<'a> {
  
  // Balance short, two-line advice like the launcher does.
  fn wrap_tip(tip: &str, width: f32) -> Vec<String> {
@@ -2765,10 +2788,10 @@ index 50706a6..5540f43 100644
      if lines.len() != 2 {
          return lines;
 diff --git a/crates/larp-overlay/src/settings.rs b/crates/larp-overlay/src/settings.rs
-index c4d172a..4924ba3 100644
+index ac4d430a3d83e8cb1689324767cf48557e6dd14e..bfa3fd192be7cf173acdc11a76fd7802e46ee120 100644
 --- a/crates/larp-overlay/src/settings.rs
 +++ b/crates/larp-overlay/src/settings.rs
-@@ -134,7 +134,8 @@ impl SettingsView {
+@@ -139,7 +139,8 @@ impl SettingsView {
      pub fn slider_fraction(&self, row: usize, at: Point) -> f32 {
          match self.rows.get(row) {
              Some(Row::Setting(setting)) if matches!(setting.control, Control::Slider { .. }) => {
@@ -2779,10 +2802,10 @@ index c4d172a..4924ba3 100644
              _ => 0.0,
          }
 diff --git a/crates/larp-overlay/src/settings/draw.rs b/crates/larp-overlay/src/settings/draw.rs
-index e9eb68d..e140fd9 100644
+index 7a227df7cf204fc01cb8a0f84965098890b77261..d26becc5c84aba0bab41cd5e10342ac36f188082 100644
 --- a/crates/larp-overlay/src/settings/draw.rs
 +++ b/crates/larp-overlay/src/settings/draw.rs
-@@ -152,19 +152,19 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
+@@ -159,19 +159,19 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
                  value, pips: (*index, *count), previous: *index > 0, next: *index < count.saturating_sub(1),
                  hover, selected,
              };
@@ -2798,27 +2821,37 @@ index e9eb68d..e140fd9 100644
          }
          Control::Slider { value, fraction } => {
              if matches!(hover, Some(Target::Slider(n, _)) if n == i) {
-                 c.rounded(highlight(control), 7.0, t.hover);
+                 c.rounded(highlight(control), 15.0, t.hover);
              }
 -            widgets::slider(c, t, control, *fraction);
 +            c.unmirrored(control, |c| widgets::slider(c, t, control, *fraction));
              let bounds = slider_value(control);
              let s = fit(value, VALUE, bounds.width);
              text(c, bounds.right() - measure(&s, VALUE), y, &s, VALUE, t.fg);
-@@ -236,7 +236,7 @@ fn footer(c: &mut Canvas, t: &Theme, view: &SettingsView) {
+@@ -187,7 +187,8 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
+             if text.is_empty() {
+                 let wide = crate::pad::row_width(buttons, *look, PAD_ICON, PAD_GAP);
+                 let x = control.center().x - wide / 2.0;
+-                crate::pad::draw_row(c, x, control.center().y, PAD_ICON, PAD_GAP, buttons, *look);
++                // The D-pad's arrows keep their sides, and a combination its order.
++                c.unmirrored(control, |c| { crate::pad::draw_row(c, x, control.center().y, PAD_ICON, PAD_GAP, buttons, *look); });
+             }
+         }
+         Control::Button(text) => widgets::button(c, t, control, text, ButtonLook::Plain, pressed, selected),
+@@ -276,7 +277,7 @@ fn footer(c: &mut Canvas, t: &Theme, view: &SettingsView) {
      c.fill(rule(FOOT.x, FOOT.y, FOOT.right()), t.line);
      let style = TextStyle::new(Face::SemiBold, 14.0);
      let y = FOOT.center().y;
--    let version = fit(&format!("VODKA {}", view.version), style, 240.0);
+-    let version = fit(&format!("Vodka Continued {}", view.version), style, 240.0);
 +    let version = fit("Sunline Engine 4.0", style, 240.0);
      let left = EDGE + text(c, EDGE, y, &version, style, t.muted) + 22.0;
      let mut x = FOOT.right() - EDGE;
      for hint in view.hints.iter().rev() {
 diff --git a/crates/larp-overlay/src/settings/layout.rs b/crates/larp-overlay/src/settings/layout.rs
-index 7a4ace6..092469b 100644
+index 48e1e6cc85ecceb1988e0912423cb54c39c2e650..599f3c9c5e611f7c541598876977ef88b4292268 100644
 --- a/crates/larp-overlay/src/settings/layout.rs
 +++ b/crates/larp-overlay/src/settings/layout.rs
-@@ -200,7 +200,17 @@ pub(super) fn highlight(rect: Rect) -> Rect {
+@@ -235,7 +235,17 @@ pub(super) fn highlight(rect: Rect) -> Rect {
      Rect::new(rect.x - 3.0, rect.y - 3.0, rect.width + 6.0, rect.height + 6.0)
  }
  
@@ -2836,7 +2869,7 @@ index 7a4ace6..092469b 100644
      if CLOSE.contains(at) {
          return Some(Target::Close);
      }
-@@ -221,6 +231,7 @@ pub(super) fn target(view: &SettingsView, at: Point) -> Option<Target> {
+@@ -256,6 +266,7 @@ pub(super) fn target(view: &SettingsView, at: Point) -> Option<Target> {
      let Row::Setting(setting) = &view.rows[i] else { return None };
      let rect = control_rect(&setting.control, row.center().y);
      if rect.contains(at) {
@@ -2845,10 +2878,10 @@ index 7a4ace6..092469b 100644
              Control::Stepper { index, count, .. } => {
                  let parts = widgets::stepper_parts(rect);
 diff --git a/crates/larp-overlay/src/settings/tests.rs b/crates/larp-overlay/src/settings/tests.rs
-index 78384d6..ef91947 100644
+index ff05e6210aa83047223059a3de1534c6653da9de..7948ef3e54073df5912e05142aec77ca8999402e 100644
 --- a/crates/larp-overlay/src/settings/tests.rs
 +++ b/crates/larp-overlay/src/settings/tests.rs
-@@ -245,3 +245,35 @@ fn menu_hud_and_notices_share_background_opacity() {
+@@ -282,3 +282,35 @@ fn menu_hud_and_notices_share_background_opacity() {
          }
      }
  }
@@ -2885,22 +2918,22 @@ index 78384d6..ef91947 100644
 +    assert!(seen >= 2);
 +}
 diff --git a/crates/larp-overlay/src/text.rs b/crates/larp-overlay/src/text.rs
-index 6a6bb74..13c3142 100644
+index 5511fd6dd0532b24e59b98fb4dacc6d20c76de09..8f1c9272dc20855ddff5098d49b5c5943d5403b7 100644
 --- a/crates/larp-overlay/src/text.rs
 +++ b/crates/larp-overlay/src/text.rs
-@@ -1,6 +1,7 @@
- //! Archivo, the launcher's typeface: measuring, wrapping and drawing.
+@@ -2,6 +2,7 @@
  
  use crate::canvas::Canvas;
-+use crate::lang;
  use crate::geometry::Point;
++use crate::lang;
  use crate::theme::Rgb;
- use ab_glyph::{Font, FontRef, GlyphId, point};
-@@ -59,7 +60,17 @@ impl Face {
-     }
- }
+ use ab_glyph::{Font, FontRef, GlyphId, VariableFont, point};
+ use std::cell::RefCell;
+@@ -41,6 +42,15 @@ impl TextStyle {
+ const EM: f32 = 1000.0;
+ const CAP_HEIGHT: f32 = 700.0;
  
-+/// Arabic letters: IBM Plex Sans Arabic (see `make-arabic.py`), beside Archivo's Latin.
++/// Arabic letters: IBM Plex Sans Arabic (see `make-arabic.py`), beside Outfit's Latin.
 +fn arabic(bold: bool) -> &'static FontRef<'static> {
 +    static FONTS: LazyLock<[FontRef<'static>; 2]> = LazyLock::new(|| {
 +        let files: [&[u8]; 2] = [include_bytes!("../assets/Arabic.ttf"), include_bytes!("../assets/ArabicBold.ttf")];
@@ -2909,42 +2942,53 @@ index 6a6bb74..13c3142 100644
 +    &FONTS[usize::from(bold)]
 +}
 +
- enum Mark {
-+    Arabic(GlyphId),
-     Glyph(GlyphId),
-     Arrow { left: bool },
- }
-@@ -69,6 +80,7 @@ enum Mark {
+ /// One weight, with what ab_glyph does not read from the font: figures of equal
+ /// width and the kerning in its GPOS table.
+ struct Weight {
+@@ -136,6 +146,7 @@ impl Face {
  #[derive(Clone, Copy)]
  struct Pen {
-     font: &'static FontRef<'static>,
+     weight: &'static Weight,
 +    arabic: &'static FontRef<'static>,
      unit: f32,
      tracking: f32,
      previous: Option<GlyphId>,
-@@ -79,6 +91,7 @@ impl Pen {
+@@ -146,6 +157,7 @@ impl Pen {
      fn new(style: TextStyle) -> Self {
          Self {
-             font: style.face.font(),
+             weight: style.face.weight(),
 +            arabic: arabic(style.face != Face::Regular),
              unit: style.size.max(0.0) / EM,
-             tracking: if style.face == Face::ItalicBlack { -0.01 * EM } else { 0.0 },
+             tracking: if style.face == Face::Heading { -0.01 * EM } else { 0.0 },
              previous: None,
-@@ -99,6 +112,13 @@ impl Pen {
-         }
-         let mut id = self.font.glyph_id(c);
-         if id.0 == 0 {
+@@ -157,21 +169,31 @@ impl Pen {
+         self.advance * self.unit
+     }
+ 
+-    /// The glyph for `c` and where it starts.
+-    fn push(&mut self, c: char) -> (GlyphId, f32) {
++    /// The glyph for `c`, whether it is the Arabic font's, and where it starts.
++    fn push(&mut self, c: char) -> (GlyphId, bool, f32) {
++        if !c.is_ascii() && self.weight.font.glyph_id(c).0 == 0 {
 +            let other = self.arabic.glyph_id(c);
 +            if other.0 != 0 {
 +                let x = self.width();
 +                self.previous = None;
 +                self.advance += self.arabic.h_advance_unscaled(other);
-+                return (Mark::Arabic(other), x);
++                return (other, true, x);
 +            }
-             id = self.font.glyph_id('?');
-         }
++        }
+         let id = self.weight.glyph(c);
          if let Some(previous) = self.previous.replace(id) {
-@@ -113,6 +133,7 @@ impl Pen {
+             self.advance += self.weight.kern.get(&(previous, id)).unwrap_or(&0.0) + self.tracking;
+         }
+         let x = self.width();
+         self.advance += self.weight.font.h_advance_unscaled(id);
+-        (id, x)
++        (id, false, x)
+     }
+ }
+ 
  /// The width `text` takes, in design units. Digits are all equally wide,
  /// so a changing figure does not move what stands beside it.
  pub fn measure(text: &str, style: TextStyle) -> f32 {
@@ -2952,7 +2996,7 @@ index 6a6bb74..13c3142 100644
      let mut pen = Pen::new(style);
      for c in text.chars() {
          pen.push(c);
-@@ -123,6 +144,7 @@ pub fn measure(text: &str, style: TextStyle) -> f32 {
+@@ -182,6 +204,7 @@ pub fn measure(text: &str, style: TextStyle) -> f32 {
  /// `text` in lines no wider than `width`, broken at spaces. At most
  /// `most` lines; the last ends in an ellipsis when text is left over.
  pub fn wrap(text: &str, style: TextStyle, width: f32, most: usize) -> Vec<String> {
@@ -2960,7 +3004,7 @@ index 6a6bb74..13c3142 100644
      let mut lines = Vec::new();
      let mut rest = text.trim();
      while !rest.is_empty() && lines.len() < most && width > 0.0 {
-@@ -162,6 +184,7 @@ pub fn wrap(text: &str, style: TextStyle, width: f32, most: usize) -> Vec<String
+@@ -221,6 +244,7 @@ pub fn wrap(text: &str, style: TextStyle, width: f32, most: usize) -> Vec<String
  
  /// `text`, cut with an ellipsis to fit `width`.
  pub fn fit(text: &str, style: TextStyle, width: f32) -> String {
@@ -2968,7 +3012,7 @@ index 6a6bb74..13c3142 100644
      if measure(text, style) <= width {
          return text.to_owned();
      }
-@@ -187,6 +210,7 @@ pub fn baseline(middle: f32, style: TextStyle) -> f32 {
+@@ -246,6 +270,7 @@ pub fn baseline(middle: f32, style: TextStyle) -> f32 {
  #[derive(Clone, Copy, PartialEq, Eq, Hash)]
  struct Key {
      face: Face,
@@ -2976,16 +3020,16 @@ index 6a6bb74..13c3142 100644
      size_bits: u32,
      glyph: GlyphId,
      quarter: u8,
-@@ -202,7 +226,7 @@ struct Mask {
+@@ -261,7 +286,7 @@ struct Mask {
  
  impl Mask {
      fn rasterize(key: Key) -> Self {
--        let font = key.face.font();
-+        let font = if key.arabic { arabic(key.face != Face::Regular) } else { key.face.font() };
+-        let font = &key.face.weight().font;
++        let font = if key.arabic { arabic(key.face != Face::Regular) } else { &key.face.weight().font };
          // ab_glyph's scale is ascent minus descent, not the em size.
          let scale = f32::from_bits(key.size_bits) * font.height_unscaled() / EM;
          let glyph = key.glyph.with_scale_and_position(scale, point(f32::from(key.quarter) * 0.25, 0.0));
-@@ -293,6 +317,8 @@ pub(crate) fn draw(canvas: &mut Canvas, at: Point, text: &str, style: TextStyle,
+@@ -341,14 +366,17 @@ pub(crate) fn draw(canvas: &mut Canvas, at: Point, text: &str, style: TextStyle,
      if !(pixels > 0.0 && pixels <= 1024.0 && at.x.is_finite() && at.y.is_finite()) {
          return measure(text, style);
      }
@@ -2994,78 +3038,64 @@ index 6a6bb74..13c3142 100644
      let y = (at.y * scale).round() as i32;
      let mut pen = Pen::new(style);
      CACHE.with_borrow_mut(|cache| {
-@@ -300,10 +326,11 @@ pub(crate) fn draw(canvas: &mut Canvas, at: Point, text: &str, style: TextStyle,
-             let (mark, offset) = pen.push(c);
-             let x = at.x + offset;
-             match mark {
--                Mark::Glyph(glyph) => {
-+                Mark::Glyph(glyph) | Mark::Arabic(glyph) => {
-                     let quarters = (x * scale * 4.0).round() as i32;
-                     let key = Key {
-                         face: style.face,
-+                        arabic: matches!(mark, Mark::Arabic(_)),
-                         size_bits: pixels.to_bits(),
-                         glyph,
-                         quarter: quarters.rem_euclid(4) as u8,
+         for c in text.chars() {
+-            let (glyph, offset) = pen.push(c);
++            let (glyph, arabic, offset) = pen.push(c);
+             let quarters = ((at.x + offset) * scale * 4.0).round() as i32;
+             let key = Key {
+                 face: style.face,
++                arabic,
+                 size_bits: pixels.to_bits(),
+                 glyph,
+                 quarter: quarters.rem_euclid(4) as u8,
 diff --git a/crates/larp-overlay/src/widgets.rs b/crates/larp-overlay/src/widgets.rs
-index f7cfaba..419f2ff 100644
+index 1b462d6225006ec6d220ffcdddcd427892689238..5cb0526b9f46b36977511b224fbbd9841cf8c0e4 100644
 --- a/crates/larp-overlay/src/widgets.rs
 +++ b/crates/larp-overlay/src/widgets.rs
-@@ -18,57 +18,21 @@ fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colo
+@@ -19,69 +19,22 @@ fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colo
      canvas.text(Point::new(x, y), &label, style, colour);
  }
  
--/// The VODKA mark, a rounded square `size` wide.
-+/// The Sunline mark: its app icon's sunset, a rounded square `size` wide.
- pub fn logo(canvas: &mut Canvas, theme: &Theme, at: Point, size: f32) {
--    // Keep the two closed paths in the original SVG's coordinates.
+-/// The project's icon, `size` wide: the logo and its plus on an evening sky.
+-/// It keeps its own colours in every theme.
++/// The Sunline mark: its app icon's sunset, a rounded square `size` wide. It keeps its own colours in
++/// every theme.
+ pub fn logo(canvas: &mut Canvas, at: Point, size: f32) {
+-    // `launcher/public/brand/icon.svg`. The logo keeps its own coordinates there.
 -    enum Edge {
 -        Line(i16, i16),
 -        Quad(i16, i16, i16, i16),
 -    }
 -    use Edge::{Line, Quad};
--    const SQUARE: &[Edge] = &[
--        Line(588, 630), Quad(588, 545, 673, 545), Line(863, 545), Quad(948, 545, 948, 630),
--        Line(948, 823), Quad(948, 908, 863, 908), Line(673, 908), Quad(588, 908, 588, 823),
--    ];
--    const GLYPH: &[Edge] = &[
+-    const LETTER: &[Edge] = &[
 -        Line(622, 644), Quad(615, 621, 636, 621), Line(690, 621), Quad(708, 621, 715, 640),
 -        Line(766, 780), Line(825, 655), Quad(852, 585, 916, 612), Quad(929, 619, 922, 632),
 -        Quad(858, 618, 835, 671), Quad(882, 637, 907, 666), Quad(868, 655, 814, 716),
 -        Quad(865, 681, 893, 696), Quad(853, 696, 798, 766), Quad(830, 734, 875, 732),
 -        Line(818, 841), Quad(807, 861, 790, 861), Line(749, 861), Quad(721, 861, 708, 831),
 -    ];
+-    // The plus is a little larger than in the picture, so it survives at 20 pixels.
+-    const PLUS: [(f32, f32); 12] = [
+-        (200.0, 158.0), (222.0, 158.0), (222.0, 178.0), (242.0, 178.0), (242.0, 200.0), (222.0, 200.0),
+-        (222.0, 220.0), (200.0, 220.0), (200.0, 200.0), (180.0, 200.0), (180.0, 178.0), (200.0, 178.0),
+-    ];
+-    const SKY: [Rgb; 3] = [Rgb::hex(0xffb64d), Rgb::hex(0xff5b7f), Rgb::hex(0x7a2a93)];
+-    const INK: Rgb = Rgb::hex(0xfff4e8);
 -    const STEPS: usize = 8;
      if !size.is_finite() || size <= 0.0 {
          return;
      }
--    // viewBox="588 545 360 363", centred in a square viewport.
--    let scale = size / 363.0;
--    let point = |x, y| Point::new(at.x + (f32::from(x) - 586.5) * scale, at.y + (f32::from(y) - 545.0) * scale);
--    let mut points = Vec::with_capacity(GLYPH.len() * STEPS);
--    for (path, colour) in [(SQUARE, theme.accent), (GLYPH, theme.on_accent)] {
--        points.clear();
--        let mut start = at;
--        for edge in path {
--            match *edge {
--                Line(x, y) => {
--                    start = point(x, y);
--                    points.push(start);
--                }
--                Quad(cx, cy, x, y) => {
--                    let control = point(cx, cy);
--                    let end = point(x, y);
--                    for i in 1..=STEPS {
--                        let t = i as f32 / STEPS as f32;
--                        let u = 1.0 - t;
--                        let quad = |a, b, c| u * u * a + 2.0 * u * t * b + t * t * c;
--                        points.push(Point::new(quad(start.x, control.x, end.x), quad(start.y, control.y, end.y)));
--                    }
--                    start = end;
--                }
--            }
--        }
--        canvas.polygon(&points, colour);
+-    // The square leaves no margin here, unlike in the 256-unit picture.
+-    let unit = size / 240.0;
+-    let place = |x: f32, y: f32| Point::new(at.x + (x - 8.0) * unit, at.y + (y - 8.0) * unit);
+-    let square = Rect::new(at.x, at.y, size, size);
+-    let scale = canvas.scale();
+-    for row in (at.y * scale).floor() as i32..((at.y + size) * scale).ceil() as i32 {
+-        let y = row as f32 / scale;
+-        let t = ((y + 0.5 / scale - at.y) / size).clamp(0.0, 1.0);
+-        let colour = if t < 0.48 { SKY[0].mix(SKY[1], t / 0.48) } else { SKY[1].mix(SKY[2], (t - 0.48) / 0.52) };
+-        let strip = Rect::new(at.x, y, size, 1.0 / scale);
+-        canvas.clipped(strip, |canvas| canvas.rounded(square, 56.0 * unit, colour));
 +    // In the icon's own 256 px.
 +    let u = size / 256.0;
 +    let (top, bottom) = (Rgb::hex(0x2c125c), Rgb::hex(0xe03a8a));
@@ -3075,11 +3105,35 @@ index f7cfaba..419f2ff 100644
 +    for (y, h) in [(136.0, 6.0), (154.0, 8.0), (174.0, 10.0)] {
 +        canvas.fill(Rect::new(at.x + 52.0 * u, at.y + y * u, 152.0 * u, h * u), top.mix(bottom, y / 256.0));
      }
-+    canvas.fill(Rect::new(at.x + 36.0 * u, at.y + 204.0 * u, 184.0 * u, 10.0 * u), theme.fg);
+-    let point = |x: i16, y: i16| place(f32::from(x) * 0.6667 - 388.0, f32::from(y) * 0.6667 - 359.5);
+-    let mut points = Vec::with_capacity(LETTER.len() * STEPS);
+-    let mut start = at;
+-    for edge in LETTER {
+-        match *edge {
+-            Line(x, y) => {
+-                start = point(x, y);
+-                points.push(start);
+-            }
+-            Quad(cx, cy, x, y) => {
+-                let control = point(cx, cy);
+-                let end = point(x, y);
+-                for i in 1..=STEPS {
+-                    let t = i as f32 / STEPS as f32;
+-                    let u = 1.0 - t;
+-                    let quad = |a, b, c| u * u * a + 2.0 * u * t * b + t * t * c;
+-                    points.push(Point::new(quad(start.x, control.x, end.x), quad(start.y, control.y, end.y)));
+-                }
+-                start = end;
+-            }
+-        }
+-    }
+-    canvas.polygon(&points, INK);
+-    canvas.polygon(&PLUS.map(|(x, y)| place(x, y)), INK);
++    canvas.fill(Rect::new(at.x + 36.0 * u, at.y + 204.0 * u, 184.0 * u, 10.0 * u), Rgb::hex(0xf6f0fa));
  }
  
- const CAP_STYLE: TextStyle = TextStyle::new(Face::SemiBold, 12.0);
-@@ -124,10 +88,14 @@ pub fn key_cap(canvas: &mut Canvas, theme: &Theme, at: Point, key: &str) -> f32
+ /// `theme` for what lies on the pills of the evening sky.
+@@ -143,10 +96,14 @@ pub fn key_cap(canvas: &mut Canvas, theme: &Theme, at: Point, key: &str) -> f32
  
  /// The caps of `hint` and what they do, from `at` (left, middle); the width.
  pub fn key_hint(canvas: &mut Canvas, theme: &Theme, at: Point, hint: &KeyHint) -> f32 {

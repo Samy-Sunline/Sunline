@@ -394,6 +394,19 @@ pub fn value<'a>(chosen: &'a BTreeMap<String, String>, key: &str) -> &'a str {
     chosen.get(key).map(String::as_str).unwrap_or("default")
 }
 
+/// The original values F10 writes by name where our list has them as `default`: without these a
+/// choice put back in the game came back as Sunline's older one at the next start.
+const ORIGINAL: &[(&str, &str)] = &[
+    ("texture_sharpness", "sharp"), ("first_person_key", "f7"), ("controller_speaker", "on"),
+    ("neural_rendering", "off"), ("neural_rendering_scale", "100%"), ("neural_rendering_strength", "100%"),
+    ("neural_rendering_style", "natural"), ("neural_rendering_detail", "100%"), ("neural_rendering_skin_detail", "auto"),
+    ("neural_rendering_local_tone", "0%"), ("neural_rendering_preset", "auto"), ("neural_rendering_passes", "1x"),
+    ("color_filter", "0%"), ("hdr_peak_brightness", "1000"), ("hdr_brightness", "50"), ("hdr_black_level", "50"),
+    ("hdr_paper_white", "150"), ("right_stick_sensitivity", "100%"), ("right_stick_curve", "linear"),
+    ("left_stick_sensitivity", "100%"), ("left_stick_curve", "linear"), ("panel_position", "top-left"),
+    ("panel_scale", "100%"), ("overlay_opacity", "80%"), ("menu_scale", "100%"), ("perf_alerts", "auto"),
+];
+
 /// `key = value` lines of a settings.ini, keys of ours only.
 pub fn read(text: &str, items: &[CnfItem]) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
@@ -404,6 +417,8 @@ pub fn read(text: &str, items: &[CnfItem]) -> BTreeMap<String, String> {
             if let Some(item) = items.iter().find(|i| i.key == k) {
                 if item.values.iter().any(|(x, _, _)| x.eq_ignore_ascii_case(v)) {
                     out.insert(k.to_owned(), v.to_owned());
+                } else if ORIGINAL.iter().any(|(key, original)| *key == k && original.eq_ignore_ascii_case(v)) {
+                    out.insert(k.to_owned(), "default".to_owned());
                 }
             }
         }
@@ -458,6 +473,20 @@ mod tests {
         let back = read(&out, CNF_ITEMS);
         assert_eq!(back.get("upscaler").map(String::as_str), Some("dlss"));
         assert_eq!(back.get("reflex").map(String::as_str), Some("default"));
+    }
+
+    #[test]
+    fn an_original_value_chosen_in_the_game_is_ours_again() {
+        let items = crate::vodka_settings::VODKA_ITEMS;
+        let read = read("texture_sharpness = sharp\r\npanel_position = top-left\r\noverlay_opacity = 45%\r\nanisotropic_filtering = on\r\n", items);
+        assert_eq!(read.get("texture_sharpness").map(String::as_str), Some("default"));
+        assert_eq!(read.get("panel_position").map(String::as_str), Some("default"));
+        assert_eq!(read.get("anisotropic_filtering").map(String::as_str), Some("on"));
+        assert_eq!(read.get("overlay_opacity"), None);
+        for (key, original) in ORIGINAL {
+            let item = items.iter().find(|i| i.key == *key).unwrap_or_else(|| panic!("{key}"));
+            assert!(!item.values.iter().any(|v| v.0 == *original), "{key} has {original} already");
+        }
     }
 
     #[test]

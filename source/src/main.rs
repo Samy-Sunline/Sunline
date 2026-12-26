@@ -2021,7 +2021,11 @@ impl App {
         if newer && modified != *seen {
             *seen = modified;
             if let Ok(text) = std::fs::read_to_string(&file) {
-                let read = cnf_settings::read(&text, items);
+                let mut read = cnf_settings::read(&text, items);
+                // Off there for Local Achievements' F7 only (run.rs), not the player's choice.
+                if self.s.mods_on.get(mods::GOALS).copied().unwrap_or(false) {
+                    read.remove("first_person_key");
+                }
                 self.s.f10_mut().extend(read);
             }
         }

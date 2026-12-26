@@ -401,6 +401,9 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the saves were copied from the other engine"), &format!("{name}: نُسخت ملفات الحفظ من المحرك الآخر")));
         }
     }
+    if vodka && crate::backup::before_engine(&data.join("sunline-engine.txt"), VODKA2_COMMIT).is_some() {
+        progress.lock().unwrap().log.push(tr(&l, "New engine: your saves were backed up first", "محرك جديد: أُخذت نسخة احتياطية من ملفات الحفظ أولًا"));
+    }
     let logs = PathBuf::from(&s.logs_dir);
     let _ = std::fs::create_dir_all(&logs);
     let log = logs.join(if vodka { "vodka-run.log" } else { "cnf-run.log" });
@@ -534,6 +537,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
                 }
             }
         }
+    }
+    // Local Achievements opens its menu with F7 too: the engine's first-person key steps aside.
+    if vodka && s.mods_on.get(crate::mods::GOALS).copied().unwrap_or(false) {
+        chosen.insert("first_person_key".into(), "off".into());
     }
     let old = std::fs::read_to_string(&ini).unwrap_or_default();
     if let Some(dir) = ini.parent() {
@@ -871,8 +878,8 @@ fn dlss_frames_ready(card: &str, generator: &str) -> bool {
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
-/// Vodka 2.0: Vodka v0.7.7 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
-pub(crate) const VODKA2_COMMIT: &str = "2c103816123d2fb1e4d79acba11674e3e5d9d4dc v2h";
+/// Sunline Engine 4.0: Vodka Continued 1.1.0-beta.2 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
+pub(crate) const VODKA2_COMMIT: &str = "vodka-continued-1.1.0-beta.2 v3a";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";

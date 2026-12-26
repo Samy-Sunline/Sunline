@@ -22,7 +22,7 @@ warns about the app, click **More info → Run anyway** (it isn't signed).
 ## The engines
 | Engine | Based on | In-game menu | Notes |
 |---|---|---|---|
-| Sunline Engine 4.0 (NVIDIA, and AMD Radeon: experimental) | Vodka `2c10381` (v0.9.0-rc.4) + `patches/vodka2-ours.patch` (v2h), with AMD's FSR | F10 | the most frames so far |
+| Sunline Engine 4.0 (NVIDIA, and AMD Radeon: experimental) | Vodka Continued 1.1.0-beta.2 + `patches/vodka2-ours.patch` (v3a), with AMD's FSR | F10 | the most frames so far |
 
 Darner and CNF are out of Sunline for now: their sources are offline. Their setup scripts and patches are kept in
 `old-engines\`, to bring them back if they return.
@@ -104,11 +104,11 @@ Sunline never writes into the game folder (the Arabic translation's installer do
 
 ## Building from source
 - Launcher: install Rust, then `source\build.bat`.
-- Engines (Git, Rust and the Visual Studio C++ build tools): `setup\setup-vodka2.bat` clones Vodka at its
-  pinned commit, applies our patch and builds it.
+- Engines (Git, Rust and the Visual Studio C++ build tools): `setup\setup-vodka2.bat <source zip>` unpacks the source of
+  Vodka Continued 1.1.0-beta.2 (checked by its SHA-256), applies our patch and builds it.
 
 ## License and credits
-GPL-3.0-or-later. Vodka by skuza-oss and its contributors, CNF (larp) by gamingwithhomie and its contributors,
+GPL-3.0-or-later. Vodka by skuza-oss and its contributors, Vodka Continued by ClemEsBot1 and its contributors, CNF (larp) by gamingwithhomie and its contributors,
 Darner (formerly VIctory-NVIDIA) by its authors, VIctory-Hydra by ToLIManl (engine quality patches), Whiplash,
 foxhound, VIctory and its forks by their authors; each engine's licence is in its folder. The Arabic translation is
 Kindiboy's (enmaworld.com). Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS files, AMD's FSR and SDL3 are bundled unchanged with
