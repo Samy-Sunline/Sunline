@@ -1,5 +1,5 @@
 // third-person-fov.dll: a wider (or narrower) view in third person for GTA VI 1.0.2.1 (Xbox Series
-// build, PE timestamp 1794606036), loaded by Vodka 2.0 from its mods folder. Sunline's.
+// build, PE timestamp 1794606036), loaded by the engine from its mods folder. Sunline's.
 //
 // The method is first_person_native's (gta6-fov-wheel by ChuangHoward902, commit 83a740dc, MIT; its
 // licence is beside this file), without ScriptHook VI:
@@ -7,7 +7,7 @@
 //     object, whose view mode is at +0x98 (2: first person);
 //   - the store of every camera frame's FOV (title+0x53AFAC5, `vmovss [rcx+0x50], xmm0`) goes through a
 //     hook that widens it as a lens does (tan(fov/2) * scale) while the view is not first person.
-// First person is left alone: Vodka has its own first-person FOV.
+// First person is left alone: the engine has its own first-person FOV.
 // The scale is `scale` under [fov] in third-person-fov.ini beside the DLL (0.5 to 2.0, 1.0: the
 // game's), read again every few seconds. Every step is checked against this build's code first;
 // anything else and the mod changes nothing (third-person-fov.log says why).
@@ -98,7 +98,7 @@ extern "C" float FovFilter(float fov, const void*) {
     return out;
 }
 
-// The game's image: Vodka maps it as a DLL of its own name; its header has the game's stamp.
+// The game's image: the engine maps it as a DLL of its own name; its header has the game's stamp.
 std::uintptr_t FindTitle() {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
     if (snap == INVALID_HANDLE_VALUE) return 0;

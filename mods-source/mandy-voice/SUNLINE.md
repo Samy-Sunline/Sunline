@@ -18,6 +18,6 @@ through the story000.rpf that the Arabic translation (enma/gta6-arabic) rewrites
 the game never reads, is one row short there, and vicerpf refused to rewrite it ("the trailer rows run past
 their section"), so Mandy's voice could not be prepared on a translated game. It makes the story archives
 with the voice in them (`mod pack`) into `mandy-voice\rpf\`; the game folder is not changed: at Play
-the loader goes into Vodka's mods folder with `rpf` linked beside it, and reads them from there.
+the loader goes into the engine's mods folder with `rpf` linked beside it, and reads them from there.
 
 The model swap the voice mod ships (`mandy-love.asi`) is not used: Protagonist Swap gives the look.

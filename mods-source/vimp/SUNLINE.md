@@ -21,7 +21,7 @@ answers who is in the lobby, who is in the game, and the host's choices (`sets s
 Sunline writes `online\server\server.cfg` at each start of hosting (`source/src/online.rs`): port 7788 on UDP and
 TCP, 8 players, the optional password, the host's choices (`vimp_pvp` on or opt-in, `vimp_world_mode` local or empty), `vimp_jacking off` (getting into a seat a player sits in gives a free seat), the resources above, and not on VI:MP's public list
 (`sv_master` stays off). At Play it gives the client `VIMP_SERVER`, `VIMP_NAME`, `VIMP_FREEROAM=1`,
-`VIMP_PASSWORD` and `VIMP_CACHE_DIR`, and Vodka 2.0 a copy of the saves (`LARP_DATA_DIR`).
+`VIMP_PASSWORD` and `VIMP_CACHE_DIR`, and the engine a copy of the saves (`LARP_DATA_DIR`).
 
 ## How it is built (on Linux)
 
@@ -59,7 +59,7 @@ Differences from VI:MP's own release (built with Visual Studio): optimised at `/
 finish some of ViceHook's files), libopus without its SSE4.1 and AVX2 paths (clang-cl would need flags MSVC does
 not), and `__movsb` from `shim.c`. The code is the same.
 
-Vodka 0.7.5 leaves the `.asi` files beside ViceHook to ViceHook (its `ASI_HOSTS`), so `vimp.asi` is loaded once.
+The engine leaves the `.asi` files beside ViceHook to ViceHook (its `ASI_HOSTS`), so `vimp.asi` is loaded once.
 
 The server comes out as `vimp-server.exe` and is renamed `sunline-server.exe`. The client is built without its
 optional JavaScript (V8) and C# (.NET) script support (VI:MP's own defaults, `VIMP_JS` and `VIMP_CSHARP` off):

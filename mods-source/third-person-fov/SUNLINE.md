@@ -1,8 +1,8 @@
 # Third-person FOV, as Sunline ships it
 
-Sunline's own small mod: `mods\third-person-fov\third-person-fov.dll`, loaded by Vodka 2.0 from its mods
+Sunline's own small mod: `mods\third-person-fov\third-person-fov.dll`, loaded by the engine from its mods
 folder (no ScriptHook). It widens or narrows the view in third person as a lens does (the FOV's
-`tan(fov/2)` times the scale), on foot and in vehicles; first person is left to Vodka's own FOV.
+`tan(fov/2)` times the scale), on foot and in vehicles; first person is left to the engine's own FOV.
 
 The method and the game addresses are those of `first_person_native` in gta6-fov-wheel by
 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-fov-wheel, commit

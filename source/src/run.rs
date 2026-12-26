@@ -878,7 +878,7 @@ fn dlss_frames_ready(card: &str, generator: &str) -> bool {
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
-/// Sunline Engine 4.0: Vodka Continued 1.1.0-beta.2 with our patch, for NVIDIA and AMD (setup-vodka2.bat, in Vodka2).
+/// Sunline Engine 4.0: its source with our patch, for NVIDIA and AMD (setup-engine.bat, in Vodka2).
 pub(crate) const VODKA2_COMMIT: &str = "vodka-continued-1.1.0-beta.2 v3a";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).

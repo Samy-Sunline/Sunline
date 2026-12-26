@@ -91,14 +91,12 @@ when you let Sunline repair a damaged file from your own copy.
 | Path | What it is |
 |---|---|
 | `Sunline.exe` | The launcher |
-| `Vodka2\` | Sunline Engine 4.0, with Microsoft's D3D12, NVIDIA's DLSS and Streamline, AMD's FSR and SDL3 |
+| The engine's folder | Sunline Engine 4.0, with Microsoft's D3D12, NVIDIA's DLSS and Streamline, AMD's FSR and SDL3 |
 | `mods\` | The mods of the Mods and Cheats pages |
 | `online\` | The online server and client |
 | `mandy-voice\`, `mfg-unlocker\` | Mandy's voice, and frame generation on older RTX cards |
 | `patches\`, `setup\` | Our engine patch and the scripts that build it |
 | `logs\`, `launcher.json` | Logs and your settings, made at the first start |
-
-The engine's saves and shaders are in `%LOCALAPPDATA%\vodka`.
 
 </details>
 
@@ -106,8 +104,9 @@ The engine's saves and shaders are in `%LOCALAPPDATA%\vodka`.
 <summary><b>Building from source</b></summary>
 
 - **Launcher:** install Rust, then run `source\build.bat`.
-- **Engine:** needs Git, Rust and the Visual Studio C++ build tools. Put `vodka-continued-1.1.0-beta.2.zip` in a folder named
-  `Engine Source` and run `setup\setup-vodka2.bat`. It checks the source, applies `patches\vodka2-ours.patch` (v3a) and builds it.
+- **Engine:** needs Git, Rust and the Visual Studio C++ build tools. Put `Sunline-Engine-4.0-source.zip` from the
+  [release page](../../releases/latest) in a folder named `Engine Source` and run `setup\setup-engine.bat`. It checks the source, applies
+  `patches\sunline-engine.patch` (v3a) and builds it.
 - **Mods:** each has its steps in `mods-source\<mod>\SUNLINE.md`.
 - `old-engines\` keeps the patches and scripts of engines Sunline no longer uses.
 
@@ -117,7 +116,7 @@ The engine's saves and shaders are in `%LOCALAPPDATA%\vodka`.
 
 Sunline is **GPL-3.0-or-later**. It stands on the work of others:
 
-- **Engine:** Vodka by skuza-oss and its contributors, and Vodka Continued by ClemEsBot1 and its contributors
+- **Engine:** free software under GPL-3.0. Its makers are named in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), and its source is on the release page
 - **Earlier engines:** CNF (larp) by gamingwithhomie, Darner and VIctory by their authors, and VIctory-Hydra by ToLIManl
 - **Arabic translation:** Kindiboy (enmaworld.com). Dialects by DVR Launcher and ERROR404
 - **Online:** VI:MP

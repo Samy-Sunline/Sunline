@@ -17,7 +17,7 @@ cmake -S vicehook -B vh -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FI
 
 (`_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH`: clang 18 with that MSVC runtime, as for VI:MP's client.)
 
-At Play, with the Cheats page on, `ViceHook.dll` and `Kerosene.asi` go into Vodka 2.0's mods folder like any mod,
+At Play, with the Cheats page on, `ViceHook.dll` and `Kerosene.asi` go into the engine's mods folder like any mod,
 and the `Kerosene` data folder beside them (Kerosene keeps its settings, `Kerosene\settings.ini`, there). Sunline
 sets in that file `update_check=0` (no update check: Sunline downloads only its own things) and the page's switches
 as Kerosene's "Remember Options" keys (`remember.<page>.<row>=1`), which Kerosene turns back on by itself 5 s after
