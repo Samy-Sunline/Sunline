@@ -1,0 +1,257 @@
+# What changed in the engine and the launcher
+
+**[بالعربية](#ما-الذي-تغيّر-في-المحرك-والمشغّل)** · **[English](#english)**
+
+Up to build 30, 27 December 2026. What each update brings to the player is in [RELEASE-NOTES.md](RELEASE-NOTES.md). The makers of every part, and the licences, are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+---
+
+<div dir="rtl">
+
+# ما الذي تغيّر في المحرك والمشغّل
+
+حتى البناء 30، بتاريخ 27 ديسمبر 2026.
+
+## 1. المحرك: Sunline Engine 4.0
+
+يُبنى المحرك من مصدره المفتوح، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine.patch](patches/sunline-engine.patch) (الإصدار v3a، ‏29 ملفًا).
+
+### تعديلاتنا على المحرك
+
+| التعديل | ماذا يفعل | أين |
+|---|---|---|
+| الشيدرز قبل اللعبة | تبقى نافذة اللعبة مخفية حتى تجهز الشيدرز، ويظهر التقدّم داخل Sunline | `lifecycle.rs` ‏`host.rs` ‏`make.rs` |
+| تشغيل اللعبة المعرّبة | يقبل المحرك ملف التشغيل الذي عدّله التعريب، أيًا كان إصدار التعريب | `prepare.rs` |
+| قوائم المحرك بالعربية | قائمة F10 ولوحة F9 والتنبيهات بالعربية ومن اليمين إلى اليسار، بأكثر من 800 نص وخط عربي مدمج | `larp-overlay` |
+| L1 وR1 بالعربية | كل زر ينتقل إلى التبويب الذي في جهته | `gameinput.rs` |
+| تفريغ الرام | عند انخفاض الرام يعيد إلى ويندوز ما لا تستخدمه اللعبة، بالتدريج ودون حذف محتواه. له مفتاح إيقاف | `ramtrim.rs` |
+| رسائل أوضح | رسائل الأخطاء تذكر Sunline وما على اللاعب فعله | `host.rs` ‏`shader_replace.rs` |
+| الشكل | شعار Sunline وألوانه في كل قوائم المحرك | `widgets.rs` ‏`layout.rs` |
+
+### كيف يشغّله Sunline
+
+| الإعداد | السبب |
+|---|---|
+| الطابور الثاني للحسابات متوقف | كان يوقف كرت RTX 4070 Ti عند دخول العالم |
+| الدقة تُرسل عند التشغيل | كان المحرك يتجاهل الدقة المختارة ويعمل بدقة اللعبة المحفوظة |
+| DLSS 2x جاهز من البداية على RTX 40 و50 | تشغّله وتوقفه من F10 دون إعادة تشغيل |
+| MFG Unlocker يعمل وحده عند الحاجة | لتوليد الإطارات على RTX 20 و30، ولأكثر من 2x على RTX 40 |
+| إصلاح البحر على كروت AMD | كانت تظهر مربعات سوداء حول اللاعب. له مفتاح في صفحة الرسوم |
+| ملفات DLSS وStreamline التي بُني عليها المحرك | الإصدارات الأقدم كانت توقف الكرت عند بدء DLSS |
+
+### ما جاء مع المحرك الأحدث (البناء 29)
+
+هذه إصلاحات مطوّري المحرك، والأرقام من أجهزتهم.
+
+| | قبل | الآن |
+|---|---|---|
+| الخامات أثناء القيادة السريعة | تتأخر أكثر | تأخير أقل بنحو 30% داخل المدينة و22% على السرعة العالية |
+| انتظام الإطارات | تأخير بسيط يزحزح ما بعده | موعد ثابت لكل إطار |
+| امتلاء ذاكرة الكرت | قد ينقل ويندوز بيانات مهمة إلى الرام (47 إطارًا) | تبقى في الكرت (61 إطارًا) |
+| حد الإطارات الأصلي | 30 | 60 |
+| حدة الخامات مع DLSS وFSR | مغبشة | عادت إلى حدتها الأصلية |
+| ظلال المصابيح | مربعات غامقة | أُصلحت |
+| أنوار السيارات على الطريق | حلقات متداخلة | أُصلحت |
+| توليد الإطارات بـFSR | تشويش عند مؤخرة السيارة وأطراف الشاشة | أُصلح |
+| مسافة الرؤية المحفوظة | تعود إلى 100% حتى تُفتح F10 | تعمل من البداية |
+| يد DualSense | دعم أقل | الأزرار المقاومة والاهتزاز والإضاءة والسماعة، بالسلك والبلوتوث |
+
+المحرك الأحدث إصدار تجريبي (beta) من مطوّريه.
+
+## 2. المشغّل: Sunline
+
+### البناء 30
+
+**جديد**
+
+- **صفحة «التخزين»:** العب بحفظك من مشغّل آخر في جهازك، وأكمل منه في أي البرنامجين.
+- **سؤال قبل اللعب:** إذا لعبت في البرنامجين كلٌّ على حدة، يسألك Sunline من أين تكمل قبل أن تبدأ اللعبة.
+- **«ارجع إلى وقت سابق»:** يحفظ Sunline تقدّمك وحده قبل كل تغيير، وتختار الوقت الذي ترجع إليه.
+- **إصلاح ملف تشغيل اللعبة (EXE):** يبحث عن الأصلي في جهازك ويعيده بضغطة واحدة.
+- **اللهجتان السعودية والمصرية:** زر يفحص ملفات اللهجة، وزر يزيلها.
+- **تبديل النسخة بلا خطوات:** افتح `NewSunline.exe` فيأخذ مكان القديم، وينتقل القديم إلى `old files`.
+
+**إصلاحات**
+
+| | قبل | الآن |
+|---|---|---|
+| الرجوع إلى نسخة احتياطية | يبقى الحفظ الأحدث، فتفتحه اللعبة بدل النسخة | تفتح اللعبة النسخة التي اخترتها |
+| أول تشغيل بعد التحديث | يبقى Sunline يعمل باسم ملف لم يعد موجودًا، وقد يتعطل الأونلاين عبر Steam | يعيد تشغيل نفسه باسمه |
+| اللهجة المختارة وهي غير منزّلة | سطر خطأ في السجل عند كل تشغيل | تبدأ اللعبة بدونها |
+
+### البناء 29
+
+| | قبل | الآن |
+|---|---|---|
+| النسخ الاحتياطي | لا يشمل حفظ المحرك الحالي | يشمله، ويأخذ نسخة قبل أول تشغيل لمحرك جديد |
+| إعدادات F10 | إعادة خيار إلى قيمته الأصلية تُلغى عند التشغيل التالي | تبقى كما اخترتها |
+| تثبيت التعريب وإزالته | يفشل، وتظهر رسالة المساحة العامة | يستخدم إصدارًا يعمل، ويعرض السبب الحقيقي |
+| زر التحديث | تتحرك الأزرار تحت الماوس | ثابتة في مكانها |
+| Ray Reconstruction وXeSS | يظهران وملفاتهما غير موجودة | يظهران عند وجودها فقط |
+
+**خيارات جديدة:** حدة الخامات، وترشيح 16x، وتنعيم ظلال المصابيح، والانعكاسات بكامل التفاصيل، وسماعة اليد، ومنظور الشخص الأول في المركبات ومفتاحه.
+
+### البناء 28 وما قبله
+
+**تطويرات**
+
+- **الشكل:** واجهة جديدة بقائمة جانبية وأيقونات وخط عربي أوضح، بالعربية والإنجليزية.
+- **الرسوم والأداء:** أوضاع جاهزة، ووضع مقترح لجهازك، وكل إعدادات المحرك مع بحث، وDLSS 5.
+- **الأونلاين:** استضافة وانضمام وسيرفرات عامة، وكود Steam لا يحتاج إلى فتح منفذ، وحفظ مستقل للأونلاين.
+- **المودات والغش:** لكل مود مفتاح وخيارات، و18 مفتاح غش وثلاثة أوضاع جاهزة.
+- **التعريب:** الفصحى واللهجتان السعودية والمصرية.
+- **فحص ملفات اللعبة:** 81 ملفًا، مع إصلاح التالف من نسخة أخرى من لعبتك.
+- **التحديث من داخل التطبيق:** يتحقق من الملف قبل استخدامه، ويعيد الملفات القديمة إذا تعذّر.
+
+**إصلاحات**
+
+| | قبل | الآن |
+|---|---|---|
+| بعد التحديث | لا يفتح Sunline وحده بسبب خطأ من ويندوز | يفتح وحده |
+| التحديث في مجلد اسمه عربي | يفشل | يعمل |
+| ملف Steam أثناء التحديث | يكون مستخدمًا فيوقف التحديث | يُبدَّل دون توقف |
+| أوضاع الرسوم الجاهزة | ملف قديم من F10 يلغيها | يُقرأ الملف الأحدث فقط |
+| لاعب جديد مع التعريب | تقف اللعبة على شاشة فارغة أول مرة | تبدأ طبيعيًا |
+| ملف تشغيل معدّل | تتوقف اللعبة برسالة غير مفهومة | يخبرك Sunline قبل التشغيل |
+| يد التحكم في الأونلاين عبر Steam | يأخذها Steam من اللعبة | تبقى مع اللعبة |
+| أسماء السيرفرات العربية | تظهر معكوسة | صحيحة |
+| مفتاح الشرطة في الغش | لا يعمل عند التشغيل | يعمل |
+
+## 3. المودات والأونلاين
+
+نبنيها من مصادرها، وتعديلاتنا على كل واحد في مجلده داخل [mods-source](mods-source).
+
+| | تعديلاتنا |
+|---|---|
+| تبديل الشخصية (Alpha 2.5.1) | يعمل مع اللعبة المعرّبة، وقائمة F5 بألوان Sunline |
+| قائمة الغش (F4) | عربية كاملة بأكثر من 4,600 نص، وتُفتح من اليد بـL1+R1+L3+R3، وأوامر الفلوس تعمل مع التعريب |
+| الأونلاين (VI:MP 0.3.6) | غرفة انتظار تعرض من دخل، وإعدادات للمستضيف، ولا تُرسل السجلات إلى السيرفر |
+| صوت ماندي | تجهيزه يعمل على اللعبة المعرّبة، ومجلد اللعبة لا يتغير |
+| عدّاد السرعة | خيار الدفع (N2O) متوقف في البداية |
+| اتساع الكاميرا | مود من Sunline: من x0.9 إلى x1.7 في الشخص الثالث |
+
+</div>
+
+---
+
+# English
+
+Up to build 30, 27 December 2026.
+
+## 1. The engine: Sunline Engine 4.0
+
+The engine is built from its open source with our changes in one file: [sunline-engine.patch](patches/sunline-engine.patch) (version v3a, 29 files).
+
+### Our changes to the engine
+
+| Change | What it does | Where |
+|---|---|---|
+| Shaders before the game | The game's window stays hidden until the shaders are ready, with the progress in Sunline | `lifecycle.rs` `host.rs` `make.rs` |
+| The game with the Arabic translation | The engine takes the EXE the translation changed, whatever the translation's version | `prepare.rs` |
+| The engine's menus in Arabic | The F10 menu, the F9 panel and the notices in Arabic, right to left: more than 800 texts, with an Arabic font inside | `larp-overlay` |
+| L1 and R1 in Arabic | Each goes to the tab on its own side | `gameinput.rs` |
+| RAM drain | When RAM runs low, what the game does not use goes back to Windows, a little at a time and with nothing lost. It has an off switch | `ramtrim.rs` |
+| Clearer messages | Error messages name Sunline and say what to do | `host.rs` `shader_replace.rs` |
+| The look | Sunline's mark and colours in every engine menu | `widgets.rs` `layout.rs` |
+
+### How Sunline starts it
+
+| Setting | Why |
+|---|---|
+| The second compute queue is off | It stopped an RTX 4070 Ti as the world started |
+| The resolution is given at the start | The engine ignored the size chosen and ran at the game's saved one |
+| DLSS 2x is ready from the start on RTX 40 and 50 | It goes on and off in F10 with no restart |
+| MFG Unlocker comes on by itself when needed | For frame generation on RTX 20 and 30, and above 2x on RTX 40 |
+| The sea fix on AMD cards | Black blocks showed around the player. It has a switch on the Graphics page |
+| The DLSS and Streamline files the engine is made for | Older ones stopped the card once DLSS started |
+
+### What came with the newer engine (build 29)
+
+These are its makers' fixes, and the numbers are from their PCs.
+
+| | Before | Now |
+|---|---|---|
+| Textures when driving fast | Later | About 30% less late downtown and 22% at high speed |
+| Frame pacing | A small delay moved every frame after it | A fixed time for each frame |
+| A full graphics card | Windows could move important data to RAM (47 fps) | It stays on the card (61 fps) |
+| Default frame limit | 30 | 60 |
+| Texture sharpness with DLSS and FSR | Blurred | Back to its own sharpness |
+| Lamp shadows | Dark squares | Fixed |
+| Headlights on the road | Rings | Fixed |
+| FSR frame generation | Smearing behind the car and at the screen's edges | Fixed |
+| Saved draw distance | Back to 100% until F10 was opened | Works from the start |
+| DualSense | Less support | Adaptive triggers, vibration, light and speaker, by cable and Bluetooth |
+
+The newer engine is a test release (beta) of its makers.
+
+## 2. The launcher: Sunline
+
+### Build 30
+
+**New**
+
+- **The Saves page:** play with your saves from another launcher on your PC, and go on in either program.
+- **A question before the game:** when you played in both programs apart from each other, Sunline asks where to go on from.
+- **Go back to an earlier time:** Sunline keeps your progress by itself before every change, and you choose the time.
+- **Repair the game's EXE:** looks for the original on your PC and puts it back in one press.
+- **Saudi and Egyptian dialects:** a button that checks the dialect's files, and one that removes them.
+- **A new build with no steps:** open `NewSunline.exe` and it takes the old one's place; the old one goes into `old files`.
+
+**Fixed**
+
+| | Before | Now |
+|---|---|---|
+| Going back to a backup | The newer saves stayed, and the game opened them instead | The game opens the one you chose |
+| The first run after an update | Sunline ran under a file name that was gone, and online through Steam could fail | It starts itself again under its own name |
+| A dialect chosen but not downloaded | An error line in the log at every start | The game starts without it |
+
+### Build 29
+
+| | Before | Now |
+|---|---|---|
+| Backups | Without the present engine's saves | With them, and one before a new engine's first start |
+| F10 settings | An option put back to its original value was undone at the next start | It stays as you chose |
+| Installing and removing the Arabic translation | Failed with a general message about space | Takes a version that works, and shows the real reason |
+| The update button | The buttons moved under the mouse | They stay in place |
+| Ray Reconstruction and XeSS | Shown without their files | Shown only when their files are there |
+
+**New options:** texture sharpness, 16x filtering, smoother lamp shadows, reflections in full detail, the controller's speaker, and first person in vehicles with its key.
+
+### Build 28 and before
+
+**Developed**
+
+- **The look:** a new interface with a side bar, icons and a clearer Arabic font, in Arabic and English.
+- **Graphics:** presets, one suggested for your PC, every engine setting with a search, and DLSS 5.
+- **Online:** host, join and public servers, a Steam code that needs no open port, and saves of their own.
+- **Mods and cheats:** a switch and options for each mod, 18 cheat switches and three ready sets.
+- **Arabic:** Modern Standard Arabic, and the Saudi and Egyptian dialects.
+- **The game's files:** 81 files checked, and damaged ones repaired from another copy of your game.
+- **Updating from inside the app:** the file is checked before it is used, and the old files are put back if it fails.
+
+**Fixed**
+
+| | Before | Now |
+|---|---|---|
+| After an update | Sunline did not open by itself because of a Windows error | It opens by itself |
+| Updating in a folder with an Arabic name | Failed | Works |
+| Steam's file during an update | In use, so the update stopped | Replaced without stopping |
+| Graphics presets | An older F10 file undid them | Only the newer file is read |
+| A new player with the Arabic translation | The game held on an empty screen the first time | It starts normally |
+| A changed game EXE | The game stopped with an unclear message | Sunline says so before the start |
+| Controllers online through Steam | Steam took them from the game | They stay with the game |
+| Arabic server names | Shown reversed | The right way round |
+| The police cheat switch | Did not come on at the start | It does |
+
+## 3. Mods and online
+
+They are built from their sources, and our changes to each are in its folder in [mods-source](mods-source).
+
+| | Our changes |
+|---|---|
+| Protagonist Swap (Alpha 2.5.1) | Works with the translated game, with its F5 menu in Sunline's colours |
+| The cheats menu (F4) | All in Arabic, more than 4,600 texts; opens on a controller with L1+R1+L3+R3; the money cheats work with the translation |
+| Online (VI:MP 0.3.6) | A lobby that shows who is in, settings for the host, and no logs sent to the server |
+| Mandy's voice | Prepared on the translated game too, and the game folder is not changed |
+| The speedometer | Its push (N2O) is off at first |
+| Camera width | Sunline's own mod: x0.9 to x1.7 in third person |

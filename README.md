@@ -7,7 +7,7 @@
 **A Windows launcher that plays your own Xbox Series copy of the game on PC**<br>
 in Arabic and English, on **Sunline Engine 4.0**
 
-**[Download](../../releases/latest)** · **[What's new](RELEASE-NOTES.md)** · **[بالعربية](#بالعربية)**
+**[Download](../../releases/latest)** · **[What's new](RELEASE-NOTES.md)** · **[What changed in the engine](WHAT-CHANGED.md)** · **[بالعربية](#بالعربية)**
 
 <img src="docs/images/home-en.png" width="820" alt="Sunline's home page">
 
@@ -134,7 +134,7 @@ endorsed by NVIDIA, AMD, Microsoft or the game's publisher.
 
 **Sunline** مشغّل لنظام ويندوز يشغّل نسختك من اللعبة (Xbox Series) على الكمبيوتر، بالعربية والإنجليزية، على محرك **Sunline Engine 4.0**.
 
-**[التحميل](../../releases/latest)** · **[الجديد في هذا الإصدار](RELEASE-NOTES.md)**
+**[التحميل](../../releases/latest)** · **[الجديد في هذا الإصدار](RELEASE-NOTES.md)** · **[ما الذي تغيّر في المحرك](WHAT-CHANGED.md)**
 
 <div align="center">
 <img src="docs/images/home-ar.png" width="820" alt="الصفحة الرئيسية في Sunline">
