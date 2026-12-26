@@ -26,7 +26,7 @@ const BRIEF: &[(&str, &str, &str)] = &[
     ("neural_rendering_preset", "B is lighter and faster than A.", "B أخف وأسرع من A."),
     ("ray_reconstruction", "Cleaner light and reflections, but heavier.", "إضاءة وانعكاسات أنظف، لكنها أثقل."),
     ("frame_generation", "Smoother motion. Needs upscaling on.", "حركة أنعم. يحتاج إلى تشغيل «رفع الدقة»."),
-    ("frame_generator", "DLSS for RTX cards, FSR (2x) for any card, XeSS up to 4x on Intel Arc (after restarting the game).", "DLSS لكروت RTX، وFSR ‏(2x) لأي كرت، وXeSS حتى 4x على Intel Arc (بعد إعادة تشغيل اللعبة)."),
+    ("frame_generator", "DLSS for RTX cards, FSR (2x) for any card (after restarting the game).", "DLSS لكروت RTX، وFSR ‏(2x) لأي كرت (بعد إعادة تشغيل اللعبة)."),
     ("reflex", "Less input delay. NVIDIA cards only.", "يقلل تأخير الاستجابة. لكروت NVIDIA فقط."),
     ("texture_detail", "Lighter textures save the card's memory.", "الخامات الأخف توفّر ذاكرة الكرت."),
     ("draw_scale", "Lower is lighter on the PC.", "الأقل أخف على الجهاز."),

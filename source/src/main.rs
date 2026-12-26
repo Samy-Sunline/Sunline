@@ -2282,6 +2282,11 @@ impl App {
         });
     }
 
+    /// Whether these files are in the engine's folder: an option that needs one not shipped shows once it is there.
+    fn engine_has(&self, files: &[&str]) -> bool {
+        Path::new(&self.s.victory_exe()).parent().is_some_and(|dir| files.iter().all(|f| dir.join(f).is_file()))
+    }
+
     /// Whether an option does anything beside the others as chosen: one that does not is left out.
     fn f10_applies(&self, key: &str) -> bool {
         let (_, chosen) = self.s.f10();
@@ -2289,7 +2294,8 @@ impl App {
         let nr = self.s.gpu != Gpu::Amd && on("neural_rendering");
         match key {
             k if DEAD_OPTIONS.contains(&k) => false,
-            "neural_rendering" | "reflex" | "ray_reconstruction" => self.s.gpu != Gpu::Amd,
+            "ray_reconstruction" => self.s.gpu != Gpu::Amd && (on(key) || self.engine_has(&["dlss/nvngx_dlssd.dll"])),
+            "neural_rendering" | "reflex" => self.s.gpu != Gpu::Amd,
             // DLSS 5 turns DLSS upscaling on with it.
             "upscaler_mode" | "upscaler_sharpening" | "upscaler_sharpener" => on("upscaler") || nr,
             "scaling_mode" => !on("upscaler") && !nr,
@@ -2325,7 +2331,12 @@ impl App {
         if found && matches!(graphics_page(item), 2 | 3 | 9) && !item.ar.contains(GRAPHICS_PAGES[graphics_page(item)].2) && item.key != "neural_rendering" && item.key != "hdr" {
             (en, ar) = (format!("{}: {en}", page.1), format!("{}: {ar}", page.2));
         }
-        if let Some(v) = choice_row(ui, &l, item.key, (&en, &ar), meaning, item.values, &now) {
+        let xess: &[&str] = if item.key == "upscaler" { &["xess/libxess.dll"] } else { &["xess/libxess_fg.dll", "xess/libxell.dll"] };
+        let values = match item.values.split_last() {
+            Some((last, rest)) if last.0 == "xess" && now != "xess" && !self.engine_has(xess) => rest,
+            _ => item.values,
+        };
+        if let Some(v) = choice_row(ui, &l, item.key, (&en, &ar), meaning, values, &now) {
             self.s.f10_mut().insert(item.key.into(), v.into());
         }
     }
