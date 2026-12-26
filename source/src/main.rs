@@ -3024,13 +3024,24 @@ impl App {
                 }
                 match &state {
                     update::State::Latest(b) => small(ui, tr(&l, &format!("You have the latest version (build {b})."), &format!("لديك أحدث نسخة (البناء {b})."))),
-                    update::State::Failed(e) => small(ui, tr(&l, &format!("Could not update: {e}"), &format!("تعذّر التحديث: {e}"))),
+                    // The reason is in English: on a line of its own, not mixed into the Arabic one.
+                    update::State::Failed(e) => {
+                        small(ui, tr(&l, "Could not update. Nothing was changed.", "تعذّر التحديث، ولم يتغيّر شيء."));
+                        small(ui, e.clone());
+                    }
                     _ => {}
                 }
             }
         }
         if matches!(state, update::State::Checking | update::State::Getting { .. } | update::State::Installing) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(300));
+        }
+        // The bar is laid out by its height a frame ago: drawn once more when the box grew or shrank, or its
+        // buttons would move at the player's next touch of the mouse, away from under it.
+        let (id, height) = (egui::Id::new("update_box"), ui.min_rect().height());
+        if ui.data(|d| d.get_temp::<f32>(id)) != Some(height) {
+            ui.data_mut(|d| d.insert_temp(id, height));
+            ui.ctx().request_repaint();
         }
     }
 

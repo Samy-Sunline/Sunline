@@ -5,6 +5,11 @@
 **لأول مرة؟** حمّل `Sunline-v3.0-bN.zip`، وفكّه في أي مكان (الأفضل على SSD)، ثم افتح `Sunline.exe` واختر مجلد اللعبة واضغط **تشغيل**.
 
 ### الجديد في هذا التحديث
+- **محرك أحدث:** انتقل Sunline Engine 4.0 إلى Vodka Continued 1.1.0-beta.2، ومعه كل تعديلات Sunline. يأخذ Sunline نسخة احتياطية من حفظك قبل أول تشغيل، ويُجهَّز جزء من الشيدرز مرة واحدة.
+- **خيارات جديدة في صفحة الرسوم:** حدّة الخامات، وترشيح الخامات 16x، وتنعيم ظلال المصابيح، والانعكاسات بكامل التفاصيل، وسماعة اليد، ومنظور الشخص الأول في المركبات ومفتاحه.
+- **إصلاح النسخ الاحتياطي:** صار يشمل حفظ المحرك الحالي.
+- **إعدادات F10 تبقى كما اخترتها:** إعادة خيار إلى قيمته الأصلية من داخل اللعبة لم تعد تُلغى عند التشغيل التالي.
+- **خيارات أوضح:** يظهر Ray Reconstruction وXeSS عند وجود ملفاتهما فقط.
 - **قائمة F10 ولوحة F9 بالعربية:** إعدادات الرسوم داخل اللعبة ولوحة الأداء والتنبيهات صارت بالعربية ومن اليمين إلى اليسار. تطفئها أو تشغّلها من صفحة الرسوم.
 - **إصلاح تثبيت التعريب وإزالته:** يستخدم Sunline الآن إصدارًا من التعريب يعمل معه، ويعرض سبب الفشل الحقيقي بدل رسالة المساحة العامة.
 - **توليد الإطارات من داخل اللعبة:** على RTX 40 و50 يعمل DLSS 2x ويتوقف من F10 دون إعادة تشغيل. أما 3x و4x على RTX 40 فاخترهما من Sunline قبل التشغيل.
@@ -19,7 +24,7 @@
 - **ملابس ماندي وبقية الشخصيات:** تحديث «تبديل الشخصية» إلى Alpha 2.5.1. تغيّر ملابسها من خزانة اللعبة والمحلات فور التبديل، بلا حفظ وتحميل، وتختار زيّها من صفحة المودات.
 - **عدّاد سرعة جديد (اختياري):** السرعة والغيار ودورات المحرك بخمسة أشكال، من صفحة المودات. يحتاج إلى تفعيل صفحة الغش.
 - **التعريب باللهجات (اختياري):** في صفحة التعريب تختار الفصحى أو **السعودية** (من DVR Launcher) أو **المصرية** (من ERROR404). اللهجتان للكبار فقط (+18)، وتدخلان كمود دون تغيير ملفات اللعبة.
-- **Sunline Engine 4.0:** الاسم الجديد للمحرك، وهو مبني على Vodka 0.9.0-rc.4 (إصدار تجريبي من مطوّريه): إطارات أكثر انتظامًا، وتقطيع أقل في القيادة السريعة، واستهلاك أقل للمعالج وذاكرة الكرت.
+- **Sunline Engine 4.0:** الاسم الجديد للمحرك، وهو مبني الآن على Vodka Continued 1.1.0-beta.2 (إصدار تجريبي من مطوّريه): إطارات أكثر انتظامًا، وتقطيع أقل في القيادة السريعة، واستهلاك أقل للمعالج وذاكرة الكرت.
 - **شكل جديد لـSunline،** وكل قوائم الإضافات داخل اللعبة (F10 وF9 وF5 وواجهة الأونلاين) صارت بألوانه.
 - **فحص ملفات اللعبة:** يخبرك بالملفات المفقودة وغير المكتملة، ويصلحها من نسخة أخرى من لعبتك. ولم تعد تختار ملف التشغيل يدويًا.
 - **الأونلاين VI:MP 0.3.6:** يرى اللاعبون المتقاربون الناس والسيارات نفسها، ويعمل الغش في الأونلاين أيضًا. **يجب أن يكون هذا التحديث عند كل من يلعب معك.**
@@ -33,6 +38,11 @@
 **New here?** Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder and press **Play**. The engine comes built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in 3.0
+- **A newer engine:** Sunline Engine 4.0 is now built from Vodka Continued 1.1.0-beta.2 (a test release of its makers), with all of Sunline's changes. Your saves are backed up before its first start, and a part of the shaders is built once more.
+- **New options on the Graphics page:** texture sharpness, 16x texture filtering, smoother lamp shadows, reflections in full detail, the controller's speaker, and first person in vehicles with its key.
+- **Save backups fixed:** they now take the present engine's saves too.
+- **Your F10 choices stay:** an option put back to its original value in the game is no longer undone at the next start.
+- **Only what works is shown:** Ray Reconstruction and XeSS appear when their files are there.
 - **The F10 menu and the F9 panel in Arabic:** the engine's settings, performance panel and notices, right to left, with a switch on the Graphics page (when Sunline is in Arabic).
 - **Installing and removing the Arabic translation:** Sunline now takes a version that works with it, and shows the real reason when it fails.
 - **Frame generation from inside the game:** on RTX 40 and 50, DLSS 2x goes on and off in F10 with no restart. On RTX 40, choose 3x and 4x in Sunline before Play.
