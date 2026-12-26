@@ -1,7 +1,7 @@
 //! Online: GTA VI with friends through VI:MP (github.com/VI-MP/VI-MP, GPL-3.0-or-later, with
 //! ViceHook, MIT), built from their source and kept in Sunline's `online` folder. One player
 //! hosts: Sunline starts VI:MP's server hidden, asks the router to open its port (UPnP) and shows
-//! the address to send. The others join by that address. At Play the client goes into Vodka
+//! the address to send. The others join by that address. At Play the client goes into the engine
 //! 2.0's mods folder for that start only, and the game plays on a copy of the saves, so what the
 //! online game saves never reaches the story's.
 
@@ -19,7 +19,7 @@ use crate::arabic::hidden;
 pub const PORT: u16 = 7788;
 /// The VI:MP release the client and server are built from.
 pub const VERSION: &str = "0.3.6";
-/// The client, in `online\client`. Vodka leaves the `.asi` beside ViceHook to ViceHook, which
+/// The client, in `online\client`. The engine leaves the `.asi` beside ViceHook to ViceHook, which
 /// loads it.
 const CLIENT: [&str; 3] = ["ViceHook.dll", "vimp.asi", "vimp.ini"];
 /// The server's resources: VI:MP's example server, in `online\server\resources`.
@@ -340,7 +340,7 @@ pub fn saves_for_play(data: &Path, chosen: &str) -> std::io::Result<PathBuf> {
     saves_copy(data)
 }
 
-/// Vodka's data folder for online play (`%LOCALAPPDATA%\vodka\online-data`): a new copy of the
+/// The engine's data folder for online play (`%LOCALAPPDATA%\vodka\online-data`): a new copy of the
 /// player's (saves and settings) at each start, so the online game's saves stay out of the
 /// story's.
 pub fn saves_copy(data: &Path) -> std::io::Result<PathBuf> {

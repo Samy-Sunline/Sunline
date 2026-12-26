@@ -127,8 +127,8 @@ pub fn cnf_resolution(screen: Option<(u32, u32)>) -> &'static str {
     SIZES.iter().filter(|s| s.1 <= w && s.2 <= h).max_by_key(|s| s.1 * s.2).map_or("1280x720", |s| s.0)
 }
 
-/// Vodka's output size for this screen: its list has 16:10 sizes too.
-pub fn vodka_resolution(screen: Option<(u32, u32)>) -> &'static str {
+/// The engine's output size for this screen: its list has 16:10 sizes too.
+pub fn engine_resolution(screen: Option<(u32, u32)>) -> &'static str {
     const SIZES: [(&str, u32, u32); 10] = [
         ("3840x2400", 3840, 2400),
         ("3840x2160", 3840, 2160),

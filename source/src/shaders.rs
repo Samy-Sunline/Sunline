@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// The engine's own cache folder: `darner`, `cnf` or `vodka` (Vodka and Vodka 2.0 alike).
+/// The engine's own cache folder: `darner`, `cnf` or `vodka`.
 pub fn dir(engine: &str) -> PathBuf {
     let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
     match engine {

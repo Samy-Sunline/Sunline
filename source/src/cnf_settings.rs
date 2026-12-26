@@ -379,7 +379,7 @@ pub const CNF_ITEMS: &[CnfItem] = &[
 ];
 
 /// The engine's data folder: `%LOCALAPPDATA%\\larp\\data` for CNF, `%LOCALAPPDATA%\\vodka\\data`
-/// for Vodka (Sunline gives it its own through LARP_DATA_DIR, so the two never share a cache).
+/// for the engine (Sunline gives it its own through LARP_DATA_DIR, so the two never share a cache).
 pub fn data_dir(root: &str) -> PathBuf {
     PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join(root).join("data")
 }
@@ -477,7 +477,7 @@ mod tests {
 
     #[test]
     fn an_original_value_chosen_in_the_game_is_ours_again() {
-        let items = crate::vodka_settings::VODKA_ITEMS;
+        let items = crate::engine_settings::ENGINE_ITEMS;
         let read = read("texture_sharpness = sharp\r\npanel_position = top-left\r\noverlay_opacity = 45%\r\nanisotropic_filtering = on\r\n", items);
         assert_eq!(read.get("texture_sharpness").map(String::as_str), Some("default"));
         assert_eq!(read.get("panel_position").map(String::as_str), Some("default"));
@@ -491,7 +491,7 @@ mod tests {
 
     #[test]
     fn every_item_has_a_section_and_default_first() {
-        for i in CNF_ITEMS.iter().chain(crate::vodka_settings::VODKA_ITEMS) {
+        for i in CNF_ITEMS.iter().chain(crate::engine_settings::ENGINE_ITEMS) {
             assert!(i.section < 11, "{}", i.key);
             assert_eq!(i.values[0].0, "default", "{}", i.key);
         }

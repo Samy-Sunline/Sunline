@@ -1,10 +1,17 @@
 # Sunline 3.0 - Sunline Engine 4.0
 
-**تحدّث من إصدار سابق؟** افتح Sunline واضغط **التحديثات** ثم حدّث. تبقى إعداداتك وحفظك كما هي. إذا لم يُفتح Sunline وحده بعد التحديث فافتحه بنفسك. يبني أول تشغيل للعبة جزءًا من الشيدرز مرة واحدة.
+**تحدّث من إصدار سابق؟** افتح Sunline واضغط **التحديثات** ثم حدّث. تبقى إعداداتك وحفظك كما هي. إذا لم يُفتح Sunline وحده بعد التحديث فافتحه بنفسك. وإن كان إصدارك b28 أو أقدم، فأول تشغيل للعبة يبني جزءًا من الشيدرز مرة واحدة.
 
 **لأول مرة؟** حمّل `Sunline-v3.0-bN.zip`، وفكّه في أي مكان (الأفضل على SSD)، ثم افتح `Sunline.exe` واختر مجلد اللعبة واضغط **تشغيل**.
 
 ### الجديد في هذا التحديث
+- **صفحة «التخزين» الجديدة (تحت الأونلاين):** العب في Sunline بحفظك من مشغّل آخر في جهازك بضغطة واحدة، وأكمل منه في أي البرنامجين: يأخذ Sunline آخر تقدّمك قبل اللعب، ويعيده إلى البرنامج الآخر بعده. حفظ Sunline يبقى مستقلًا.
+- **حفظك لا يضيع:** عند Sunline نسخة كاملة، فتكمل بها حتى لو حذفت البرنامج الآخر. وإذا لعبت في الاثنين كلٌّ على حدة سألك من أين تكمل قبل أن تبدأ اللعبة.
+- **«ارجع إلى وقت سابق»:** يحفظ Sunline تقدّمك وحده قبل أي تغيير، وترجع إلى الوقت الذي تختاره. وحلّ هذا محل زر «استرجاع» الذي كان يترك الحفظ الأحدث فتفتحه اللعبة بدلًا من النسخة.
+- **إصلاح ملف تشغيل اللعبة (EXE):** إذا عدّله تعريب خارجي أو مود فلم يعد يعمل، فاضغط زرًّا واحدًا في الإعدادات ← الملفات، فيبحث Sunline عن الأصلي في جهازك ويعيده. ويبقى المعدّل بجانبه.
+- **أزرار للهجتين السعودية والمصرية:** «تحديث الحالة» يفحص ملفات اللهجة ويخبرك إن كانت سليمة أو تالفة، و«إزالة التعريب» يخرجها من اللعبة وينقل ملفاتها إلى مجلد old files.
+
+### جديد التحديثات السابقة
 - **محرك أحدث:** انتقل Sunline Engine 4.0 إلى إصدار أحدث (تجريبي)، ومعه كل تعديلات Sunline. يأخذ Sunline نسخة احتياطية من حفظك قبل أول تشغيل، ويُجهَّز جزء من الشيدرز مرة واحدة.
 - **خيارات جديدة في صفحة الرسوم:** حدّة الخامات، وترشيح الخامات 16x، وتنعيم ظلال المصابيح، والانعكاسات بكامل التفاصيل، وسماعة اليد، ومنظور الشخص الأول في المركبات ومفتاحه.
 - **إصلاح النسخ الاحتياطي:** صار يشمل حفظ المحرك الحالي.
@@ -33,11 +40,18 @@
 
 ---
 
-**Updating from an earlier Sunline?** Open it, press **Check for updates** and update. Your settings and saves stay. If Sunline does not open by itself afterwards, open it. The game's first start builds a part of the shaders once.
+**Updating from an earlier Sunline?** Open it, press **Check for updates** and update. Your settings and saves stay. If Sunline does not open by itself afterwards, open it. From b28 or older, the game's first start builds a part of the shaders once.
 
 **New here?** Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder and press **Play**. The engine comes built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
-### New in 3.0
+### New in this update
+- **A new Saves page (under Online):** play in Sunline with your saves from another launcher on your PC with one press, and go on in either program: Sunline takes your latest progress before the game and gives it back to the other program after it. Sunline's own saves stay apart.
+- **Your saves are safe:** Sunline has a whole copy, so you go on even if you remove the other program. If you played in both apart from each other, it asks where to go on from before the game starts.
+- **"Go back to an earlier time":** Sunline keeps your progress by itself before any change, and you go back to the time you choose. It takes the place of Restore, which left the newer saves there for the game to open instead of the backup.
+- **Repair the game's EXE:** when an outside translation or a mod changed it and it no longer runs, one press in Settings > Files looks for the original on this PC and puts it back. The changed one stays beside it.
+- **Buttons for the Saudi and Egyptian dialects:** Check again reads the dialect's files and says whether they are whole or damaged, and Remove the translation takes it out of the game and moves its files to "old files".
+
+### Earlier in 3.0
 - **A newer engine:** Sunline Engine 4.0 is now built from a newer source (a test release), with all of Sunline's changes. Your saves are backed up before its first start, and a part of the shaders is built once more.
 - **New options on the Graphics page:** texture sharpness, 16x texture filtering, smoother lamp shadows, reflections in full detail, the controller's speaker, and first person in vehicles with its key.
 - **Save backups fixed:** they now take the present engine's saves too.

@@ -6,6 +6,7 @@ pub enum Page {
     Mods,
     Cheats,
     Online,
+    Saves,
     Advanced,
     Setup,
     Diagnostics,

@@ -1,8 +1,8 @@
-//! DLSS 5 (Vodka's "Neural Rendering"): its model file, downloaded once when it is turned on.
-//! The same package and checks as Vodka's own Get Runtimes: dlss-unlocked NR-v0.10.11
+//! DLSS 5 (the engine's "Neural Rendering"): its model file, downloaded once when it is turned on.
+//! The same package and checks as the engine's own Get Runtimes: dlss-unlocked NR-v0.10.11
 //! (ShyVortex), its NVIDIA-signed nvngx_dlssnr.dll for RTX 50 into dlss\ (the NGX model folder
-//! Sunline gives Vodka), and the openNR build for RTX 20/30/40 into dlss-nr-compat\ beside
-//! vodka.exe, where Vodka looks for it. Every file is checked against Vodka's pinned SHA-256.
+//! Sunline gives the engine), and the openNR build for RTX 20/30/40 into dlss-nr-compat\ beside
+//! vodka.exe, where the engine looks for it. Every file is checked against the engine's pinned SHA-256.
 
 use std::path::Path;
 use std::process::Command;

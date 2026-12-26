@@ -191,9 +191,40 @@ fn source(bad: &Bad, dir: &Path, other: Option<&Path>, exe_is_original: &dyn Fn(
         .find(|from| fault(from, size, false).is_none() && (bad.file != EXE || exe_is_original(from)))
 }
 
+/// The original EXE, whatever it is called: many a translation keeps it beside the one it changed, and there may be
+/// another copy of the game. First in the game's folder and the one it is in, then wherever a player keeps things.
+fn original_exe(dir: &Path, near: &[PathBuf], original: &dyn Fn(&Path) -> bool, stop: &AtomicBool) -> Option<PathBuf> {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let mut found = None;
+    let mut see = |d: &Path| {
+        if found.is_some() || stop.load(Ordering::Relaxed) {
+            return false;
+        }
+        let files = std::fs::read_dir(d).into_iter().flatten().flatten();
+        found = files.filter(|e| e.metadata().is_ok_and(|m| m.is_file() && m.len() == FILES[0].1)).map(|e| e.path()).find(|p| original(p));
+        found.is_none()
+    };
+    for root in [dir].into_iter().chain(dir.parent()).chain(near.iter().map(PathBuf::as_path)) {
+        crate::saves::walk(root, 3, until, &mut see);
+    }
+    found
+}
+
+/// Where a repair takes its files from.
+pub enum Repair {
+    /// Another copy of the game, which the player showed.
+    From(PathBuf),
+    /// The originals an earlier translation left behind.
+    Kept,
+    /// The EXE alone: the original, found on this PC.
+    Exe,
+}
+
 #[derive(Default)]
 pub struct Job {
     pub running: bool,
+    /// What the EXE is; `None`: not there, or not looked at yet.
+    pub exe: Option<crate::run::Exe>,
     /// The file being copied, and the bytes copied of all to copy.
     pub file: String,
     pub done: u64,
@@ -210,6 +241,8 @@ pub struct Job {
 pub enum Trouble {
     /// The other folder has no whole copy of any file that is wrong here.
     NothingThere,
+    /// The original EXE is nowhere on this PC.
+    NoOriginal,
     /// Megabytes short on the game's drive.
     NoRoom(u64),
     Copy(String),
@@ -250,33 +283,54 @@ fn put(from: &Path, to: &Path, stop: &AtomicBool, tick: &dyn Fn(u64)) -> std::io
     result
 }
 
-/// Checks, and first repairs when asked (`repair`: with the other folder the player showed, if any).
-pub fn start(job: &Arc<Mutex<Job>>, dir: String, lang: String, repair: Option<Option<PathBuf>>, ctx: eframe::egui::Context) {
+/// Puts the original EXE in its place; the changed one stays beside it under another name.
+fn put_exe(from: &Path, to: &Path, stop: &AtomicBool, tick: &dyn Fn(u64)) -> std::io::Result<bool> {
+    let changed = to.with_file_name("game_scarlett_master.changed.exe");
+    let there = to.exists() && from != changed;
+    if there {
+        std::fs::rename(to, &changed)?;
+    }
+    let done = put(from, to, stop, tick);
+    if there && !matches!(done, Ok(true)) {
+        let _ = std::fs::rename(&changed, to);
+    }
+    done
+}
+
+/// Checks, and first repairs when asked.
+pub fn start(job: &Arc<Mutex<Job>>, dir: String, repair: Option<Repair>, ctx: eframe::egui::Context) {
     {
         let mut j = job.lock().unwrap();
         if j.running {
             return;
         }
-        *j = Job { running: true, bad: j.bad.take(), ..Job::default() };
+        *j = Job { running: true, bad: j.bad.take(), exe: j.exe, ..Job::default() };
     }
     let job = job.clone();
     std::thread::spawn(move || {
         let dir = PathBuf::from(dir.trim());
         let look = || {
             let arabic = crate::run::arabic_installed(&dir.to_string_lossy());
-            let exe = dir.join(EXE);
-            check(&dir, arabic, exe.is_file() && crate::run::exe_problem(&lang, &exe.to_string_lossy(), &dir.to_string_lossy()).is_none())
+            let exe = crate::run::exe_kind(&dir.join(EXE).to_string_lossy(), &dir.to_string_lossy());
+            (check(&dir, arabic, exe.is_some_and(|e| e != crate::run::Exe::Changed)), exe)
         };
-        let mut bad = look();
-        if let Some(other) = repair {
-            let other = other.map(|o| find(&o).unwrap_or(o));
+        let (mut bad, mut exe) = look();
+        if let Some(repair) = repair {
             let original = |p: &Path| crate::run::exe_is_original(&p.to_string_lossy());
-            let work: Vec<(PathBuf, PathBuf, u64)> = bad
-                .iter()
-                .filter_map(|b| source(b, &dir, other.as_deref(), &original).map(|from| (from, b)))
-                .map(|(from, b)| {
+            let stop = job.lock().unwrap().stop.clone();
+            let exe_alone = matches!(repair, Repair::Exe);
+            let other = match repair { Repair::From(o) => Some(find(&o).unwrap_or(o)), _ => None };
+            let from: Vec<(PathBuf, &str)> = if exe_alone {
+                job.lock().unwrap().file = EXE.to_owned();
+                original_exe(&dir, &crate::saves::near(), &original, &stop).map(|from| (from, EXE)).into_iter().collect()
+            } else {
+                bad.iter().filter_map(|b| Some((source(b, &dir, other.as_deref(), &original)?, b.file))).collect()
+            };
+            let work: Vec<(PathBuf, PathBuf, u64)> = from
+                .into_iter()
+                .map(|(from, file)| {
                     let size = std::fs::metadata(&from).map(|m| m.len()).unwrap_or(0);
-                    (from, dir.join(b.file), size)
+                    (from, dir.join(file), size)
                 })
                 .collect();
             let total: u64 = work.iter().map(|w| w.2).sum();
@@ -288,14 +342,10 @@ pub fn start(job: &Arc<Mutex<Job>>, dir: String, lang: String, repair: Option<Op
             }
             let need = peak as u64 + (1 << 30);
             let room = crate::voice::free_bytes(&dir).unwrap_or(u64::MAX);
-            let stop = {
-                let mut j = job.lock().unwrap();
-                j.total = total;
-                j.stop.clone()
-            };
+            job.lock().unwrap().total = total;
             let mut error = None;
             if work.is_empty() {
-                error = Some(Trouble::NothingThere);
+                error = (!stop.load(Ordering::Relaxed)).then_some(if exe_alone { Trouble::NoOriginal } else { Trouble::NothingThere });
             } else if room < need {
                 error = Some(Trouble::NoRoom((need - room) >> 20));
             } else {
@@ -305,7 +355,7 @@ pub fn start(job: &Arc<Mutex<Job>>, dir: String, lang: String, repair: Option<Op
                         job.lock().unwrap().done += n;
                         ctx.request_repaint();
                     };
-                    match put(from, to, &stop, &tick) {
+                    match if exe_alone { put_exe(from, to, &stop, &tick) } else { put(from, to, &stop, &tick) } {
                         Ok(true) => job.lock().unwrap().repaired += 1,
                         Ok(false) => break,
                         Err(e) => {
@@ -316,11 +366,12 @@ pub fn start(job: &Arc<Mutex<Job>>, dir: String, lang: String, repair: Option<Op
                 }
             }
             job.lock().unwrap().error = error;
-            bad = look();
+            (bad, exe) = look();
         }
         let mut j = job.lock().unwrap();
         j.running = false;
         j.bad = Some(bad);
+        j.exe = exe;
         ctx.request_repaint();
     });
 }
@@ -400,6 +451,31 @@ mod tests {
         for p in [&d, &other] {
             let _ = std::fs::remove_dir_all(p);
         }
+    }
+
+    #[test]
+    fn the_original_exe_is_found_under_any_name_and_the_changed_one_is_kept() {
+        let d = folder("exe");
+        let (game, other) = (d.join("GTA6"), d.join("elsewhere/old copy"));
+        let is = |p: &Path| std::fs::File::open(p).and_then(|mut f| { let mut b = [0; 4]; f.read_exact(&mut b)?; Ok(&b == b"MZ..") }).unwrap_or(false);
+        let find = |near: &[PathBuf]| original_exe(&game, near, &is, &AtomicBool::new(false));
+        make(&game, EXE, FILES[0].1);
+        std::fs::File::options().write(true).open(game.join(EXE)).unwrap().write_all(b"MZar").unwrap();
+        make(&game, "game_scarlett_master.exe.part", 1000);
+        assert_eq!(find(&[]), None, "of its size but changed, or not whole");
+        make(&other, "anything.bin", FILES[0].1);
+        assert_eq!(find(&[d.join("elsewhere")]), Some(other.join("anything.bin")));
+        // What a translation kept beside it comes first.
+        make(&game, "backup/game_scarlett_master.exe.bak", FILES[0].1);
+        let from = find(&[d.join("elsewhere")]).unwrap();
+        assert_eq!(from, game.join("backup/game_scarlett_master.exe.bak"));
+        assert!(!put_exe(&from, &game.join(EXE), &AtomicBool::new(true), &|_| ()).unwrap());
+        assert!(!is(&game.join(EXE)), "stopped: as it was");
+        assert!(put_exe(&from, &game.join(EXE), &AtomicBool::new(false), &|_| ()).unwrap());
+        assert!(is(&game.join(EXE)) && from.is_file());
+        let changed = game.join("game_scarlett_master.changed.exe");
+        assert!(changed.is_file() && !is(&changed));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

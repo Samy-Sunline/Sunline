@@ -746,19 +746,19 @@ pub const CNF_FROM_DARNER: &[&str] = &[
     "VICTORY_MFG_UNLOCKER",
 ];
 
-/// The Sunline settings CNF or Vodka take by their switches: Vodka's own F10 has the window
+/// The Sunline settings CNF or the engine take by their switches: the engine's own F10 has the window
 /// mode and HDR, so those two stay out of its list.
-pub fn from_sunline(vodka: bool) -> Vec<&'static str> {
-    CNF_FROM_DARNER.iter().copied().filter(|v| !vodka || !matches!(*v, "VICTORY_FULLSCREEN" | "VICTORY_HDR")).collect()
+pub fn from_sunline(own_engine: bool) -> Vec<&'static str> {
+    CNF_FROM_DARNER.iter().copied().filter(|v| !own_engine || !matches!(*v, "VICTORY_FULLSCREEN" | "VICTORY_HDR")).collect()
 }
 
 /// CNF's switches for the Darner settings it has no menu option for ([`CNF_FROM_DARNER`]).
 /// Its own menu options go into its settings.ini instead, so that F10 can still change them.
-pub fn cnf_env(game: &BTreeMap<String, String>, vodka: bool) -> Vec<(&'static str, String)> {
+pub fn cnf_env(game: &BTreeMap<String, String>, own_engine: bool) -> Vec<(&'static str, String)> {
     let v = |k: &str| value(game, k).to_owned();
     let mut out: Vec<(&'static str, String)> = Vec::new();
-    // Vodka has the window mode and HDR in its F10: a switch would fix them against it.
-    if !vodka {
+    // The engine has the window mode and HDR in its F10: a switch would fix them against it.
+    if !own_engine {
         if v("VICTORY_FULLSCREEN") == "1" {
             out.push(("LARP_DISPLAY_MODE", "borderless".into()));
         }
@@ -824,13 +824,13 @@ pub enum Support {
     No,
 }
 
-/// Darner takes every fix as a switch; CNF and Vodka as [`on_cnf`] says, but Vodka has no
+/// Darner takes every fix as a switch; CNF and the engine as [`on_cnf`] says, but the engine has no
 /// intro skipping of CNF's.
-pub fn on_engine(darner: bool, vodka: bool, patch: &str) -> Support {
+pub fn on_engine(darner: bool, own_engine: bool, patch: &str) -> Support {
     if darner {
         return Support::Switch;
     }
-    if vodka && patch == "skip_intro" {
+    if own_engine && patch == "skip_intro" {
         return Support::No;
     }
     match on_cnf(patch) {

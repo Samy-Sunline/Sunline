@@ -312,14 +312,14 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
 
 /// Plays with CNF (larp): `larp.exe run <game> --console … --execute`, the picture settings as
 /// `LARP_*` switches ([`game_settings::cnf_env`]). Its log goes to logs\cnf-run.log.
-/// CNF or Vodka (a CNF fork with its own F10 keys): the same start, each with its own folder,
-/// settings.ini and data (Vodka's under %LOCALAPPDATA%\\vodka through LARP_DATA_DIR).
+/// CNF or Sunline's engine (with its own F10 keys): the same start, each with its own folder,
+/// settings.ini and data (the engine's under %LOCALAPPDATA%\\vodka through LARP_DATA_DIR).
 pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &Arc<Mutex<Option<Child>>>, ctx: &egui::Context) -> bool {
     let l = s.lang.clone();
-    let vodka = s.build.is_vodka();
+    let own_engine = s.build.is_sunline();
     let name = s.build.name();
-    let root = if vodka { "vodka" } else { "larp" };
-    let repo = if vodka { s.vodka_dir() } else { PathBuf::from(s.cnf_repo.trim()) };
+    let root = if own_engine { "vodka" } else { "larp" };
+    let repo = if own_engine { s.engine_dir() } else { PathBuf::from(s.cnf_repo.trim()) };
     let exe = PathBuf::from(s.victory_exe());
     if !exe.is_file() {
         progress.lock().unwrap().log.push(tr(&l, &format!("{name} is missing from this Sunline folder: download Sunline again and extract all of it."), &format!("{name} غير موجود في مجلد Sunline: نزّل Sunline من جديد وفك الملف كاملًا.")));
@@ -347,8 +347,8 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // NVIDIA: CNF wants the driver's shader heap for larp.exe raised (else the card can be
     // removed, 0x887A0005). Set once, through Windows' administrator prompt.
     let data = cnf_settings::data_dir(root);
-    if s.gpu == Gpu::Nvidia && vodka {
-        // Vodka's `nvprofile` puts the heap into vodka.exe's driver profile itself; exit 2 asks
+    if s.gpu == Gpu::Nvidia && own_engine {
+        // The engine's `nvprofile` puts the heap into vodka.exe's driver profile itself; exit 2 asks
         // for administrator rights. Once: a mark in its data folder.
         let mark = data.join("sunline-nvprofile.txt");
         if !mark.is_file() {
@@ -369,7 +369,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             let _ = std::fs::write(&mark, "done");
         }
     }
-    if s.gpu == Gpu::Nvidia && !vodka {
+    if s.gpu == Gpu::Nvidia && !own_engine {
         let mut q = Command::new(&exe);
         q.arg("nv-profile").stdin(Stdio::null()).stderr(Stdio::null());
         #[cfg(windows)]
@@ -401,12 +401,12 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the saves were copied from the other engine"), &format!("{name}: نُسخت ملفات الحفظ من المحرك الآخر")));
         }
     }
-    if vodka && crate::backup::before_engine(&data.join("sunline-engine.txt"), VODKA2_COMMIT).is_some() {
+    if own_engine && crate::saves::Store::new().before_engine(&data.join("sunline-engine.txt"), ENGINE_BUILD) {
         progress.lock().unwrap().log.push(tr(&l, "New engine: your saves were backed up first", "محرك جديد: أُخذت نسخة احتياطية من ملفات الحفظ أولًا"));
     }
     let logs = PathBuf::from(&s.logs_dir);
     let _ = std::fs::create_dir_all(&logs);
-    let log = logs.join(if vodka { "vodka-run.log" } else { "cnf-run.log" });
+    let log = logs.join(if own_engine { "engine-run.log" } else { "cnf-run.log" });
     let _ = std::fs::remove_file(&log);
     let game_dir = if !s.game_dir.trim().is_empty() {
         s.game_dir.trim().to_string()
@@ -428,7 +428,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // The engine's own panels in the game (F9, F10, its notices) in Sunline's colours.
     env.insert("LARP_OVERLAY_THEME".into(), OVERLAY_THEME.into());
     // And in Arabic: the engine reads the texts from this file (our patch).
-    if vodka && l == "ar" && s.overlay_arabic {
+    if own_engine && l == "ar" && s.overlay_arabic {
         let texts = crate::arabic::folder().join("overlay-ar.txt");
         let _ = std::fs::create_dir_all(crate::arabic::folder());
         if std::fs::write(&texts, include_str!("../assets/overlay-ar.txt")).is_ok() {
@@ -436,7 +436,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         }
     }
     // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
-    let engine = if vodka { "vodka" } else { "cnf" };
+    let engine = if own_engine { "vodka" } else { "cnf" };
     if shaders::adopt(engine) == Some(true) {
         progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "أُعيدت الشيدرز إلى مجلد المحرك نفسه"));
     }
@@ -444,33 +444,33 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         progress.lock().unwrap().log.push(tr(&l, "Another graphics card than last time: its old shaders were deleted and are built again for this one", "كرت رسوميات مختلف عن السابق: حُذفت الشيدرز القديمة وتُبنى من جديد لهذا الكرت"));
     }
     env.insert("LARP_CACHE_DIR".into(), shaders::dir(engine).to_string_lossy().into_owned());
-    if vodka && !s.rtx {
-        // The ray tracing switch off: Vodka traces against an empty structure (no rays' cost).
+    if own_engine && !s.rtx {
+        // The ray tracing switch off: the engine traces against an empty structure (no rays' cost).
         env.insert("LARP_RT".into(), "off".into());
     }
-    if vodka {
+    if own_engine {
         env.insert("LARP_DATA_DIR".into(), data.to_string_lossy().into_owned());
-        // Vodka's second (async) compute queue made the card stop as the world started, every
+        // The engine's second (async) compute queue made the card stop as the world started, every
         // time, on an RTX 4070 Ti / Windows 10 (device removed, an invalid call): off. The
         // player's own LARP_ASYNC_COMPUTE in the extra options still wins (they come after).
         env.insert("LARP_ASYNC_COMPUTE".into(), "0".into());
-        // Vodka's replacement shaders: a build from source leaves them in target\shader-replace,
+        // The engine's replacement shaders: a build from source leaves them in target\shader-replace,
         // which it does not look in by itself (only beside vodka.exe, as its release zip has them).
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
-        let built = s.vodka_dir().join("target").join("shader-replace");
+        let built = s.engine_dir().join("target").join("shader-replace");
         if !exe_dir.join("shader-replace").is_dir() && built.is_dir() {
             env.insert("LARP_SHADER_REPLACE".into(), built.to_string_lossy().into_owned());
         }
         let fsr = exe_dir.join("fsr");
         if s.gpu == Gpu::Amd {
-            // AMD's FSR on a Radeon: Vodka for AMD has it in fsr\ (and no NVIDIA files).
+            // AMD's FSR on a Radeon: the engine for AMD has it in fsr\ (and no NVIDIA files).
             if fsr.join("amd_fidelityfx_loader_dx12.dll").is_file() {
                 env.insert("LARP_FSR_PATH".into(), fsr.to_string_lossy().into_owned());
             }
         } else {
-            // NVIDIA's Streamline and DLSS: Vodka's own versions beside vodka.exe (streamline\,
+            // NVIDIA's Streamline and DLSS: the engine's own versions beside vodka.exe (streamline\,
             // dlss\: Streamline 2.14.16 and DLSS 310.9.16, which it is made for; Darner's older
-            // ones made the card stop once DLSS started). Darner's only when Vodka's are not there.
+            // ones made the card stop once DLSS started). Darner's only when the engine's are not there.
             let own_sl = exe_dir.join("streamline");
             if own_sl.join("sl.interposer.dll").is_file() {
                 env.insert("LARP_STREAMLINE_DIR".into(), own_sl.to_string_lossy().into_owned());
@@ -486,7 +486,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             }
         }
     }
-    for (k, v) in game_settings::cnf_env(&s.game, vodka) {
+    for (k, v) in game_settings::cnf_env(&s.game, own_engine) {
         env.insert(k.into(), v);
     }
     for (k, v) in game_settings::cnf_patches(&s.patches) {
@@ -499,13 +499,13 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     // CNF's F10 options: into its settings.ini (a switch would fix them against F10).
     let ini = cnf_settings::file(root);
-    let items = if vodka { vodka_settings::VODKA_ITEMS } else { cnf_settings::CNF_ITEMS };
-    let mut chosen = if vodka { s.vodka_game.clone() } else { s.cnf_game.clone() };
+    let items = if own_engine { engine_settings::ENGINE_ITEMS } else { cnf_settings::CNF_ITEMS };
+    let mut chosen = if own_engine { s.engine_game.clone() } else { s.cnf_game.clone() };
     if chosen.is_empty() {
         chosen.extend(game_settings::cnf_seed(&s.game).into_iter().map(|(k, v)| (k.to_owned(), v)));
     }
     // DLSS 5: only on NVIDIA; it needs DLSS (or FSR) upscaling, and its file beside vodka.exe.
-    if vodka && chosen.get("neural_rendering").is_some_and(|v| v == "on") {
+    if own_engine && chosen.get("neural_rendering").is_some_and(|v| v == "on") {
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         if s.gpu == Gpu::Amd {
             chosen.insert("neural_rendering".into(), "default".into());
@@ -539,7 +539,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         }
     }
     // Local Achievements opens its menu with F7 too: the engine's first-person key steps aside.
-    if vodka && s.mods_on.get(crate::mods::GOALS).copied().unwrap_or(false) {
+    if own_engine && s.mods_on.get(crate::mods::GOALS).copied().unwrap_or(false) {
         chosen.insert("first_person_key".into(), "off".into());
     }
     let old = std::fs::read_to_string(&ini).unwrap_or_default();
@@ -549,9 +549,9 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     if let Err(e) = std::fs::write(&ini, cnf_settings::write(&old, &chosen, items)) {
         progress.lock().unwrap().log.push(format!("settings.ini: {e}"));
     }
-    // Vodka takes the output size only at the launch (LARP_RESOLUTION): from its settings.ini it
+    // The engine takes the output size only at the launch (LARP_RESOLUTION): from its settings.ini it
     // is ignored, and the game ran at its own saved size (4K on a 4K screen) whatever was chosen.
-    if vodka {
+    if own_engine {
         if let Some(size) = chosen.get("resolution").filter(|v| v.as_str() != "default") {
             env.insert("LARP_RESOLUTION".into(), size.clone());
         }
@@ -560,7 +560,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // MFG Unlocker: when asked for (On), and by itself (Auto) on an RTX 40 card when more than 2x
     // by DLSS is chosen (NVIDIA stops at 2x there) and on RTX 20/30 with DLSS frame generation.
     let unlocker = game_settings::value(&s.game, "VICTORY_MFG_UNLOCKER");
-    let menu = if vodka { &s.vodka_game } else { &s.cnf_game };
+    let menu = if own_engine { &s.engine_game } else { &s.cnf_game };
     let fg = menu.get("frame_generation").map(String::as_str).unwrap_or("default");
     let by = menu.get("frame_generator").map(String::as_str).unwrap_or("default");
     let above_2x = matches!(fg, "3x" | "4x" | "5x" | "6x") && matches!(by, "dlss" | "default");
@@ -570,8 +570,8 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // the Unlocker is what makes any of it.
     let rtx20_30 = (card.contains("RTX 20") || card.contains("RTX 30")) && fg != "off" && matches!(by, "dlss" | "default");
     if s.gpu != Gpu::Amd && (unlocker == "1" || (unlocker != "0" && ((above_2x && rtx40) || rtx20_30))) {
-        if vodka {
-            // Vodka takes the DLL's path in LARP_MFG_UNLOCKER itself.
+        if own_engine {
+            // The engine takes the DLL's path in LARP_MFG_UNLOCKER itself.
             if mfg.is_file() {
                 env.insert("LARP_MFG_UNLOCKER".into(), mfg.to_string_lossy().into_owned());
             }
@@ -582,19 +582,19 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             }
         }
     }
-    if vodka && s.gpu != Gpu::Amd && dlss_frames_ready(&card, by) {
+    if own_engine && s.gpu != Gpu::Amd && dlss_frames_ready(&card, by) {
         // DLSS frame generation is loaded at every start: 2x goes on and off in F10 with no restart.
         env.insert("LARP_SL_PRELOAD".into(), "1".into());
     }
-    if vodka && s.nr_risky() {
+    if own_engine && s.nr_risky() {
         // DLSS 5 goes on beside MFG Unlocker's frames: the graphics page has warned the player.
         env.insert("LARP_NR_DIRECT_LEGACY".into(), "1".into());
     }
-    if vodka && s.vsync {
+    if own_engine && s.vsync {
         env.insert("LARP_VSYNC".into(), "1".into());
     }
-    if vodka && s.gpu == Gpu::Amd && s.amd_water_fix {
-        // The sea's black or pixelated blocks on AMD (Vodka issues #2516, #2783).
+    if own_engine && s.gpu == Gpu::Amd && s.amd_water_fix {
+        // The sea's black or pixelated blocks on AMD.
         env.insert("LARP_PROMOTE_BINDINGS".into(), "0".into());
     }
     for pair in s.extra.split_whitespace() {
@@ -625,7 +625,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         crate::mods::cheats_language(&mods_dir, l == "ar");
         *c = tr(&l, "Cheats (F4 / L1+R1+L3+R3)", "الغش (F4 / L1+R1+L3+R3)");
     }
-    if let Some(d) = crate::dialect::find(&s.arabic_dialect).filter(|_| vodka) {
+    if let Some(d) = crate::dialect::find(&s.arabic_dialect).filter(|d| own_engine && d.ready()) {
         // Never beside the translation in the game's own files.
         if !arabic_exe(&s.game_exe, &s.game_dir) && crate::dialect::place(&mods_dir, d, s.arabic_english_ui) {
             on.push(if d.id == "saudi" { tr(&l, "Saudi dialect", "اللهجة السعودية") } else { tr(&l, "Egyptian dialect", "اللهجة المصرية") });
@@ -635,12 +635,12 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     // Lucia's lines in Mandy's voice: only while Protagonist Swap is on.
     let voiced = s.voice_on && s.mods_on.get(crate::mods::SWAP).copied().unwrap_or(false);
-    if vodka && crate::voice::place(&mods_dir, voiced) {
+    if own_engine && crate::voice::place(&mods_dir, voiced) {
         on.push(tr(&l, "Mandy's voice", "صوت ماندي"));
     }
     // Online (the Online page): VI:MP's client in, its variables, and the game on a copy of the
     // saves, so the online game's saves stay out of the story's.
-    let online = vodka && !s.online_server.is_empty();
+    let online = own_engine && !s.online_server.is_empty();
     if online {
         match crate::online::saves_for_play(&data, &s.online_save) {
             Ok(copy) => {
@@ -693,7 +693,7 @@ pub(crate) fn arabic_installed(game_dir: &str) -> bool {
     state.contains("\"core\":true") || backup.join("game_scarlett_master.exe.journal").is_file()
 }
 
-/// The game EXE's BLAKE3 as Vodka knows it: Xbox Series 1.0.2.1 as sold.
+/// The game EXE's BLAKE3 as the engine knows it: Xbox Series 1.0.2.1 as sold.
 const RETAIL: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 /// The EXE as the Arabic translation leaves it, by its version: 1.0.3 and 1.0.8-beta (which adds its
 /// `.arabic` section to it). Known by itself, also when the translation's backup folder is not there
@@ -722,18 +722,35 @@ pub(crate) fn arabic_exe(game_exe: &str, game_dir: &str) -> bool {
 
 /// The game's EXE as the engines take it: Xbox Series 1.0.2.1 as sold, an Arabic translation's, or
 /// one the Arabic translation installed by Sunline changed. Any other (a patch or another
-/// translation changed it) stops every engine: Vodka at once with "unknown build", Darner on the
+/// translation changed it) stops every engine: Sunline's at once with "unknown build", Darner on the
 /// first loading screen. `None`: fine; else the words to show.
 pub(crate) fn exe_problem(l: &str, game_exe: &str, game_dir: &str) -> Option<String> {
-    let hex = exe_hash(game_exe)?;
-    if hex == RETAIL || ARABIC.contains(&hex.as_str()) || arabic_installed(game_dir) {
-        return None;
-    }
-    Some(tr(
+    (exe_kind(game_exe, game_dir)? == Exe::Changed).then(|| tr(
         l,
-        "The game's EXE (game_scarlett_master.exe) is not the original 1.0.2.1: a patch, a mod or another translation changed it, and the engine cannot run it. Put back the original from your own copy of the game, or remove what changed it; Sunline's Arabic translation can then be installed on it.",
-        "ملف تشغيل اللعبة (game_scarlett_master.exe) ليس الأصلي 1.0.2.1: عدّله باتش أو مود أو تعريب آخر، ولا يستطيع المحرك تشغيله. أعد الملف الأصلي من نسختك من اللعبة، أو أزل ما عدّله، ثم يمكنك تثبيت تعريب Sunline عليه.",
+        "The game's EXE (game_scarlett_master.exe) is not the original 1.0.2.1: a patch, a mod or another translation changed it, and the engine cannot run it. Press \"Repair the EXE\" in Settings, Files: Sunline looks for the original on this PC and puts it back.",
+        "ملف تشغيل اللعبة (game_scarlett_master.exe) ليس الأصلي 1.0.2.1: عدّله باتش أو مود أو تعريب آخر، ولا يستطيع المحرك تشغيله. اضغط «إصلاح ملف التشغيل» في الإعدادات ← الملفات، فيبحث Sunline عن الأصلي في جهازك ويعيده.",
     ))
+}
+
+/// What the game's EXE is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Exe {
+    Original,
+    /// Changed by the Arabic translation: the engines know it.
+    Translated,
+    Changed,
+}
+
+/// `None`: there is none, or it cannot be read.
+pub(crate) fn exe_kind(game_exe: &str, game_dir: &str) -> Option<Exe> {
+    let hex = exe_hash(game_exe)?;
+    Some(if hex == RETAIL {
+        Exe::Original
+    } else if ARABIC.contains(&hex.as_str()) || arabic_installed(game_dir) {
+        Exe::Translated
+    } else {
+        Exe::Changed
+    })
 }
 
 /// What [`arabic_profile`] did.
@@ -878,8 +895,8 @@ fn dlss_frames_ready(card: &str, generator: &str) -> bool {
 pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16g";
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
-/// Sunline Engine 4.0: its source with our patch, for NVIDIA and AMD (setup-engine.bat, in Vodka2).
-pub(crate) const VODKA2_COMMIT: &str = "vodka-continued-1.1.0-beta.2 v3a";
+/// Sunline Engine 4.0: its source with our patch, for NVIDIA and AMD (setup-engine.bat).
+pub(crate) const ENGINE_BUILD: &str = "vodka-continued-1.1.0-beta.2 v3a";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";

@@ -21,8 +21,8 @@ pub struct Dialect {
     pub id: &'static str,
     pub by: &'static str,
     get: &'static [Get],
-    /// What goes into the mods folder, the DLL first (its settings file is written by [`place`]).
-    files: &'static [&'static str],
+    /// What goes into the mods folder with its SHA-256, the DLL first (its settings file is written by [`place`]).
+    files: &'static [(&'static str, &'static str)],
     ini: &'static str,
 }
 
@@ -34,14 +34,23 @@ pub const ALL: [Dialect; 2] = [
             ("https://github.com/godfathermurphy/DVR-Launcher/releases/download/arabic-2/dvr_arabic.dll", 861_696, "fc31fa8da2a1dae355df2ef33882d4b88c530b146388d58b9b93b73802d61e77"),
             ("https://github.com/godfathermurphy/DVR-Launcher/releases/download/arabic-2/dvr_arabic.pack", 44_942_178, "dc8d771053a05b52f8de3a70db01decfd2966826538b0d27dc6a238f14fd8dad"),
         ],
-        files: &["dvr_arabic.dll", "dvr_arabic.pack"],
+        files: &[
+            ("dvr_arabic.dll", "fc31fa8da2a1dae355df2ef33882d4b88c530b146388d58b9b93b73802d61e77"),
+            ("dvr_arabic.pack", "dc8d771053a05b52f8de3a70db01decfd2966826538b0d27dc6a238f14fd8dad"),
+        ],
         ini: "dvr_arabic.ini",
     },
     Dialect {
         id: "egyptian",
         by: "ERROR404",
         get: &[("https://github.com/ERROR404-OG/GTA6-Egyptian-Arabic/releases/download/v2.3.0/GTA6-Egyptian-Arabic-v2.3.0-Golden.zip", 27_578_425, "cb78f3fcccaf0c94c14b2ff918871432dcfeeba5f1ca39bc9a8fa04e315bf943")],
-        files: &["gta6_arabic_fr.dll", "arabic_data/ar_strings_packed.bin", "arabic_data/ar_subtitles_only.bin", "arabic_data/fonts/ar_font_cairo_comfort.bin", "arabic_data/fonts/ar_font_tajawal_comfort.bin"],
+        files: &[
+            ("gta6_arabic_fr.dll", "02a121de887d09a163ddc74dd83f6e173425e85119fb23c2980668729180e130"),
+            ("arabic_data/ar_strings_packed.bin", "44fd6616538e4063cc4d8597dbc480ec7ac815e8636810a17d326e6f98aae1fa"),
+            ("arabic_data/ar_subtitles_only.bin", "3da0e186330bde1c5fc89f6f2114356173ed9562646b430a5f85529314b51d5c"),
+            ("arabic_data/fonts/ar_font_cairo_comfort.bin", "ba8e387b243e0df93d4405d802c884eed939a2062be2bb1b401f878566c8a77e"),
+            ("arabic_data/fonts/ar_font_tajawal_comfort.bin", "555c0c00ebc66ff47fe57c2b4ef7d5fbfe3d554ada2c1152af7034e5841095c3"),
+        ],
         ini: "gta6_arabic_fr.ini",
     },
 ];
@@ -62,7 +71,18 @@ impl Dialect {
     }
 
     fn ready_in(&self, dir: &Path) -> bool {
-        self.files.iter().all(|f| dir.join(f).metadata().is_ok_and(|m| m.len() > 0))
+        self.files.iter().all(|(f, _)| dir.join(f).metadata().is_ok_and(|m| m.len() > 0))
+    }
+
+    /// What is in its folder now: every file of the release, as its author made it, or not.
+    fn look(&self, dir: &Path) -> Said {
+        if !dir.exists() {
+            Said::NotHere
+        } else if self.files.iter().all(|(f, want)| dir.join(f).is_file() && sha256(&dir.join(f)).is_ok_and(|sum| sum == *want)) {
+            Said::Whole
+        } else {
+            Said::Damaged
+        }
     }
 
     /// Its settings file: the whole game in Arabic, or (Egyptian only) the dialogue alone.
@@ -75,9 +95,20 @@ impl Dialect {
     }
 }
 
+/// What the last press found or did.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Said {
+    Whole,
+    Damaged,
+    NotHere,
+    Removed,
+}
+
 #[derive(Default)]
 pub struct Job {
+    /// Downloading, or (with nothing to get) checking.
     pub running: bool,
+    pub said: Option<Said>,
     pub got: u64,
     pub of: u64,
     pub error: String,
@@ -102,6 +133,35 @@ pub fn start(d: &'static Dialect, job: &Arc<Mutex<Job>>, ctx: eframe::egui::Cont
         j.error = result.err().unwrap_or_default();
         ctx.request_repaint();
     });
+}
+
+/// Reads the downloaded files again and says whether they are whole.
+pub fn check(d: &'static Dialect, job: &Arc<Mutex<Job>>, ctx: eframe::egui::Context) {
+    *job.lock().unwrap() = Job { running: true, ..Job::default() };
+    let job = job.clone();
+    std::thread::spawn(move || {
+        let said = d.look(&folder().join(d.id));
+        *job.lock().unwrap() = Job { said: Some(said), ..Job::default() };
+        ctx.request_repaint();
+    });
+}
+
+/// Takes a dialect out: its folder goes into Sunline's "old files", and the copy at the engine (`target`) goes with it.
+pub fn remove(d: &Dialect, target: &Path) -> std::io::Result<()> {
+    remove_from(&folder().join(d.id), target, d)
+}
+
+fn remove_from(dir: &Path, target: &Path, d: &Dialect) -> std::io::Result<()> {
+    if dir.exists() {
+        crate::mods::to_old_files(dir, "arabic")?;
+    }
+    for f in d.files.iter().map(|(f, _)| *f).chain([d.ini]) {
+        let _ = std::fs::remove_file(target.join(f));
+    }
+    for empty in ["arabic_data/fonts", "arabic_data"] {
+        let _ = std::fs::remove_dir(target.join(empty));
+    }
+    Ok(())
 }
 
 /// Downloads beside, checks, and only then puts the files in `dir`.
@@ -131,7 +191,7 @@ fn fetch(d: &Dialect, dir: &Path, tick: &dyn Fn(u64)) -> Result<(), String> {
     if !d.ready_in(&from) {
         return Err("files are missing in the download".into());
     }
-    for f in d.files {
+    for (f, _) in d.files {
         let to = dir.join(f);
         std::fs::create_dir_all(to.parent().unwrap_or(dir)).map_err(|e| e.to_string())?;
         std::fs::rename(from.join(f), &to).map_err(|e| e.to_string())?;
@@ -151,7 +211,7 @@ fn place_from(dir: &Path, target: &Path, d: &Dialect, english_ui: bool) -> std::
         return Err(std::io::Error::other("not downloaded"));
     }
     let size = |p: &Path| p.metadata().map(|m| m.len()).ok();
-    for f in d.files.iter().rev() {
+    for (f, _) in d.files.iter().rev() {
         let (from, to): (PathBuf, PathBuf) = (dir.join(f), target.join(f));
         std::fs::create_dir_all(to.parent().unwrap_or(target))?;
         if f.ends_with(".dll") || size(&from) != size(&to) {
@@ -162,7 +222,7 @@ fn place_from(dir: &Path, target: &Path, d: &Dialect, english_ui: bool) -> std::
     // mods::place takes these two out before the next game.
     let list = target.join("sunline-mods.txt");
     let before = std::fs::read_to_string(&list).unwrap_or_default();
-    std::fs::write(&list, before.lines().chain([d.files[0], d.ini]).collect::<Vec<_>>().join("\r\n"))
+    std::fs::write(&list, before.lines().chain([d.files[0].0, d.ini]).collect::<Vec<_>>().join("\r\n"))
 }
 
 #[cfg(test)]
@@ -175,17 +235,39 @@ mod tests {
         let (dir, target) = (root.join("a"), root.join("mods"));
         for d in &ALL {
             assert!(place_from(&dir, &target, d, false).is_err());
-            for f in d.files {
+            for (f, _) in d.files {
                 std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
                 std::fs::write(dir.join(f), f).unwrap();
             }
             place_from(&dir, &target, d, true).unwrap();
-            assert!(d.files.iter().all(|f| target.join(f).is_file()));
+            assert!(d.files.iter().all(|(f, _)| target.join(f).is_file()));
         }
         assert!(std::fs::read_to_string(target.join("gta6_arabic_fr.ini")).unwrap().contains("subtitles_only = true"));
         // The next Play without a dialect: neither DLL is left to load.
         crate::mods::place(&target, &Default::default(), false);
         assert!(!target.join("dvr_arabic.dll").exists() && !target.join("gta6_arabic_fr.dll").exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_dialect_is_checked_and_taken_out_of_both_places() {
+        let root = std::env::temp_dir().join(format!("sunline-dialect-out-{}", std::process::id()));
+        let target = root.join("mods");
+        for d in &ALL {
+            let dir = root.join(d.id);
+            assert_eq!(d.look(&dir), Said::NotHere);
+            for (f, _) in d.files {
+                std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
+                std::fs::write(dir.join(f), "not the author's").unwrap();
+            }
+            assert_eq!(d.look(&dir), Said::Damaged);
+            place_from(&dir, &target, d, false).unwrap();
+            std::fs::write(target.join("another mod.dll"), "stays").unwrap();
+            remove_from(&dir, &target, d).unwrap();
+            assert!(!dir.exists() && !d.ready_in(&dir));
+            let left: Vec<_> = std::fs::read_dir(&target).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).filter(|n| n != "sunline-mods.txt").collect();
+            assert_eq!(left, ["another mod.dll"]);
+        }
         std::fs::remove_dir_all(&root).unwrap();
     }
 
@@ -196,7 +278,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("sunline-dialect-real-{}", std::process::id()));
         for d in &ALL {
             fetch(d, &root.join(d.id), &|_| {}).unwrap();
-            assert!(d.ready_in(&root.join(d.id)));
+            assert_eq!(d.look(&root.join(d.id)), Said::Whole);
         }
         std::fs::remove_dir_all(&root).unwrap();
     }

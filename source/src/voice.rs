@@ -7,7 +7,7 @@
 //!    Sunline is closed.
 //! 2. **Prepare** the story archives with the voice in them (about 20 GB) with vicerpf, built from
 //!    its source, into `rpf\`. The game folder is not changed: at Play, the mod's loader
-//!    (mandy-voice.dll, built from its source) goes into Vodka's mods folder, with `rpf` linked
+//!    (mandy-voice.dll, built from its source) goes into the engine's mods folder, with `rpf` linked
 //!    beside it, and the game reads the archives from there.
 //!
 //! Everything is in the `mandy-voice` folder beside Sunline.exe.
@@ -396,7 +396,7 @@ pub fn remove() -> std::io::Result<()> {
     Ok(())
 }
 
-/// At Play on Vodka: the loader and its settings into the mods folder (listed for removal next
+/// At Play on the engine: the loader and its settings into the mods folder (listed for removal next
 /// time with the other mods), and `rpf` there linked to the archives. With the voice off, the link
 /// Sunline made is taken away (a real folder of that name is left alone).
 pub fn place(target: &Path, on: bool) -> bool {

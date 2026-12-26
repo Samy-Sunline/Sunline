@@ -11,7 +11,7 @@ mod gamecheck;
 mod navigation;
 mod arabic;
 mod cnf_settings;
-mod vodka_settings;
+mod engine_settings;
 mod dlss5;
 mod run;
 mod mods;
@@ -21,7 +21,8 @@ mod steamnet;
 use run::*;
 mod single;
 mod summary;
-mod backup;
+mod saves;
+mod saves_page;
 mod hardware;
 mod shaders;
 mod update;
@@ -46,24 +47,20 @@ enum Build {
     Nvidia,
     /// CNF (larp, gamingwithhomie) + our fixes: the graphics heap fed to the card.
     Cnf,
-    /// The first Vodka (v0.7.0, NVIDIA only), no longer shipped: kept so that settings that chose
-    /// it still read; they move to Vodka 2.0 as they load.
-    Vodka,
-    /// Vodka 2.0: Vodka (skuza-oss, a CNF fork with a lighter CPU path) v0.7.6 + our fixes, for
-    /// NVIDIA and AMD Radeon cards, in Vodka2 (the settings, saves and shaders the first one had).
-    Vodka2,
+    /// Sunline Engine 4.0, for NVIDIA and AMD Radeon cards (its makers are in THIRD-PARTY-NOTICES.txt).
+    /// The names in launcher.json stay as they were, so everyone's settings still read.
+    #[serde(rename = "Vodka2", alias = "Vodka")]
+    Sunline,
 }
 
 impl Build {
-    /// Vodka or Vodka 2.0: the same F10 options, settings.ini, saves and shaders.
-    fn is_vodka(self) -> bool {
-        matches!(self, Build::Vodka | Build::Vodka2)
+    fn is_sunline(self) -> bool {
+        self == Build::Sunline
     }
 
     fn name(self) -> &'static str {
         match self {
-            Build::Vodka => "Sunline Engine 4.0",
-            Build::Vodka2 => "Sunline Engine 4.0",
+            Build::Sunline => "Sunline Engine 4.0",
             Build::Cnf => "Sunline CNF Engine",
             Build::Nvidia => "Sunline Darner Engine",
         }
@@ -82,7 +79,8 @@ enum Gpu {
 struct Profile {
     game: BTreeMap<String, String>,
     cnf: BTreeMap<String, String>,
-    vodka: BTreeMap<String, String>,
+    #[serde(rename = "vodka")]
+    engine: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -145,7 +143,7 @@ struct Settings {
     cnf_repo: String,
     /// CNF's F10 menu choices (`cnf_settings`), written into its settings.ini at Play.
     cnf_game: BTreeMap<String, String>,
-    /// CNF and Vodka: the game's window hidden while the shaders load, their progress here.
+    /// CNF and the engine: the game's window hidden while the shaders load, their progress here.
     shaders_first: bool,
     /// Set once "Shaders before the game" has been turned on for this player (Sunline 3.0 b7): from
     /// then on it stays as they choose.
@@ -154,10 +152,10 @@ struct Settings {
     mods_on: BTreeMap<String, bool>,
     /// Mandy's voice ([`voice`]) at Play, when it is ready.
     voice_on: bool,
-    /// VSync for the engines that have it: Vodka 2.0 (LARP_VSYNC) and, as frames that wait for the
+    /// VSync for the engines that have it: the engine (LARP_VSYNC) and, as frames that wait for the
     /// screen's refresh (no tearing), Darner (DARNER_TEARING=0). CNF has none.
     vsync: bool,
-    /// AMD cards in Vodka 2.0: the sea's black or pixelated blocks (Vodka issues #2516, #2783) gone with
+    /// AMD cards in the engine: the sea's black or pixelated blocks gone with
     /// its promoted bindings off (LARP_PROMOTE_BINDINGS=0).
     amd_water_fix: bool,
     /// The Online page ([`online`]): the name over the player, the server's password, the last
@@ -184,10 +182,12 @@ struct Settings {
     online_story_now: bool,
     #[serde(skip)]
     online_police_now: bool,
-    /// Vodka's folder (it comes built in the Sunline zip).
-    vodka_repo: String,
-    /// Vodka's F10 menu choices (`vodka_settings`), written into its own settings.ini.
-    vodka_game: BTreeMap<String, String>,
+    /// The engine's folder is beside this one (it comes built in the Sunline zip).
+    #[serde(rename = "vodka_repo")]
+    engine_repo: String,
+    /// The engine's F10 menu choices (`engine_settings`), written into its own settings.ini.
+    #[serde(rename = "vodka_game")]
+    engine_game: BTreeMap<String, String>,
     /// Graphics profiles the player saved by name.
     profiles: BTreeMap<String, Profile>,
     /// The preset for this PC ([`Preset::for_this_pc`]) was put in once.
@@ -237,7 +237,7 @@ impl Default for Settings {
             arabic_start: true,
             discord: true,
             arabic_english_ui: false,
-            build: Build::Vodka2,
+            build: Build::Sunline,
             series_s: true,
             output: "1920x1080".into(),
             render_scale: 67,
@@ -278,8 +278,8 @@ impl Default for Settings {
             online_server: String::new(),
             online_story_now: false,
             online_police_now: false,
-            vodka_repo: here("Vodka"),
-            vodka_game: BTreeMap::new(),
+            engine_repo: here("Vodka"),
+            engine_game: BTreeMap::new(),
             preset_values: None,
             custom: None,
             profiles: BTreeMap::new(),
@@ -375,7 +375,7 @@ impl Preset {
     }
 }
 
-/// A CNF or Vodka F10 option's value in a preset: every option gets one, so a preset is the
+/// A CNF or the engine F10 option's value in a preset: every option gets one, so a preset is the
 /// whole menu (`default` is the game's own value for that console).
 
 /// The online module's errors in the interface's language (others, from Windows, as they come).
@@ -391,7 +391,7 @@ fn online_error(l: &str, e: &str) -> String {
     }
 }
 
-fn f10_preset_value(preset: Preset, key: &str, values: &[&str], amd: bool, fg_dlss: bool, vodka: bool) -> String {
+fn f10_preset_value(preset: Preset, key: &str, values: &[&str], amd: bool, fg_dlss: bool, own_engine: bool) -> String {
     let has = |v: &str| values.contains(&v);
     let pick = |v: &str| if has(v) { v.to_owned() } else { "default".to_owned() };
     let light = preset == Preset::Performance;
@@ -400,8 +400,8 @@ fn f10_preset_value(preset: Preset, key: &str, values: &[&str], amd: bool, fg_dl
         "resolution" => {
             if matches!(preset, Preset::SeriesS | Preset::Performance) {
                 "1920x1080".into()
-            } else if vodka {
-                hardware::vodka_resolution(hardware::get().screen).into()
+            } else if own_engine {
+                hardware::engine_resolution(hardware::get().screen).into()
             } else {
                 hardware::cnf_resolution(hardware::get().screen).into()
             }
@@ -411,13 +411,13 @@ fn f10_preset_value(preset: Preset, key: &str, values: &[&str], amd: bool, fg_dl
         // draws 2560x1440 and needs more card than the console's own settings).
         "upscaler_mode" => {
             let wide = matches!(preset, Preset::SeriesX | Preset::High) && {
-                let res = if vodka { hardware::vodka_resolution(hardware::get().screen) } else { hardware::cnf_resolution(hardware::get().screen) };
+                let res = if own_engine { hardware::engine_resolution(hardware::get().screen) } else { hardware::cnf_resolution(hardware::get().screen) };
                 res.split('x').next().and_then(|w| w.parse::<u32>().ok()).is_some_and(|w| w >= 3840)
             };
             pick(if light || wide { "performance" } else { "quality" })
         }
         "frame_generation" => pick("2x"),
-        "frame_generator" => pick(if amd { "fsr" } else if fg_dlss || vodka { "dlss" } else { "mvfg" }),
+        "frame_generator" => pick(if amd { "fsr" } else if fg_dlss || own_engine { "dlss" } else { "mvfg" }),
         "reflex" => pick(if amd { "default" } else { "on" }),
         "display_mode" => pick("borderless"),
         "draw_scale" => pick(if light { "85%" } else if high { "125%" } else { "100%" }),
@@ -475,7 +475,7 @@ impl Settings {
     }
 
     /// A ready set ([`Preset`]) for every engine at once: Darner's whole F1 menu, CNF's and
-    /// Vodka's whole F10 menus, and our fixes. Series S turns ray tracing off.
+    /// the engine's whole F10 menus, and our fixes. Series S turns ray tracing off.
     fn apply_preset(&mut self, preset: Preset) {
         let amd = self.gpu == Gpu::Amd;
         let card = detect_gpu().map(|(_, n)| n).unwrap_or_default();
@@ -498,11 +498,11 @@ impl Settings {
                 .filter(|(k, v)| v != "default" && !(k == "frame_generation" && v == "off"))
                 .collect()
         };
-        let (kept_cnf, mut kept_vodka) = (kept_f10(&self.cnf_game), kept_f10(&self.vodka_game));
+        let (kept_cnf, mut kept_engine) = (kept_f10(&self.cnf_game), kept_f10(&self.engine_game));
         // The screen's HDR, the controller and the F9 and F10 panels are the player's, not a preset's.
-        for item in vodka_settings::VODKA_ITEMS.iter().filter(|i| i.section >= 9) {
-            if let Some(v) = self.vodka_game.get(item.key) {
-                kept_vodka.push((item.key.to_owned(), v.clone()));
+        for item in engine_settings::ENGINE_ITEMS.iter().filter(|i| i.section >= 9) {
+            if let Some(v) = self.engine_game.get(item.key) {
+                kept_engine.push((item.key.to_owned(), v.clone()));
             }
         }
         let dlss = |mode: &'static str| if amd { "off" } else { mode };
@@ -547,15 +547,15 @@ impl Settings {
             self.game.insert(key.into(), value.into());
         }
         self.pending_game.extend(GAME_ITEMS.iter().map(|item| item.var.to_owned()));
-        // CNF and Vodka: every option of their F10 menus.
-        for (vodka, items) in [(false, cnf_settings::CNF_ITEMS), (true, vodka_settings::VODKA_ITEMS)] {
+        // CNF and the engine: every option of their F10 menus.
+        for (own_engine, items) in [(false, cnf_settings::CNF_ITEMS), (true, engine_settings::ENGINE_ITEMS)] {
             let mut menu = BTreeMap::new();
             for item in items {
                 let values: Vec<&str> = item.values.iter().map(|v| v.0).collect();
-                menu.insert(item.key.to_owned(), f10_preset_value(preset, item.key, &values, amd, fg_dlss, vodka));
+                menu.insert(item.key.to_owned(), f10_preset_value(preset, item.key, &values, amd, fg_dlss, own_engine));
             }
-            if vodka {
-                self.vodka_game = menu;
+            if own_engine {
+                self.engine_game = menu;
             } else {
                 self.cnf_game = menu;
             }
@@ -564,7 +564,7 @@ impl Settings {
             self.game.insert(key.into(), value);
         }
         self.cnf_game.extend(kept_cnf);
-        self.vodka_game.extend(kept_vodka);
+        self.engine_game.extend(kept_engine);
         for (key, on) in [("gray_stand_in", preset == Preset::Performance), ("steady_vram", true), ("present_sent", true), ("skip_intro", true), ("ring_guard", true), ("submit_split", false)] {
             self.patches.insert(key.into(), on);
         }
@@ -575,14 +575,14 @@ impl Settings {
         self.apply_rtx();
         // NVIDIA's Ray Reconstruction is not the console's: High only.
         if preset != Preset::High {
-            self.vodka_game.insert("ray_reconstruction".into(), "off".into());
+            self.engine_game.insert("ray_reconstruction".into(), "off".into());
         }
         self.sync_game();
         self.preset_values = Some(self.current_values());
     }
 
     fn current_values(&self) -> Profile {
-        Profile { game: self.game.clone(), cnf: self.cnf_game.clone(), vodka: self.vodka_game.clone() }
+        Profile { game: self.game.clone(), cnf: self.cnf_game.clone(), engine: self.engine_game.clone() }
     }
 
     /// A change from the chosen preset makes the choices the player's own ("Custom"); they are
@@ -594,13 +594,13 @@ impl Settings {
             self.preset = None;
         }
         if let Some(v) = &self.preset_values {
-            if v.game != self.game || v.cnf != self.cnf_game || v.vodka != self.vodka_game {
+            if v.game != self.game || v.cnf != self.cnf_game || v.engine != self.engine_game {
                 self.preset = None;
                 self.preset_values = None;
             }
         }
         if self.preset.is_none() {
-            let same = self.custom.as_ref().is_some_and(|c| c.game == self.game && c.cnf == self.cnf_game && c.vodka == self.vodka_game);
+            let same = self.custom.as_ref().is_some_and(|c| c.game == self.game && c.cnf == self.cnf_game && c.engine == self.engine_game);
             if !same {
                 self.custom = Some(self.current_values());
             }
@@ -612,7 +612,7 @@ impl Settings {
         if let Some(c) = self.custom.clone() {
             self.game = c.game;
             self.cnf_game = c.cnf;
-            self.vodka_game = c.vodka;
+            self.engine_game = c.engine;
             self.preset = None;
             self.preset_values = None;
             self.pending_game.extend(GAME_ITEMS.iter().map(|item| item.var.to_owned()));
@@ -621,8 +621,8 @@ impl Settings {
     }
 
     /// The ray tracing switch, into every engine's menu: Darner's ray tracing (software: the
-    /// card's RT cores where it has them), and CNF's and Vodka's ray-traced shadows at their
-    /// lowest when off (Vodka's own rays go off too, at the start: LARP_RT=off).
+    /// card's RT cores where it has them), and CNF's and the engine's ray-traced shadows at their
+    /// lowest when off (the engine's own rays go off too, at the start: LARP_RT=off).
     fn apply_rtx(&mut self) {
         let on = self.rtx;
         self.game.insert("VICTORY_MENU_RT".into(), if on { "software" } else { "off" }.into());
@@ -631,10 +631,10 @@ impl Settings {
         for key in ["rt_directional_shadows", "rt_local_shadows", "rt_lod_light_shadows", "rt_dynamic_shadows"] {
             let v = if on { "default" } else { "low" };
             self.cnf_game.insert(key.into(), v.into());
-            self.vodka_game.insert(key.into(), v.into());
+            self.engine_game.insert(key.into(), v.into());
         }
         let rr = if on && self.gpu != Gpu::Amd { "on" } else { "off" };
-        self.vodka_game.insert("ray_reconstruction".into(), rr.into());
+        self.engine_game.insert("ray_reconstruction".into(), rr.into());
     }
 
     /// The best set on the 7900XTX builds (before Darner).
@@ -672,8 +672,8 @@ impl Settings {
             Build::Cnf => std::fs::read_to_string(Path::new(self.cnf_repo.trim()).join("sunline-build.txt"))
                 .map(|t| t.trim() == CNF_COMMIT)
                 .unwrap_or(false),
-            Build::Vodka | Build::Vodka2 => std::fs::read_to_string(self.vodka_dir().join("sunline-build.txt"))
-                .map(|t| t.trim() == run::VODKA2_COMMIT)
+            Build::Sunline => std::fs::read_to_string(self.engine_dir().join("sunline-build.txt"))
+                .map(|t| t.trim() == run::ENGINE_BUILD)
                 .unwrap_or(false),
         }
     }
@@ -698,7 +698,7 @@ impl Settings {
             && exe_there(&self.game_exe)
             && missing_game_files(&self.game_exe).is_empty()
             && Path::new(&self.victory_exe()).is_file()
-            // CNF or Vodka from an older patch would run without what Sunline asks of it
+            // CNF or the engine from an older patch would run without what Sunline asks of it
             // (the shaders before the game among it).
             && (self.build == Build::Nvidia || self.build_current())
     }
@@ -707,39 +707,40 @@ impl Settings {
         match self.build {
             Build::Nvidia => Path::new(self.nv_repo.trim()).join("target").join("release").join("darner.exe").to_string_lossy().into_owned(),
             Build::Cnf => Path::new(self.cnf_repo.trim()).join("target").join("release").join("larp.exe").to_string_lossy().into_owned(),
-            Build::Vodka | Build::Vodka2 => self.vodka_dir().join("target").join("release").join("vodka.exe").to_string_lossy().into_owned(),
+            Build::Sunline => self.engine_dir().join("target").join("release").join("vodka.exe").to_string_lossy().into_owned(),
         }
     }
 
-    /// Vodka 2.0's folder: `Vodka2`, beside the first Vodka's (`vodka_repo`).
-    fn vodka_dir(&self) -> PathBuf {
-        let v1 = PathBuf::from(self.vodka_repo.trim());
+    /// The engine's folder. It and its EXE keep their names: moved, the graphics card may build the shaders
+    /// again, and the mods know the engine by its EXE's name.
+    fn engine_dir(&self) -> PathBuf {
+        let v1 = PathBuf::from(self.engine_repo.trim());
         v1.parent().map(|p| p.join("Vodka2")).unwrap_or_else(|| PathBuf::from(here("Vodka2")))
     }
 
-    /// Vodka 2.0 plays on NVIDIA and AMD Radeon cards; the others are built for NVIDIA.
+    /// The engine plays on NVIDIA and AMD Radeon cards; the others are built for NVIDIA.
     fn engine_on_this_card(&self, build: Build) -> bool {
-        self.gpu != Gpu::Amd || build == Build::Vodka2
+        self.gpu != Gpu::Amd || build == Build::Sunline
     }
 
-    /// The F10 options of CNF or Vodka, and the player's choices for them.
+    /// The F10 options of CNF or the engine, and the player's choices for them.
     fn f10(&self) -> (&'static [cnf_settings::CnfItem], &BTreeMap<String, String>) {
-        if self.build.is_vodka() {
-            (vodka_settings::VODKA_ITEMS, &self.vodka_game)
+        if self.build.is_sunline() {
+            (engine_settings::ENGINE_ITEMS, &self.engine_game)
         } else {
             (cnf_settings::CNF_ITEMS, &self.cnf_game)
         }
     }
 
-    /// DLSS 5 beside frames only MFG Unlocker makes: on some PCs the card stops answering then (Vodka
-    /// issues #3123, #3756). The page warns, and the engine is told not to pause DLSS 5 for it.
+    /// DLSS 5 beside frames only MFG Unlocker makes: on some PCs the card stops answering then
+    /// (its makers' issues #3123, #3756). The page warns, and the engine is told not to pause DLSS 5 for it.
     pub(crate) fn nr_risky(&self) -> bool {
-        self.build.is_vodka() && self.gpu != Gpu::Amd && nr_risk(self.f10().1, &gpu_found().flatten().map(|(_, card)| card).unwrap_or_default())
+        self.build.is_sunline() && self.gpu != Gpu::Amd && nr_risk(self.f10().1, &gpu_found().flatten().map(|(_, card)| card).unwrap_or_default())
     }
 
     fn f10_mut(&mut self) -> &mut BTreeMap<String, String> {
-        if self.build.is_vodka() {
-            &mut self.vodka_game
+        if self.build.is_sunline() {
+            &mut self.engine_game
         } else {
             &mut self.cnf_game
         }
@@ -766,10 +767,9 @@ impl Settings {
             s.shaders_first = true;
             s.shaders_first_set = true;
         }
-        // The first Vodka is no longer shipped: who chose it plays Vodka 2.0 (same saves and shaders).
-        // Darner and CNF are out of Sunline for now (see guide()): who chose them plays Vodka 2.0.
-        if s.build != Build::Vodka2 {
-            s.build = Build::Vodka2;
+        // Darner and CNF are out of Sunline for now (see guide()): who chose them plays Sunline's engine.
+        if s.build != Build::Sunline {
+            s.build = Build::Sunline;
         }
         s.find_game(false);
         // Old defaults (empty, or VIctory's own folders) move to the Sunline folder.
@@ -874,7 +874,6 @@ struct App {
     child: Arc<Mutex<Option<Child>>>,
     bg: Option<egui::TextureHandle>,
     /// Sunline's own picture for the home page.
-    sunset: Option<egui::TextureHandle>,
     /// When the translation was last looked for in the game folder, and whether it is there.
     arabic_seen: Option<(f64, bool)>,
     bg_loaded_for: String,
@@ -922,11 +921,11 @@ struct App {
     option_find: String,
     /// When CNF's settings.ini was last read (F10 writes it while the game runs).
     cnf_seen: Option<std::time::SystemTime>,
-    vodka_seen: Option<std::time::SystemTime>,
+    engine_seen: Option<std::time::SystemTime>,
     /// The last session of Darner and of CNF, read again when its log changes.
     sessions: [(Option<std::time::SystemTime>, Option<summary::Summary>); 3],
     /// What the last build press found missing (Git, Rust, C++ tools, dxc, disk space).
-    backup_msg: String,
+    saves: saves_page::Shared,
     gpu_tried: bool,
     shader_sizes: Option<Vec<u64>>,
     shader_delete: Option<usize>,
@@ -960,7 +959,6 @@ impl App {
             presence: None,
             child: Arc::new(Mutex::new(None)),
             bg: None,
-            sunset: None,
             arabic_seen: None,
             bg_loaded_for: String::new(),
             save_error: None,
@@ -990,9 +988,9 @@ impl App {
             graphics_page: 0,
             option_find: String::new(),
             cnf_seen: None,
-            vodka_seen: None,
+            engine_seen: None,
             sessions: Default::default(),
-            backup_msg: String::new(),
+            saves: saves_page::open(&cc.egui_ctx),
             gpu_tried: false,
             shader_sizes: None,
             shader_delete: None,
@@ -1045,13 +1043,28 @@ impl App {
         let s = self.s.clone();
         let progress = self.progress.clone();
         let slot = self.child.clone();
+        let saves = self.saves.clone();
         {
             let mut p = progress.lock().unwrap();
             *p = Progress { running: true, ..Default::default() };
         }
         std::thread::spawn(move || {
             {
+                if mode == "play" {
+                    match saves_page::before_play(&saves, &s.lang) {
+                        Ok(true) => {}
+                        // Not started: the player chooses the saves first, or closes the game that has them open.
+                        stop => {
+                            *progress.lock().unwrap() = Progress { failed: stop.is_err(), finished_msg: stop.err().unwrap_or_default(), ..Default::default() };
+                            ctx.request_repaint();
+                            return;
+                        }
+                    }
+                }
                 let success = if s.build == Build::Nvidia { run_nvidia(&s, mode, &progress, &slot, &ctx) } else { run_cnf(&s, mode, &progress, &slot, &ctx) };
+                if mode == "play" {
+                    saves_page::after_play(&saves);
+                }
                 let mut p = progress.lock().unwrap();
                 p.running = false;
                 p.failed = !success && !p.stopped;
@@ -1073,7 +1086,7 @@ impl App {
     fn cheats_card(&mut self, ui: &mut egui::Ui, running: bool) {
         let l = self.s.lang.clone();
         let warn = Color32::from_rgb(255, 190, 120);
-        let target = self.s.vodka_dir().join("target").join("release").join("mods");
+        let target = self.s.engine_dir().join("target").join("release").join("mods");
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| ui.add_enabled_ui(!running, |ui| {
             page_title(ui, tr(&l, "Cheats", "الغش"), None);
             if !mods::home().join(mods::CHEATS).join("Kerosene.asi").is_file() {
@@ -1789,11 +1802,11 @@ impl App {
         }));
     }
 
-    /// Plays through Vodka 2.0 joined to `server`, as the host chose; the engine chosen for playing
+    /// Plays through the engine joined to `server`, as the host chose; the engine chosen for playing
     /// alone stays.
     fn play_online(&mut self, server: String, story: bool, police: bool, ctx: &egui::Context) {
         let build = self.s.build;
-        self.s.build = Build::Vodka2;
+        self.s.build = Build::Sunline;
         let bad = self.checks();
         if bad.is_empty() {
             self.online_note.clear();
@@ -1818,7 +1831,7 @@ impl App {
         if dir != self.files_for && !self.files.lock().unwrap().running && Path::new(&dir).is_dir() {
             self.files_for = dir.clone();
             self.files.lock().unwrap().bad = None;
-            gamecheck::start(&self.files, dir, self.s.lang.clone(), None, ctx.clone());
+            gamecheck::start(&self.files, dir, None, ctx.clone());
         }
     }
 
@@ -1831,8 +1844,42 @@ impl App {
             (j.running, j.stop.clone())
         };
         let mut again = false;
-        let mut repair: Option<Option<PathBuf>> = None;
+        let mut repair: Option<gamecheck::Repair> = None;
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
+            // The EXE by itself: what most often goes wrong, after a translation or a mod that is not Sunline's.
+            card(ui, &tr(&l, "The game's EXE", "ملف تشغيل اللعبة (EXE)"), |ui| {
+                let (exe, looked, none, repairing) = {
+                    let j = self.files.lock().unwrap();
+                    (j.exe, j.bad.is_some(), j.error == Some(Trouble::NoOriginal), j.file == gamecheck::EXE)
+                };
+                let warn = Color32::from_rgb(255, 190, 90);
+                let (en, ar, colour) = match exe {
+                    _ if running && repairing => ("Looking for the original on this PC and putting it back...", "جارٍ البحث عن الملف الأصلي في جهازك وإعادته...", QUIET),
+                    _ if running => ("Checking...", "جارٍ الفحص...", QUIET),
+                    _ if !looked => ("Not checked yet", "لم يُفحص بعد", QUIET),
+                    Some(run::Exe::Original) => ("✔ The original", "أصلي ✔", READY_GREEN),
+                    Some(run::Exe::Translated) => ("✔ Changed by the Arabic translation", "معدّل من التعريب ✔", READY_GREEN),
+                    Some(run::Exe::Changed) => ("Not the original: the engine cannot run it", "ليس الأصلي، ولا يستطيع المحرك تشغيله", warn),
+                    None => ("Missing", "مفقود", warn),
+                };
+                ui.label(bold(tr(&l, en, ar), 15.0).color(colour));
+                if running || !looked || matches!(exe, Some(run::Exe::Original | run::Exe::Translated)) {
+                    return;
+                }
+                if none {
+                    ui.label(RichText::new(tr_wrap(&l, "The original is nowhere on this PC, and Sunline has no game files. If you have another copy of your game (another drive, a USB disk), show it below with \"Repair from another copy\".", "لم يُعثر على الملف الأصلي في جهازك، ولا يحتوي Sunline على ملفات اللعبة. إن كانت لديك نسخة أخرى من لعبتك على قرص آخر أو USB، فحدّدها من زر «إصلاح من نسخة أخرى» في الأسفل.", 90)).color(warn));
+                } else {
+                    desc_label(ui, &l, tr_wrap(&l, "An outside translation or a mod changed it. Sunline looks for the original on this PC, also where that translation kept it, and puts it back. The changed one stays beside it as game_scarlett_master.changed.exe.", "عدّله تعريب خارجي أو مود. يبحث Sunline عن الأصلي في جهازك، ومن ذلك النسخة التي يحتفظ بها التعريب نفسه، ثم يعيده. ويبقى المعدّل بجانبه باسم game_scarlett_master.changed.exe.", 90));
+                }
+                ui.add_space(4.0);
+                row(ui, &l, |ui| {
+                    ui.add_enabled_ui(!playing, |ui| {
+                        if chip(ui, tr(&l, "Repair the EXE", "إصلاح ملف التشغيل"), true, 190.0).clicked() {
+                            repair = Some(gamecheck::Repair::Exe);
+                        }
+                    });
+                });
+            });
             card(ui, &tr(&l, "The game's files", "ملفات اللعبة"), |ui| {
                 let job = self.files.lock().unwrap();
                 let warn = Color32::from_rgb(255, 190, 90);
@@ -1856,6 +1903,7 @@ impl App {
                         Some(Trouble::NothingThere) => {
                             ui.label(RichText::new(tr(&l, "No whole copy of these files was found there.", "لم توجد نسخة سليمة من هذه الملفات هناك.")).color(warn));
                         }
+                        Some(Trouble::NoOriginal) => {} // Said with the EXE.
                         Some(Trouble::NoRoom(mb)) => {
                             ui.label(RichText::new(tr(&l, &format!("Not enough room on the game's drive: free {} GB more.", mb / 1024 + 1), &format!("لا توجد مساحة كافية على قرص اللعبة: وفّر {} غيغابايت إضافية.", mb / 1024 + 1))).color(warn));
                         }
@@ -1905,13 +1953,13 @@ impl App {
                         ui.add_enabled_ui(!playing, |ui| {
                             if ui.button(tr(&l, "Repair from another copy", "إصلاح من نسخة أخرى")).clicked() {
                                 if let Some(p) = rfd::FileDialog::new().pick_folder() {
-                                    repair = Some(Some(p));
+                                    repair = Some(gamecheck::Repair::From(p));
                                 }
                             }
                             // The originals an earlier translation kept, when it left them behind.
                             let kept = Path::new(self.s.game_dir.trim()).join("arabic-mod-backup").is_dir() && !run::arabic_installed(&self.s.game_dir);
                             if kept && ui.button(tr(&l, "Repair from the kept originals", "إصلاح من النسخ الأصلية المحفوظة")).clicked() {
-                                repair = Some(None);
+                                repair = Some(gamecheck::Repair::Kept);
                             }
                         });
                     }
@@ -1919,7 +1967,7 @@ impl App {
             });
         });
         if again || repair.is_some() {
-            gamecheck::start(&self.files, self.s.game_dir.clone(), l, repair, ui.ctx().clone());
+            gamecheck::start(&self.files, self.s.game_dir.clone(), repair, ui.ctx().clone());
         }
     }
 
@@ -2001,13 +2049,13 @@ impl App {
         self.s.gpu_confirmed = true;
     }
 
-    /// What CNF's or Vodka's F10 wrote since it was last read: it wins (the player changed it in
+    /// What CNF's or the engine's F10 wrote since it was last read: it wins (the player changed it in
     /// the game). Read on the graphics page and before each Play, so a change made in F10 is never
     /// written over by the older choice kept here.
     fn adopt_f10(&mut self) {
-        let vodka = self.s.build.is_vodka();
+        let own_engine = self.s.build.is_sunline();
         let items = self.s.f10().0;
-        let file = cnf_settings::file(if vodka { "vodka" } else { "larp" });
+        let file = cnf_settings::file(if own_engine { "vodka" } else { "larp" });
         let modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
         // Only a file newer than Sunline's own settings (saved at each change here) holds choices
         // made in F10 after them; an older one would put back what a preset or a change here
@@ -2017,7 +2065,7 @@ impl App {
             (Some(m), Some(o)) => m > o,
             (m, _) => m.is_some(),
         };
-        let seen = if vodka { &mut self.vodka_seen } else { &mut self.cnf_seen };
+        let seen = if own_engine { &mut self.engine_seen } else { &mut self.cnf_seen };
         if newer && modified != *seen {
             *seen = modified;
             if let Ok(text) = std::fs::read_to_string(&file) {
@@ -2111,7 +2159,7 @@ impl App {
     /// Quick: what most players change, in groups, each choice one press away.
     fn quick_options(&mut self, ui: &mut egui::Ui, items: &'static [cnf_settings::CnfItem]) {
         let l = self.s.lang.clone();
-        let vodka = self.s.build.is_vodka();
+        let own_engine = self.s.build.is_sunline();
         const QUICK: [(Icon, &str, &str, &[&str]); 4] = [
             (Icon::Screen, "Picture", "الصورة", &["resolution", "upscaler", "upscaler_mode", "ray_tracing"]),
             (Icon::Gauge, "Smoothness", "السلاسة", &["frame_generation", "frame_generator", "frame_rate", "vsync", "reflex"]),
@@ -2125,7 +2173,7 @@ impl App {
             group_card(ui, &l, icon, tr(&l, en, ar), (0, 0), 0.0, |ui| {
                 for key in keys {
                     match *key {
-                        "vsync" if vodka => self.vsync_row(ui),
+                        "vsync" if own_engine => self.vsync_row(ui),
                         "ray_tracing" => self.rtx_row(ui),
                         key => {
                             if let Some(item) = items.iter().find(|i| i.key == key) {
@@ -2137,7 +2185,7 @@ impl App {
             });
             ui.add_space(4.0);
         }
-        if vodka && self.s.gpu == Gpu::Amd {
+        if own_engine && self.s.gpu == Gpu::Amd {
             self.amd_water_card(ui);
         }
         group_card(ui, &l, Icon::Keyboard, tr(&l, "In the game", "داخل اللعبة"), (0, 0), 0.0, |ui| {
@@ -2153,7 +2201,7 @@ impl App {
                     ui.add_space(14.0);
                 }
             });
-            if vodka && l == "ar" {
+            if own_engine && l == "ar" {
                 opt_row(ui, &l, opt_name(&l, "", "قائمتا F10 وF9 بالعربية", false), String::new(), |ui| {
                     toggle(ui, &mut self.s.overlay_arabic);
                 });
@@ -2164,7 +2212,7 @@ impl App {
     /// All settings: the sections on the reading side, the chosen one's options beside them; a search over all of them.
     fn all_options(&mut self, ui: &mut egui::Ui, items: &'static [cnf_settings::CnfItem]) {
         let l = self.s.lang.clone();
-        let vodka = self.s.build.is_vodka();
+        let own_engine = self.s.build.is_sunline();
         let button = (!self.option_find.is_empty()).then(|| tr(&l, "Clear", "مسح"));
         if field(ui, &l, "", &mut self.option_find, &tr(&l, "Search the settings", "ابحث في الإعدادات"), false, button).1 {
             self.option_find.clear();
@@ -2179,7 +2227,7 @@ impl App {
                     self.rtx_row(ui);
                     any = true;
                 }
-                if vodka && has(&["vsync", "المزامنة الرأسية"]) {
+                if own_engine && has(&["vsync", "المزامنة الرأسية"]) {
                     self.vsync_row(ui);
                     any = true;
                 }
@@ -2208,7 +2256,7 @@ impl App {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     for p in shown {
                         let (icon, en, ar) = GRAPHICS_PAGES[p];
-                        if nav_item(ui, self.graphics_page == p, icon, tr(&l, en, ar)).clicked() {
+                        if nav_item(ui, 40.0, self.graphics_page == p, icon, tr(&l, en, ar)).clicked() {
                             self.graphics_page = p;
                         }
                     }
@@ -2226,7 +2274,7 @@ impl App {
     /// One section's options, and putting them back when one was changed.
     fn options_page(&mut self, ui: &mut egui::Ui, items: &'static [cnf_settings::CnfItem], page: usize) {
         let l = self.s.lang.clone();
-        let vodka = self.s.build.is_vodka();
+        let own_engine = self.s.build.is_sunline();
         // The console's own options, whose effect on a PC nobody measured.
         if items.iter().any(|i| graphics_page(i) == page && matches!(i.section, 3..=7)) {
             desc_label(ui, &l, tr(&l, "The game's own options; their effect on PC was not measured.", "خيارات اللعبة نفسها، ولم يُقَس أثرها على الكمبيوتر."));
@@ -2235,11 +2283,11 @@ impl App {
             self.f10_row(ui, item);
             match item.key {
                 "upscaler_sharpener" => self.rtx_row(ui),
-                "frame_rate" if vodka => self.vsync_row(ui),
+                "frame_rate" if own_engine => self.vsync_row(ui),
                 _ => {}
             }
         }
-        let sunline: Vec<&'static game_settings::GameItem> = GAME_ITEMS.iter().filter(|i| game_settings::from_sunline(vodka).contains(&i.var) && page == if matches!(i.var, "VICTORY_CONTROLS" | "VICTORY_MNK" | "VICTORY_VEHICLE_AUTO_CENTER") { 11 } else { ADVANCED_PAGE }).collect();
+        let sunline: Vec<&'static game_settings::GameItem> = GAME_ITEMS.iter().filter(|i| game_settings::from_sunline(own_engine).contains(&i.var) && page == if matches!(i.var, "VICTORY_CONTROLS" | "VICTORY_MNK" | "VICTORY_VEHICLE_AUTO_CENTER") { 11 } else { ADVANCED_PAGE }).collect();
         for item in &sunline {
             let now = self.s.game_value(item.var);
             if let Some(v) = choice_row(ui, &l, item.var, (item.en, item.ar), tr_wrap(&l, item.desc_en, item.desc_ar, 60), item.values, &now) {
@@ -2265,7 +2313,7 @@ impl App {
         }
     }
 
-    /// AMD in Vodka 2.0: the sea's black or pixelated blocks.
+    /// AMD in the engine: the sea's black or pixelated blocks.
     fn amd_water_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
         ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
@@ -2413,7 +2461,7 @@ impl App {
                 ui.add(egui::TextEdit::singleline(&mut self.profile_name).desired_width(200.0).hint_text(tr(&l, "Profile name", "اسم الملف")));
                 let name = self.profile_name.trim().to_owned();
                 if ui.add_enabled(!name.is_empty(), egui::Button::new(tr(&l, "Save", "حفظ"))).clicked() {
-                    self.s.profiles.insert(name, Profile { game: self.s.game.clone(), cnf: self.s.cnf_game.clone(), vodka: self.s.vodka_game.clone() });
+                    self.s.profiles.insert(name, Profile { game: self.s.game.clone(), cnf: self.s.cnf_game.clone(), engine: self.s.engine_game.clone() });
                     self.profile_name.clear();
                 }
             });
@@ -2433,7 +2481,7 @@ impl App {
             if let Some(p) = load.and_then(|n| self.s.profiles.get(&n).cloned()) {
                 self.s.game = p.game;
                 self.s.cnf_game = p.cnf;
-                self.s.vodka_game = p.vodka;
+                self.s.engine_game = p.engine;
                 self.s.pending_game.extend(GAME_ITEMS.iter().map(|item| item.var.to_owned()));
                 self.s.sync_game();
             }
@@ -2580,25 +2628,42 @@ impl App {
                 tr_wrap(&l, "For adults only: everyday Egyptian, with its swearing.", "للكبار فقط: بالعامية المصرية وفيها شتائم.", 90)
             }).color(warn));
             about(ui, &l, tr(&l, &format!("By {}. The videos stay in English.", d.by), &format!("من عمل {}. تبقى الفيديوهات بالإنجليزية.", d.by)));
-            let (loading, got, of, error) = {
+            let (loading, got, of, error, said) = {
                 let j = self.dialect.lock().unwrap();
-                (j.running, j.got, j.of, j.error.clone())
+                (j.running, j.got, j.of, j.error.clone(), j.said)
             };
+            let ready = d.ready() && said != Some(dialect::Said::Damaged);
             ui.add_space(4.0);
-            if loading {
-                ui.label(tr(&l, &format!("Downloading: {} of {} MB", got >> 20, of >> 20), &format!("جارٍ التنزيل: {} من {} ميغابايت", got >> 20, of >> 20)));
-                ui.add(egui::ProgressBar::new(got as f32 / of.max(1) as f32).desired_height(8.0).fill(SUNSET_ACTION));
-            } else if d.ready() {
-                ui.label(bold(tr(&l, "✔ Ready: it goes in at Play", "جاهزة وتدخل عند التشغيل ✔"), 15.0).color(READY_GREEN));
+            // Its state and its buttons, as the other translation has them.
+            let (en, ar, colour) = match said {
+                _ if loading && of == 0 => ("Checking…", "جارٍ الفحص…", SUNSET_PEACH),
+                _ if loading => ("Downloading…", "جارٍ التنزيل…", SUNSET_PEACH),
+                Some(dialect::Said::Damaged) => ("Files missing or damaged", "ملفاته ناقصة أو تالفة", Color32::from_rgb(255, 130, 120)),
+                _ if ready => ("✔ Ready: it goes in at Play", "جاهز ويدخل عند التشغيل ✔", READY_GREEN),
+                _ => ("Not downloaded", "غير منزّل", Color32::from_gray(170)),
+            };
+            row(ui, &l, |ui| {
+                ui.label(RichText::new(tr(&l, "Translation state", "حالة التعريب")).size(19.0).strong());
+                ui.label(RichText::new(tr(&l, en, ar)).size(16.0).strong().color(colour));
+            });
+            if loading && of > 0 {
+                ui.label(tr(&l, &format!("{} of {} MB", got >> 20, of >> 20), &format!("{} من {} ميغابايت", got >> 20, of >> 20)));
+                ui.add(egui::ProgressBar::new(got as f32 / of as f32).desired_height(8.0).fill(SUNSET_ACTION));
+            }
+            if !error.is_empty() {
+                ui.label(RichText::new(tr(&l, &format!("It could not be done: {error}"), &format!("تعذّر ذلك: {error}"))).color(warn));
+            }
+            let (en, ar) = match said {
+                Some(dialect::Said::Whole) => ("Checked: every file is whole ✔", "فُحصت الملفات وكلها سليمة ✔"),
+                Some(dialect::Said::Damaged) => ("Download it again.", "نزّله من جديد."),
+                Some(dialect::Said::Removed) => ("Removed. The game starts without it, and its files are in \"old files\" ✔", "أُزيل التعريب، وتبدأ اللعبة بدونه. ملفاته في مجلد old files ✔"),
+                _ => ("", ""),
+            };
+            if !en.is_empty() {
+                ui.label(RichText::new(tr(&l, en, ar)).color(if said == Some(dialect::Said::Damaged) { warn } else { Color32::from_rgb(145, 220, 175) }));
+            }
+            if ready {
                 desc_label(ui, &l, tr_wrap(&l, "In the game's settings choose English as the language and turn the subtitles on.", "في إعدادات اللعبة اختر English للغة، وفعّل ترجمة الحوارات.", 90));
-            } else {
-                if !error.is_empty() {
-                    ui.label(RichText::new(tr(&l, &format!("The download failed: {error}"), &format!("تعذّر التنزيل: {error}"))).color(warn));
-                }
-                let go = egui::Button::new(RichText::new(tr(&l, &format!("Download ({} MB)", d.size() >> 20), &format!("تنزيل ({} ميغابايت)", d.size() >> 20))).strong().color(SUNSET_BG)).fill(SUNSET_ACTION).min_size(egui::vec2(170.0, 32.0));
-                if ui.add_enabled(!busy && !running, go).clicked() {
-                    dialect::start(d, &self.dialect, ctx.clone());
-                }
             }
             if !saudi {
                 ui.add_space(4.0);
@@ -2610,6 +2675,27 @@ impl App {
                         }
                     }
                 });
+            }
+            ui.add_space(4.0);
+            ui.add_enabled_ui(!busy && !running && !loading, |ui| {
+                row_wrap(ui, &l, |ui| {
+                    if !ready && chip(ui, tr(&l, &format!("Download ({} MB)", d.size() >> 20), &format!("تنزيل ({} ميغابايت)", d.size() >> 20)), true, 170.0).clicked() {
+                        dialect::start(d, &self.dialect, ctx.clone());
+                    }
+                    if (d.ready() || said == Some(dialect::Said::Damaged)) && ui.button(tr(&l, "Remove the translation", "إزالة التعريب")).clicked() {
+                        let done = dialect::remove(d, &Path::new(&self.s.victory_exe()).parent().map(|p| p.join("mods")).unwrap_or_default());
+                        *self.dialect.lock().unwrap() = match done {
+                            Ok(()) => dialect::Job { said: Some(dialect::Said::Removed), ..Default::default() },
+                            Err(e) => dialect::Job { error: e.to_string(), ..Default::default() },
+                        };
+                    }
+                    if ui.button(tr(&l, "Check again", "تحديث الحالة")).clicked() {
+                        dialect::check(d, &self.dialect, ctx.clone());
+                    }
+                });
+            });
+            if running {
+                ui.label(RichText::new(tr(&l, "Close the game to change the translation.", "أغلق اللعبة لتغيير التعريب.")).weak());
             }
         });
     }
@@ -2655,7 +2741,7 @@ impl App {
                         for (id, en, ar) in [("", "Modern Standard", "الفصحى"), ("saudi", "Saudi (18+)", "السعودية (+18)"), ("egyptian", "Egyptian (18+)", "المصرية (+18)")] {
                             if chip(ui, tr(&l, en, ar), self.s.arabic_dialect == id, third).clicked() {
                                 self.s.arabic_dialect = id.into();
-                                self.dialect.lock().unwrap().error.clear();
+                                *self.dialect.lock().unwrap() = Default::default();
                             }
                         }
                     });
@@ -2675,7 +2761,7 @@ impl App {
                             desc_label(ui, &l, tr_wrap(&l, "Mandy's voice was prepared from the translated game: prepare it again afterwards, from the Mods page.", "جُهّز صوت ماندي من اللعبة المعرّبة: جهّزه من جديد بعد الإزالة من صفحة المودات.", 90));
                         }
                         if ui.add_enabled(!busy && !running, egui::Button::new(tr(&l, "Remove it and put the original files back", "إزالته وإعادة الملفات الأصلية"))).clicked() {
-                            backup::take("arabic");
+                            let _ = saves::Store::new().keep("arabic");
                             arabic::run(game.clone(), Action::Uninstall, self.arabic.clone(), ctx.clone());
                         }
                     });
@@ -2822,7 +2908,7 @@ impl App {
                 });
                 if let Some(action) = todo {
                     if !matches!(action, Action::Status) {
-                        backup::take("arabic");
+                        let _ = saves::Store::new().keep("arabic");
                     }
                     arabic::run(game.clone(), action, self.arabic.clone(), ctx.clone());
                 }
@@ -2919,6 +3005,8 @@ impl App {
             .show(ctx, |ui| {
                 ui.painter().rect_filled(ui.max_rect().expand(12.0), 16.0, Color32::from_rgb(28, 20, 39));
                 ui.set_min_height(ui.available_height());
+                // Eleven lines, lower in a low window so that all of them have their place.
+                let tall = ((ui.available_height() - 78.0) / 11.0 - 3.0).clamp(28.0, 40.0);
                 let align = if l == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
                 let go = |app: &mut Self, page: Page| {
                     if page == Page::Game && !running {
@@ -2932,15 +3020,15 @@ impl App {
                         ui.spacing_mut().item_spacing.y = 3.0;
                         ui.separator();
                         ui.add_space(4.0);
-                        if nav_item(ui, matches!(self.page, Page::Advanced | Page::Setup), Icon::Gear, tr(&l, "Settings", "الإعدادات")).clicked() {
+                        if nav_item(ui, tall, matches!(self.page, Page::Advanced | Page::Setup), Icon::Gear, tr(&l, "Settings", "الإعدادات")).clicked() {
                             go(self, Page::Advanced);
                         }
-                        if nav_item(ui, self.page == Page::Diagnostics, Icon::Pulse, tr(&l, "Diagnostics", "التشخيص")).clicked() {
+                        if nav_item(ui, tall, self.page == Page::Diagnostics, Icon::Pulse, tr(&l, "Diagnostics", "التشخيص")).clicked() {
                             go(self, Page::Diagnostics);
                         }
-                        self.update_box(ui, running);
+                        self.update_box(ui, tall, running);
                         let other = if l == "ar" { "English".to_owned() } else { tr("ar", "", "العربية") };
-                        if nav_item(ui, false, Icon::Letters, other).clicked() {
+                        if nav_item(ui, tall, false, Icon::Letters, other).clicked() {
                             self.s.lang = if l == "ar" { "en".into() } else { "ar".into() };
                         }
                     });
@@ -2963,8 +3051,9 @@ impl App {
                         (Page::Mods, Icon::Puzzle, "Mods", "المودات"),
                         (Page::Cheats, Icon::Bolt, "Cheats", "الغش"),
                         (Page::Online, Icon::People, "Online", "الأونلاين"),
+                        (Page::Saves, Icon::Save, "Saves", "التخزين"),
                     ] {
-                        if nav_item(ui, self.page == page, icon, tr(&l, en, ar)).clicked() {
+                        if nav_item(ui, tall, self.page == page, icon, tr(&l, en, ar)).clicked() {
                             go(self, page);
                         }
                     }
@@ -2989,7 +3078,7 @@ impl App {
     }
 
     /// The sidebar's update box: check GitHub, get and put the new release, start it.
-    fn update_box(&mut self, ui: &mut egui::Ui, running: bool) {
+    fn update_box(&mut self, ui: &mut egui::Ui, tall: f32, running: bool) {
         let l = self.s.lang.clone();
         let state = self.update.lock().unwrap().clone();
         let small = |ui: &mut egui::Ui, text: String| {
@@ -3002,7 +3091,7 @@ impl App {
                 if running {
                     small(ui, tr(&l, "Close the game first.", "أغلق اللعبة أولًا."));
                 }
-                if nav_item(ui, false, Icon::Download, tr(&l, "Update", "تحديث")).clicked() && !running {
+                if nav_item(ui, tall, false, Icon::Download, tr(&l, "Update", "تحديث")).clicked() && !running {
                     update::start_install(&self.update, f.clone());
                 }
             }
@@ -3013,13 +3102,13 @@ impl App {
             update::State::Installing => small(ui, tr(&l, "Installing the update...", "جارٍ تثبيت التحديث...")),
             update::State::Ready => {
                 small(ui, tr(&l, "Update installed. Restart Sunline to use it.", "تم تثبيت التحديث. أعد تشغيل Sunline لاستخدامه."));
-                if nav_item(ui, false, Icon::Refresh, tr(&l, "Restart now", "أعد التشغيل الآن")).clicked() {
+                if nav_item(ui, tall, false, Icon::Refresh, tr(&l, "Restart now", "أعد التشغيل الآن")).clicked() {
                     update::restart();
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
             update::State::Idle | update::State::Latest(_) | update::State::Failed(_) => {
-                if nav_item(ui, false, Icon::Refresh, tr(&l, "Check for updates", "التحديثات")).clicked() {
+                if nav_item(ui, tall, false, Icon::Refresh, tr(&l, "Check for updates", "التحديثات")).clicked() {
                     update::start_check(&self.update);
                 }
                 match &state {
@@ -3080,50 +3169,11 @@ impl App {
         });
     }
 
-    fn backups_card(&mut self, ui: &mut egui::Ui) {
-        let l = self.s.lang.clone();
-        card(ui, &tr(&l, "Save backups", "النسخ الاحتياطية للحفظ"), |ui| {
-            ui.label(tr(&l, "Both engines' saves are copied before a build, an engine switch and a translation change. The last 10 are kept in the backups folder.", "تُنسخ ملفات الحفظ للمحركين قبل البناء وتبديل المحرك وتغيير التعريب، ويُحتفظ بآخر 10 نسخ في مجلد backups."));
-            row(ui, &l, |ui| {
-                if ui.button(tr(&l, "Back up now", "انسخ الآن")).clicked() {
-                    self.backup_msg = match backup::take("manual") {
-                        Some(_) => tr(&l, "Backed up.", "تم النسخ."),
-                        None => tr(&l, "No saves found yet.", "لا توجد ملفات حفظ بعد."),
-                    };
-                }
-                if ui.button(tr(&l, "Open the folder", "افتح المجلد")).clicked() {
-                    let dir = backup::root();
-                    let _ = std::fs::create_dir_all(&dir);
-                    let _ = Command::new("explorer").arg(dir).spawn();
-                }
-            });
-            let mut restore = None;
-            for b in backup::list() {
-                let name = b.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                row(ui, &l, |ui| {
-                    if ui.small_button(tr(&l, "Restore", "استرجاع")).clicked() {
-                        restore = Some(b.clone());
-                    }
-                    ui.label(name);
-                });
-            }
-            if let Some(b) = restore {
-                self.backup_msg = match backup::restore(&b) {
-                    Ok(()) => tr(&l, "Restored. What was there before is in a new backup.", "تم الاسترجاع، وحُفظ ما كان موجودًا قبله في نسخة جديدة."),
-                    Err(e) => format!("{}: {e}", tr(&l, "Restore failed", "تعذّر الاسترجاع")),
-                };
-            }
-            if !self.backup_msg.is_empty() {
-                ui.label(RichText::new(&self.backup_msg).color(Color32::LIGHT_GREEN));
-            }
-        });
-    }
-
     /// The last session of each engine side by side, so the two can be compared.
     fn sessions_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
         let logs = Path::new(&self.s.logs_dir);
-        for (i, name) in ["vodka-run.log", "cnf-run.log", "nvidia-run.log"].iter().enumerate() {
+        for (i, name) in ["engine-run.log", "cnf-run.log", "nvidia-run.log"].iter().enumerate() {
             let path = logs.join(name);
             let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
             if modified != self.sessions[i].0 {
@@ -3182,15 +3232,15 @@ impl App {
         let l = self.s.lang.clone();
         let ready = self.s.ready_to_play();
         let was = self.s.build;
-        // Each engine with its standing: Vodka gives the most frames, CNF is the most tested, Darner is the first one.
+        // Each engine with its standing: the engine gives the most frames, CNF is the most tested, Darner is the first one.
         // Darner and CNF are out of Sunline while their sources are offline (kept in "OLD ENGINE");
         // to bring one back, put its line back here:
         //   (Build::Cnf, "cnf", "Sunline CNF Engine  ·  Stable"),
         //   (Build::Nvidia, "darner", "Sunline Darner Engine  ·  Old"),
-        let engines = [(Build::Vodka2, "vodka", "Sunline Engine 4.0")];
-        // On a Radeon only Vodka 2.0 plays: an engine chosen before falls back to it.
+        let engines = [(Build::Sunline, "vodka", "Sunline Engine 4.0")];
+        // On a Radeon only the engine plays: an engine chosen before falls back to it.
         if !self.s.engine_on_this_card(self.s.build) {
-            self.s.build = Build::Vodka2;
+            self.s.build = Build::Sunline;
         }
         if self.shader_sizes.as_ref().is_none_or(|s| s.len() != engines.len()) {
             self.shader_sizes = Some(engines.iter().map(|(_, e, _)| shaders::size_mb(&shaders::dir(e))).collect());
@@ -3203,19 +3253,14 @@ impl App {
         let below = if running || (ready && wrong == 0) { 112.0 } else { 290.0 };
         let height = (ui.available_height() - below).clamp(260.0, 620.0);
         let (hero, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover());
-        if self.sunset.is_none() {
-            if let Ok(img) = image::load_from_memory(include_bytes!("../assets/hero.jpg")) {
-                let img = img.to_rgba8();
-                let pixels = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
-                self.sunset = Some(ui.ctx().load_texture("sunset", pixels, egui::TextureOptions::LINEAR));
-            }
-        }
-        if let Some(t) = self.bg.as_ref().or(self.sunset.as_ref()) {
+        let sunset = picture(ui.ctx(), "sunset", include_bytes!("../assets/hero.jpg"));
+        {
+            let t = self.bg.as_ref().unwrap_or(&sunset);
             let ts = t.size_vec2();
             let scale = (hero.width() / ts.x).max(hero.height() / ts.y);
             let seen = egui::vec2(hero.width() / (ts.x * scale), hero.height() / (ts.y * scale));
             // The sunset is kept from its left side, where the palms and the sun are.
-            let ours = self.sunset.as_ref().is_some_and(|s| s.id() == t.id());
+            let ours = sunset.id() == t.id();
             let uv = egui::Rect::from_center_size(egui::pos2(if ours { seen.x / 2.0 } else { 0.5 }, 0.5), seen);
             egui::Image::new((t.id(), hero.size())).uv(uv).rounding(16.0).paint_at(ui, hero);
         }
@@ -3230,7 +3275,7 @@ impl App {
         shade.add_triangle(0, 1, 2);
         shade.add_triangle(0, 2, 3);
         ui.painter().add(egui::Shape::mesh(shade));
-        let mut words = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(egui::pos2(hero.left() + 28.0, hero.bottom() - 178.0), egui::pos2(hero.right() - 28.0, hero.bottom()))).layout(egui::Layout::top_down(align)));
+        let mut words = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(egui::pos2(hero.left() + 28.0, hero.bottom() - 190.0), egui::pos2(hero.right() - 28.0, hero.bottom()))).layout(egui::Layout::top_down(align)));
         {
             let ui = &mut words;
             let (status, tint) = if running {
@@ -3267,6 +3312,9 @@ impl App {
                     self.page = Page::Game;
                 }
             });
+            if !running {
+                self.saves_line(ui);
+            }
         }
         ui.add_space(14.0);
         if !ready && !running {
@@ -3329,7 +3377,7 @@ impl App {
             }
         });
         if self.s.build != was {
-            backup::take("engine");
+            let _ = saves::Store::new().keep("engine");
             self.shader_delete = None;
         }
     }
@@ -3399,7 +3447,7 @@ impl App {
         let l = self.s.lang.clone();
         let logs = Path::new(&self.s.logs_dir);
         let names = ["Sunline Engine 4.0", "Sunline CNF Engine", "Sunline Darner Engine"];
-        let newest = ["vodka-run.log", "cnf-run.log", "nvidia-run.log"]
+        let newest = ["engine-run.log", "cnf-run.log", "nvidia-run.log"]
             .iter()
             .enumerate()
             .filter_map(|(i, f)| std::fs::metadata(logs.join(f)).and_then(|m| m.modified()).ok().map(|t| (t, i)))
@@ -3414,7 +3462,7 @@ impl App {
                 return;
             };
             if self.sessions[i].0 != Some(when) {
-                self.sessions[i] = (Some(when), summary::read(&logs.join(["vodka-run.log", "cnf-run.log", "nvidia-run.log"][i])));
+                self.sessions[i] = (Some(when), summary::read(&logs.join(["engine-run.log", "cnf-run.log", "nvidia-run.log"][i])));
             }
             let ago = when.elapsed().map(|d| d.as_secs()).unwrap_or(0);
             let ago = if ago < 3600 {
@@ -3458,11 +3506,11 @@ impl App {
     /// put back after. The window is closed when the last one is saved.
     fn take_shots(&mut self, ctx: &egui::Context) {
         let Some(mut shots) = self.shots.take() else { return };
-        const PAGES: [(&str, Page, bool, usize); 10] = [
+        const PAGES: [(&str, Page, bool, usize); 11] = [
             ("home", Page::Home, false, 0), ("graphics-quick", Page::Game, false, 0), ("graphics-all", Page::Game, true, 0),
             ("arabic", Page::Arabic, false, 0), ("settings-files", Page::Advanced, false, 3), ("settings-engine", Page::Advanced, false, 0),
             ("settings-graphics", Page::Advanced, false, 2), ("settings-fixes", Page::Advanced, false, 1), ("diagnostics", Page::Diagnostics, false, 0),
-            ("setup", Page::Setup, false, 0),
+            ("setup", Page::Setup, false, 0), ("saves", Page::Saves, false, 0),
         ];
         if shots.lang.is_empty() {
             shots.lang = self.s.lang.clone();
@@ -3601,6 +3649,8 @@ fn tr(lang: &str, en: &str, ar: &str) -> String {
                     ']' => '[',
                     '{' => '}',
                     '}' => '{',
+                    '«' => '»',
+                    '»' => '«',
                     _ => c,
                 }));
             } else {
@@ -3642,7 +3692,7 @@ fn exe_there(exe: &str) -> bool {
 }
 
 /// What the game needs beside its EXE: its package's config and its 12 archives. Without them
-/// the engines stop at the start (Darner says so; CNF and Vodka see title 00000000 and the game
+/// the engines stop at the start (Darner says so; CNF and the engine see title 00000000 and the game
 /// stops itself, 0x80000003).
 const GAME_FILES: [&str; 13] = [
     "MicrosoftGame.config", "anim.rpf", "appdata0.rpf", "audio.rpf", "common.rpf", "data.rpf", "levels.rpf",
@@ -3832,6 +3882,24 @@ enum Icon {
     Bulb,
     Drop,
     Keyboard,
+    Save,
+    Bottle,
+    Cactus,
+    Sunset,
+    Link,
+}
+
+/// A picture that is in Sunline itself, read once.
+fn picture(ctx: &egui::Context, name: &'static str, bytes: &[u8]) -> egui::TextureHandle {
+    let id = egui::Id::new(("picture", name));
+    if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
+        return t;
+    }
+    let img = image::load_from_memory(bytes).map(|i| i.to_rgba8()).unwrap_or_else(|_| image::RgbaImage::new(1, 1));
+    let pixels = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+    let t = ctx.load_texture(name, pixels, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, t.clone()));
+    t
 }
 
 fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
@@ -3972,6 +4040,37 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
             }
             line(&[(-4.0, 2.4), (4.0, 2.4)], false);
         }
+        Icon::Save => {
+            line(&[(-7.5, -7.5), (4.5, -7.5), (7.5, -4.5), (7.5, 7.5), (-7.5, 7.5)], true);
+            line(&[(-3.6, -7.5), (-3.6, -3.4), (2.6, -3.4), (2.6, -7.5)], false);
+            line(&[(-4.2, 7.5), (-4.2, 1.4), (4.2, 1.4), (4.2, 7.5)], false);
+        }
+        Icon::Bottle => {
+            line(&[(-1.9, -8.5), (1.9, -8.5), (1.9, -4.0), (4.4, -0.8), (4.4, 8.5), (-4.4, 8.5), (-4.4, -0.8), (-1.9, -4.0)], true);
+            line(&[(-4.4, 1.6), (4.4, 1.6)], false);
+            line(&[(-4.4, 5.4), (4.4, 5.4)], false);
+        }
+        Icon::Cactus => {
+            line(&[(-2.2, 8.0), (-2.2, -5.8)], false);
+            arc(0.0, -5.8, 2.2, 180.0, 360.0);
+            line(&[(2.2, -5.8), (2.2, 8.0)], false);
+            line(&[(-2.2, 2.6), (-6.6, 2.6), (-6.6, -2.2)], false);
+            line(&[(2.2, 0.4), (6.6, 0.4), (6.6, -4.2)], false);
+            line(&[(-6.0, 8.2), (6.0, 8.2)], false);
+        }
+        Icon::Sunset => {
+            arc(0.0, 3.0, 5.6, 180.0, 360.0);
+            line(&[(-9.0, 3.0), (9.0, 3.0)], false);
+            line(&[(-6.0, 6.4), (6.0, 6.4)], false);
+            for (a, b) in [((0.0, -8.6), (0.0, -6.0)), ((-7.6, -5.4), (-5.9, -3.6)), ((7.6, -5.4), (5.9, -3.6))] {
+                line(&[a, b], false);
+            }
+        }
+        Icon::Link => {
+            line(&[(-2.4, 2.4), (2.4, -2.4)], false);
+            arc(4.0, -4.0, 3.9, -150.0, 60.0);
+            arc(-4.0, 4.0, 3.9, 30.0, 240.0);
+        }
         Icon::Chip => {
             p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(11.0, 11.0)), 2.0, s);
             p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(4.5, 4.5)), 1.0, s);
@@ -3985,9 +4084,9 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
 }
 
 /// A line of the side menu: its drawing on the reading side, then its name.
-fn nav_item(ui: &mut egui::Ui, selected: bool, icon: Icon, text: String) -> egui::Response {
+fn nav_item(ui: &mut egui::Ui, tall: f32, selected: bool, icon: Icon, text: String) -> egui::Response {
     let rtl = ui.layout().horizontal_align() == egui::Align::RIGHT;
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), tall), egui::Sense::click());
     let fill = if selected { SUNSET_SELECTED } else if response.hovered() { Color32::from_rgb(38, 27, 53) } else { Color32::TRANSPARENT };
     ui.painter().rect_filled(rect, 10.0, fill);
     let color = if selected { TEXT } else { Color32::from_rgb(190, 179, 205) };
@@ -4866,6 +4965,7 @@ impl eframe::App for App {
         self.load_bg(ctx);
         self.take_shots(ctx);
         self.watch_files(ctx);
+        self.saves_question(ctx);
         let running = self.progress.lock().unwrap().running;
         // Discord: shown from the game's start (after the shaders) to its end.
         let playing = running && self.progress.lock().unwrap().game_started;
@@ -5029,6 +5129,8 @@ impl eframe::App for App {
                 self.cheats_card(ui, running);
             } else if self.page == Page::Online {
                 self.online_card(ui, running, ctx);
+            } else if self.page == Page::Saves {
+                self.saves_page(ui, running);
             } else {
             {
                 let lang = self.s.lang.clone();
@@ -5040,7 +5142,6 @@ impl eframe::App for App {
                                 self.start("all", ctx.clone());
                             }
                         }); }
-                        self.backups_card(ui);
                         self.shaders_card(ui);
                         card(ui, &tr(&lang, "Discord", "ديسكورد"), |ui| {
                             row(ui, &lang, |ui| {
@@ -5100,7 +5201,7 @@ impl eframe::App for App {
                             ui.add_space(8.0);
                             for patch in PATCHES {
                                 let name = tr(&lang, patch.en, patch.ar);
-                                let support = game_settings::on_engine(build == Build::Nvidia, build.is_vodka(), patch.key);
+                                let support = game_settings::on_engine(build == Build::Nvidia, build.is_sunline(), patch.key);
                                 match support {
                                     game_settings::Support::BuiltIn => {
                                         let line = ui.label(RichText::new(format!("✔ {name} · {}", tr(&lang, "built in", "مدمج"))).strong()).rect;
@@ -5432,6 +5533,17 @@ mod hint_tests {
         assert_eq!(press("en", SIZES, 580.0), Some("c"));
         assert_eq!(press("ar", SIZES, 20.0), Some("c"));
         assert_eq!(press("en", SWITCH, 580.0), Some("off"));
+    }
+
+    /// The file of every Sunline before build 30 reads whole and is written with the same names.
+    #[test]
+    fn the_settings_file_keeps_its_names() {
+        let old = r#"{"build":"Vodka2","vodka_repo":"C:\\S\\Vodka","vodka_game":{"rt":"off"},"profiles":{"mine":{"game":{},"cnf":{},"vodka":{"rt":"on"}}}}"#;
+        let s = settings_from(old);
+        assert!(s.engine_game["rt"] == "off" && s.profiles["mine"].engine["rt"] == "on" && s.engine_dir().ends_with("Vodka2"));
+        assert_eq!(settings_from(r#"{"build":"Vodka"}"#).build, Build::Sunline);
+        let (new, old): (serde_json::Value, serde_json::Value) = (serde_json::to_value(&s).unwrap(), serde_json::from_str(old).unwrap());
+        assert!(old.as_object().unwrap().iter().all(|(k, v)| new[k] == *v));
     }
 
     /// The mark sits beside the title, takes no room, and opens its text only while it is pointed at, on a locked card too.

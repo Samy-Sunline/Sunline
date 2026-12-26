@@ -291,15 +291,21 @@ pub fn add(file: &Path) -> std::io::Result<String> {
 
 /// Removes an added mod: its folder goes into Sunline's "old files" (nothing is deleted).
 pub fn remove(id: &str) -> std::io::Result<()> {
-    let old = home().parent().map(|d| d.join("old files").join("mods")).unwrap_or_else(|| PathBuf::from("old files"));
+    to_old_files(&home().join(id), "mods")
+}
+
+/// Moves a folder of Sunline's into its "old files", under `kind`, beside any earlier one of that name.
+pub(crate) fn to_old_files(from: &Path, kind: &str) -> std::io::Result<()> {
+    let id = from.file_name().unwrap_or_default().to_string_lossy();
+    let old = home().parent().map(|d| d.join("old files").join(kind)).unwrap_or_else(|| PathBuf::from("old files"));
     std::fs::create_dir_all(&old)?;
-    let mut to = old.join(id);
+    let mut to = old.join(&*id);
     let mut n = 2;
     while to.exists() {
         to = old.join(format!("{id} ({n})"));
         n += 1;
     }
-    std::fs::rename(home().join(id), to)
+    std::fs::rename(from, to)
 }
 
 /// Whether a mod is loaded this time: on, or Protagonist Swap after it was used (it is loaded

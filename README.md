@@ -37,7 +37,8 @@ in Arabic and English, on **Sunline Engine 4.0**
 | **Online** | Host, join a friend, or enter a public server. A Steam code needs no open port |
 | **Mods** | Play as another character, a speedometer, a wider or narrower camera, and mods of your own |
 | **Cheats** | Ready sets and single switches, in the story and online |
-| **Care** | Checks and repairs the game's files from your own copy, and backs up your saves |
+| **Saves** | Play on with your saves from another launcher on your PC, and go back to an earlier time |
+| **Care** | Checks the game's files and repairs them from your own copy |
 
 <div align="center">
 <img src="docs/images/graphics-en.png" width="410" alt="The Graphics page"> <img src="docs/images/online-en.png" width="410" alt="The Online page">
@@ -163,7 +164,8 @@ endorsed by NVIDIA, AMD, Microsoft or the game's publisher.
 | **الأونلاين** | استضف، أو انضم إلى صديقك، أو ادخل سيرفرًا عامًا. كود Steam لا يحتاج إلى فتح منفذ |
 | **المودات** | تبديل الشخصية، وعدّاد السرعة، واتساع الكاميرا، ومودات من عندك |
 | **الغش** | أوضاع جاهزة ومفاتيح منفصلة، في القصة والأونلاين |
-| **الحماية** | يفحص ملفات اللعبة ويصلحها من نسختك، ويأخذ نسخًا احتياطية من حفظك |
+| **التخزين** | أكمل اللعب بحفظك من مشغّل آخر في جهازك، وارجع إلى وقت سابق متى أردت |
+| **الحماية** | يفحص ملفات اللعبة ويصلحها من نسختك |
 
 <div align="center">
 <img src="docs/images/graphics-ar.png" width="410" alt="صفحة الرسوم والأداء"> <img src="docs/images/arabic-ar.png" width="410" alt="صفحة التعريب">

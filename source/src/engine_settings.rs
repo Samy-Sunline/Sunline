@@ -1,9 +1,9 @@
-//! Vodka's in-game menu (F10), as its larp-game settings.rs has them (v0.7.0): the same
-//! pages as CNF's, with its own keys and values. Generated from Vodka's source.
+//! The engine's in-game menu (F10), as its larp-game settings.rs has them (v0.7.0): the same
+//! pages as CNF's, with its own keys and values. Generated from the engine's source.
 
 use crate::cnf_settings::CnfItem;
 
-pub const VODKA_ITEMS: &[CnfItem] = &[
+pub const ENGINE_ITEMS: &[CnfItem] = &[
     CnfItem { key: "resolution", section: 0, en: "Resolution", ar: "دقة الشاشة",
         desc_en: "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).", desc_ar: "حجم الصورة التي تخرجها اللعبة: نافذتها وكل ما يُبنى على حجمها. يُطبَّق في التشغيل التالي.",
         values: &[("default", "Original", "الأصلي"), ("3840x2400", "3840x2400", "3840x2400"), ("3840x2160", "3840x2160", "3840x2160"), ("2560x1600", "2560x1600", "2560x1600"), ("2560x1440", "2560x1440", "2560x1440"), ("1920x1200", "1920x1200", "1920x1200"), ("1920x1080", "1920x1080", "1920x1080"), ("1680x1050", "1680x1050", "1680x1050"), ("1664x936", "1664x936", "1664x936"), ("1280x800", "1280x800", "1280x800"), ("1280x720", "1280x720", "1280x720")] },
