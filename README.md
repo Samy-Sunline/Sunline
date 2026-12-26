@@ -1,169 +1,214 @@
+<div align="center">
+
+<img src="docs/images/icon.png" width="96" alt="">
+
 # Sunline
 
-A simple Windows launcher for running your own Xbox Series copy of the game on PC, on **Sunline Engine 4.0**
-(built from Vodka, with our patch).
-**Download → choose your game folder → PLAY.**
+**A Windows launcher that plays your own Xbox Series copy of the game on PC**<br>
+in Arabic and English, on **Sunline Engine 4.0**
 
-> ⚠️ Experimental. No game files are included: you need your own legally obtained copy of the game
-> (Xbox Series 1.0.2.1). Sunline downloads nothing by itself; the only exception is the optional Arabic
-> translation, taken from that project's own releases.
+**[Download](../../releases/latest)** · **[What's new](RELEASE-NOTES.md)** · **[بالعربية](#بالعربية)**
 
-## How to play
-1. Download `Sunline-v3.0-bN.zip` from **[Releases](../../releases/latest)** and extract it anywhere (an SSD is best).
-2. Open `Sunline.exe`: the first-time setup asks for your game folder and graphics card (found by itself).
-3. On **Graphics**, pick a preset. Press **Play**.
+<img src="docs/images/home-en.png" width="820" alt="Sunline's home page">
 
-**Updating:** press **Check for updates** in Sunline. Settings and saves stay.
+</div>
 
-The engine comes built in the zip. Its first start prepares its shaders before the game window
-appears (a progress bar and a turning tyre show it is working); later starts are quick. If Windows SmartScreen
-warns about the app, click **More info → Run anyway** (it isn't signed).
+<br>
 
-## The engines
-| Engine | Based on | In-game menu | Notes |
-|---|---|---|---|
-| Sunline Engine 4.0 (NVIDIA, and AMD Radeon: experimental) | Vodka Continued 1.1.0-beta.2 + `patches/vodka2-ours.patch` (v3a), with AMD's FSR | F10 | the most frames so far |
+> ⚠️ **Experimental.** No game files are included. You need your own legally obtained copy (Xbox Series 1.0.2.1).
 
-Darner and CNF are out of Sunline for now: their sources are offline. Their setup scripts and patches are kept in
-`old-engines\`, to bring them back if they return.
+## Start playing
 
-Each engine keeps its saves and shader cache in its own folder under `%LOCALAPPDATA%` (`vodka`, `larp`,
-`darner`). The first start of a new engine copies the saves of another one, so you continue where you were.
-Inside the engines' own menus they are named Sunline; their licences and credits are below.
+1. Download `Sunline-v3.0-bN.zip` from **[Releases](../../releases/latest)** and extract it anywhere. An SSD is best.
+2. Open `Sunline.exe` and choose your game folder. Your graphics card is found by itself.
+3. Pick a preset on **Graphics** and press **Play**.
 
-## Graphics and performance
-- **Presets** at the top of the page set every option of every engine's menu at once: the one recommended for
-  your PC (by its card memory and RAM), **Series S**, **Series X**, **Performance** and **High quality**.
-  Frame generation is on in all of them. The **Ray tracing / RTX** switch beside them is turned off by Series S
-  and on by the others; you can change it yourself.
-- **Quick** shows the main options (resolution, upscaler and its mode, frame generation); **All settings**
-  shows every section of the engine's menu, one under the other.
-- Saved profiles of your own are in **Settings → Graphics**.
+- **The first start** prepares the shaders before the game window appears, with a progress bar. Later starts are quick.
+- **To update,** press **Check for updates** in Sunline. Your settings and saves stay.
+- **If Windows SmartScreen warns you,** click **More info → Run anyway**. The app is not signed.
 
-**VSync** (a switch on the same page): in Sunline Engine 4.0 the screen's refresh paces the frames; in Darner each frame waits
-for the refresh (no tearing); CNF has none.
+## What it does
 
-## Fixes
-**Settings → Fixes** lists each of our fixes with an on/off switch, marked when an engine does not support it:
-RAM drain, shaders before the game, the Arabic game executable recognised, and the engine fixes.
+| | What you get |
+|---|---|
+| **Graphics** | Presets for Performance, Series S, Series X and High quality. DLSS, FSR, frame generation, ray tracing and DLSS 5, and every engine setting with a search |
+| **In the game** | The settings menu and the performance panel, in Arabic or English |
+| **Arabic** | The full Arabic translation. Saudi or Egyptian dialect if you like (adults only) |
+| **Online** | Host, join a friend, or enter a public server. A Steam code needs no open port |
+| **Mods** | Play as another character, a speedometer, a wider or narrower camera, and mods of your own |
+| **Cheats** | Ready sets and single switches, in the story and online |
+| **Care** | Checks and repairs the game's files from your own copy, and backs up your saves |
 
-## Arabic translation
-The **Arabic translation** page installs Kindiboy's full Arabic translation (enmaworld.com): the installer is taken
-from the project's own releases and checked against its published checksum; the translated videos (1.2 GB) are
-optional. Menus all in Arabic, or in English with dialogue and phone in Arabic. With the translation in, an engine
-with no game settings saved yet starts with Arabic chosen, dialogue subtitles on and speaker names shown (a switch
-on the same page). The engine runs the translated game.
+<div align="center">
+<img src="docs/images/graphics-en.png" width="410" alt="The Graphics page"> <img src="docs/images/online-en.png" width="410" alt="The Online page">
+</div>
 
-A dialect in its place, if you like (adults only): **Saudi**, by DVR Launcher, or **Egyptian**, by ERROR404. Sunline downloads it
-from its author's own release, checks it, and puts it in with the game at Play; the game folder is not changed.
+### Keys in the game
 
-## Online
-The **Cheats** page (under Mods) puts Kerosene into the game (its menu: F4) and turns on, at each start, the cheats
-picked there: never dies, infinite fuel and ammo, no police, money that never goes down. They work online too.
-
-Hosting also gives a **Steam code**: friends type it in Join and play through Steam's relays, with no port to open
-(Steam open and signed in for everyone).
-
-The Online page's **Public servers** tab lists the servers open now on VI:MP's public list and joins one in a click,
-with no port to open.
-
-The **Online** page plays with friends (Sunline online, built from the source of VI:MP, the GTA VI multiplayer). One of you
-hosts: Sunline starts the server hidden on that PC while it is open, asks the router to open port 7788 (UPnP) and
-shows the address to send. The others type that address and press **Join and play**. The game plays through Vodka
-2.0 in free roam, on a copy of the saves (the story saves do not change). A password is optional. When the router
-does not open the port by itself (UPnP off, or an internet provider that shares one address between homes), Sunline
-says so: then a friend hosts, or friends on the same Wi-Fi join at the PC's home address. The first time, Windows
-asks whether sunline-server may use the network: choose Allow.
-
-## Diagnostics
-The **Diagnostics** page shows whether the game folder, its executable, the card and the engine are ready, the last
-start (engine, when it ended, how long you played, how it ended), each engine's last session side by side, and the
-logs. Shaders can be deleted per engine from **Home** or **Settings → Files**.
+| Key | What it opens |
+|---|---|
+| **F10** | Graphics and controller settings |
+| **F9** | Performance panel |
+| **F7** | First person |
+| **F5** | Character menu, with Protagonist Swap on |
+| **F4** | Cheats menu, with the Cheats page on |
 
 ## Requirements
-- Windows 10 (19045) or Windows 11, 64-bit, a CPU with AVX2
-- NVIDIA GeForce RTX recommended (DLSS); frame generation on RTX 40/50, or on RTX 20/30 through MFG Unlocker
-- 32 GB RAM, a Windows paging file of 16-48 GB on an SSD
-- NVIDIA Control Panel → Manage 3D Settings → **Shader Cache Size → Unlimited**
 
-## What's in the folder
+- Windows 10 (19045) or Windows 11, 64-bit, and a CPU with AVX2
+- An NVIDIA GeForce RTX card is recommended. AMD Radeon works too, still experimental
+- 32 GB of RAM, and a Windows page file of 16 to 48 GB on an SSD
+- NVIDIA Control Panel → Manage 3D Settings → **Shader Cache Size → Unlimited**
+- For DLSS 5: an RTX card and NVIDIA driver 610.88 or newer
+
+Frame generation works by itself on RTX 40 and 50, and through MFG Unlocker on RTX 20 and 30. FSR's works on any card.
+
+<details>
+<summary><b>Playing online</b></summary>
+
+- **With a Steam code:** the host sends the code, and friends type it in **Join**. Steam must be open and signed in for everyone.
+- **With an address:** Sunline asks the host's router to open port 7788 by itself (UPnP) and shows the address to send.
+- **Public servers:** the list of servers open now. One click joins.
+- Everyone needs the same version of Sunline. The first time, Windows asks about the network: choose **Allow**.
+- The game plays on a copy of your saves. Your story saves never change.
+
+</details>
+
+<details>
+<summary><b>What Sunline downloads, and what it changes</b></summary>
+
+Sunline downloads only what you choose: the Arabic translation and dialects, Mandy's voice, the DLSS 5 file, and its own
+updates. Each is checked before it is used.
+
+The game folder changes only when you ask: when you install the Arabic translation, which keeps the original files, or
+when you let Sunline repair a damaged file from your own copy.
+
+</details>
+
+<details>
+<summary><b>What's in the folder</b></summary>
+
 | Path | What it is |
 |---|---|
-| `mods\` | the mods for the Mods page (Protagonist Swap comes with Sunline; mods you add go here too) |
-| `online\` | the Online page: its server and client (built from VI:MP's source), the server's resources and licences |
-| `Sunline.exe` | the launcher |
-| `Vodka2\target\release\vodka.exe` | Sunline Engine 4.0: Vodka with our patch, its replacement shaders, Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS, AMD's FSR and SDL3 (PlayStation pads) |
-| `CNF\target\release\larp.exe` | CNF with our patch, the D3D12 runtime and NVIDIA's files |
-| `Darner\target\release\darner.exe` | Darner with our patch |
-| `Darner\target\release\D3D12\` | Microsoft's D3D12 runtime 1.614 (signed by Microsoft) and its licence |
-| `Darner\nvidia-sdk\` | NVIDIA Streamline, DLSS, DLSS Frame Generation and Reflex, with their licences |
-| `patches\`, `setup\` | our patches and the scripts that build each engine from source |
-| `logs\`, `launcher.json` | logs and your settings (made at the first start) |
+| `Sunline.exe` | The launcher |
+| `Vodka2\` | Sunline Engine 4.0, with Microsoft's D3D12, NVIDIA's DLSS and Streamline, AMD's FSR and SDL3 |
+| `mods\` | The mods of the Mods and Cheats pages |
+| `online\` | The online server and client |
+| `mandy-voice\`, `mfg-unlocker\` | Mandy's voice, and frame generation on older RTX cards |
+| `patches\`, `setup\` | Our engine patch and the scripts that build it |
+| `logs\`, `launcher.json` | Logs and your settings, made at the first start |
 
-Sunline never writes into the game folder (the Arabic translation's installer does, and keeps the originals).
+The engine's saves and shaders are in `%LOCALAPPDATA%\vodka`.
 
-## Building from source
-- Launcher: install Rust, then `source\build.bat`.
-- Engines (Git, Rust and the Visual Studio C++ build tools): `setup\setup-vodka2.bat <source zip>` unpacks the source of
-  Vodka Continued 1.1.0-beta.2 (checked by its SHA-256), applies our patch and builds it.
+</details>
 
-## License and credits
-GPL-3.0-or-later. Vodka by skuza-oss and its contributors, Vodka Continued by ClemEsBot1 and its contributors, CNF (larp) by gamingwithhomie and its contributors,
-Darner (formerly VIctory-NVIDIA) by its authors, VIctory-Hydra by ToLIManl (engine quality patches), Whiplash,
-foxhound, VIctory and its forks by their authors; each engine's licence is in its folder. The Arabic translation is
-Kindiboy's (enmaworld.com). Microsoft's D3D12 runtime, NVIDIA's Streamline / DLSS files, AMD's FSR and SDL3 are bundled unchanged with
-their licences and remain theirs (`THIRD-PARTY-NOTICES.txt`). NVIDIA, DLSS and Reflex are trademarks of NVIDIA
-Corporation; Sunline is not made or endorsed by NVIDIA, Microsoft or the game's publisher.
+<details>
+<summary><b>Building from source</b></summary>
+
+- **Launcher:** install Rust, then run `source\build.bat`.
+- **Engine:** needs Git, Rust and the Visual Studio C++ build tools. Put `vodka-continued-1.1.0-beta.2.zip` in a folder named
+  `Engine Source` and run `setup\setup-vodka2.bat`. It checks the source, applies `patches\vodka2-ours.patch` (v3a) and builds it.
+- **Mods:** each has its steps in `mods-source\<mod>\SUNLINE.md`.
+- `old-engines\` keeps the patches and scripts of engines Sunline no longer uses.
+
+</details>
+
+## Licence and credits
+
+Sunline is **GPL-3.0-or-later**. It stands on the work of others:
+
+- **Engine:** Vodka by skuza-oss and its contributors, and Vodka Continued by ClemEsBot1 and its contributors
+- **Earlier engines:** CNF (larp) by gamingwithhomie, Darner and VIctory by their authors, and VIctory-Hydra by ToLIManl
+- **Arabic translation:** Kindiboy (enmaworld.com). Dialects by DVR Launcher and ERROR404
+- **Online:** VI:MP
+- **Mods:** Kerosene and ViceHook, Protagonist Swap by Sweet-Victory, Better Speedometer by Pranav Yannam, Mandy's voice by JoJohanse, and MFG Unlocker by Michael Robles
+
+Every component, its version and its licence are in **[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)**. Sunline is not made or
+endorsed by NVIDIA, AMD, Microsoft or the game's publisher.
 
 ---
 
-## بالعربي
+<div dir="rtl">
 
-**Sunline** مشغّل بسيط لتشغيل نسختك من اللعبة (Xbox Series) على الكمبيوتر، ومحركه **Sunline Engine 4.0**.
-أُزيل محركا Darner وCNF مؤقتًا لأن مصدرهما لم يعد متاحًا، وحُفظت ملفاتهما في `old-engines\` لإعادتهما إن عادا.
+## بالعربية
 
-**طريقة اللعب:**
-1. حمّل `Sunline-v3.0-bN.zip` من صفحة **[Releases](../../releases/latest)** وفك الضغط في أي مكان (يفضّل على SSD).
-2. افتح `Sunline.exe`: إعداد أول تشغيل يطلب مجلد اللعبة وكرت الشاشة (يتعرّف عليه لحاله).
-3. من **الرسوم والأداء** اختر إعدادًا جاهزًا، واضغط **تشغيل**.
+**Sunline** مشغّل لنظام ويندوز يشغّل نسختك من اللعبة (Xbox Series) على الكمبيوتر، بالعربية والإنجليزية، على محرك **Sunline Engine 4.0**.
 
-**التحديث:** اضغط **التحديثات** داخل Sunline، وتبقى إعداداتك وحفظك كما هي.
+**[التحميل](../../releases/latest)** · **[الجديد في هذا الإصدار](RELEASE-NOTES.md)**
 
-المحرك يجي مبني داخل الملف. أول تشغيل يجهّز الشيدرز قبل ما تظهر نافذة اللعبة (فيه شريط تقدّم وكفر
-يلف يوضّح إن البرنامج شغّال)، والتشغيلات بعدها سريعة.
+<div align="center">
+<img src="docs/images/home-ar.png" width="820" alt="الصفحة الرئيسية في Sunline">
+</div>
 
-**المحرك:** Sunline Engine 4.0 (مبني على Vodka)، الأعلى في الإطارات، ويعمل على NVIDIA وAMD.
-كل محرك يحفظ ملفات الحفظ والشيدرز في مجلده داخل `%LOCALAPPDATA%`، وأول تشغيل لمحرك جديد ينسخ حفظ المحرك الثاني.
+<br>
 
-**الرسوم والأداء:** الإعدادات الجاهزة فوق الصفحة تضبط كل خيارات قوائم المحركات دفعة وحدة: الموصى به لجهازك،
-وSeries S، وSeries X، وأداء، وجودة عالية، وتوليد الإطارات شغّال فيها كلها. زر **تتبع الأشعة** يطفيه Series S
-وتشغّله البقية. «سريعة» فيها الخيارات الأساسية، و«كل الإعدادات» فيها كل أقسام قائمة المحرك.
+> ⚠️ **البرنامج تجريبي.** لا يحتوي على أي ملف من اللعبة، ويلزم أن تكون لديك نسختك القانونية (Xbox Series 1.0.2.1).
 
-**الإصلاحات:** في **الإعدادات ← الإصلاحات** كل إصلاح له مفتاح تشغيل وإيقاف، والمحرك اللي ما يدعمه مكتوب.
+### طريقة اللعب
 
-**التعريب:** صفحة **التعريب** تثبّت تعريب Kindiboy الكامل (enmaworld.com) من مصدر المشروع نفسه بعد التحقق منه،
-والفيديوهات المترجمة اختيارية. ومع التعريب، المحرك اللي ما عنده إعدادات محفوظة يبدأ بالعربي مع ترجمة الحوارات
-واسم المتحدث.
+1. حمّل `Sunline-v3.0-bN.zip` من صفحة **[الإصدارات](../../releases/latest)** وفك ضغطه في أي مكان، والأفضل على SSD.
+2. افتح `Sunline.exe` واختر مجلد اللعبة. يتعرّف Sunline على الكرت بنفسه.
+3. اختر وضعًا جاهزًا من **الرسوم والأداء** ثم اضغط **تشغيل**.
 
-**اللهجات (اختيارية، للكبار فقط):** بدل الفصحى تقدر تختار **السعودية** (من DVR Launcher) أو **المصرية** (من ERROR404)، وتنزل من صفحة صاحبها وتدخل كمود بدون تغيير ملفات اللعبة.
+- **أول تشغيل** يجهّز الشيدرز قبل ظهور نافذة اللعبة مع شريط تقدّم، والمرات التالية سريعة.
+- **للتحديث** اضغط **التحديثات** داخل Sunline، وتبقى إعداداتك وحفظك كما هي.
+- **إذا حذّرك ويندوز** فاضغط **مزيد من المعلومات ← التشغيل على أي حال**، لأن البرنامج غير موقّع.
 
-**الغش:** صفحة تحت المودات تضع Kerosene في اللعبة (قائمته: F4)، وتشغّل عند كل بداية ما تختاره: لا يموت، بنزين وذخيرة لا تنتهي، لا شرطة، وفلوس لا تنقص. ويعمل في الأونلاين أيضًا.
+### ماذا يقدّم
 
-**عبر Steam:** تعطيك الاستضافة أيضًا كود Steam، يكتبه أصدقاؤك في الانضمام ويلعبون عبر خوادم Steam الوسيطة بلا منفذ تفتحه (يلزم أن يكون Steam مفتوحًا ومسجّل الدخول عند الجميع).
+| القسم | ما يقدّمه |
+|---|---|
+| **الرسوم والأداء** | أوضاع جاهزة: أداء، وSeries S، وSeries X، وجودة عالية. وDLSS وFSR وتوليد الإطارات وتتبع الأشعة وDLSS 5، وكل إعدادات المحرك مع بحث |
+| **داخل اللعبة** | قائمة الإعدادات ولوحة الأداء بالعربية أو الإنجليزية |
+| **التعريب** | التعريب الكامل بالفصحى، أو اللهجة السعودية أو المصرية (للكبار فقط) |
+| **الأونلاين** | استضف، أو انضم إلى صديقك، أو ادخل سيرفرًا عامًا. كود Steam لا يحتاج إلى فتح منفذ |
+| **المودات** | تبديل الشخصية، وعدّاد السرعة، واتساع الكاميرا، ومودات من عندك |
+| **الغش** | أوضاع جاهزة ومفاتيح منفصلة، في القصة والأونلاين |
+| **الحماية** | يفحص ملفات اللعبة ويصلحها من نسختك، ويأخذ نسخًا احتياطية من حفظك |
 
-**سيرفرات عامة:** تبويب في صفحة أونلاين يعرض السيرفرات المفتوحة الآن في قائمة VI:MP العامة، وتدخل أحدها بضغطة، بلا منفذ تفتحه.
+<div align="center">
+<img src="docs/images/graphics-ar.png" width="410" alt="صفحة الرسوم والأداء"> <img src="docs/images/arabic-ar.png" width="410" alt="صفحة التعريب">
+<img src="docs/images/online-ar.png" width="410" alt="صفحة الأونلاين"> <img src="docs/images/mods-ar.png" width="410" alt="صفحة المودات">
+</div>
 
-**أونلاين:** صفحة **أونلاين** تلعب فيها مع ربعك (أونلاين Sunline، مبني من مصدر VI:MP لمود اللعب الجماعي). واحد يستضيف:
-Sunline يشغّل السيرفر مخفي على جهازه طول ما هو مفتوح، ويطلب من الراوتر يفتح المنفذ 7788 (UPnP)، ويعرض العنوان اللي
-ترسله لربعك. والباقي يكتبون العنوان ويضغطون **ادخل والعب**. اللعب يكون بوضع التجول الحر، وعلى نسخة
-من ملفات الحفظ (حفظ القصة ما يتغير). كلمة السر اختيارية. لو الراوتر ما فتح المنفذ (UPnP مطفي، أو مزود الإنترنت
-يعطي عنوان مشترك)، Sunline يقول لك: وقتها واحد من ربعك يستضيف، أو اللي على نفس الواي فاي يدخلون على عنوان جهازك
-في البيت. أول مرة، ويندوز يسألك إذا sunline-server يقدر يستخدم الشبكة: اختر السماح.
+### مفاتيح داخل اللعبة
 
-**التشخيص:** يعرض جاهزية مجلد اللعبة وملف التشغيل والكرت والمحرك، وآخر تشغيل ومدة اللعب ونتيجته، وآخر جلسة لكل
-محرك، والسجلات.
+| المفتاح | ما يفتحه |
+|---|---|
+| **F10** | إعدادات الرسوم ويد التحكم |
+| **F9** | لوحة الأداء |
+| **F7** | منظور الشخص الأول |
+| **F5** | قائمة الشخصيات، عند تفعيل «تبديل الشخصية» |
+| **F4** | قائمة الغش، عند تفعيل صفحة الغش |
 
-**مهم:** لوحة تحكم NVIDIA ← **Shader Cache Size** على **Unlimited**، و32 جيجا رام، وملف ترحيل 16 إلى 48 جيجا على SSD.
+### المتطلبات
 
-> ⚠️ البرنامج تجريبي. ما فيه أي ملفات من اللعبة، ولازم تكون عندك نسختك الخاصة. Sunline ما ينزّل أي شي، إلا
-> التعريب الاختياري من مصدره.
+- ويندوز 10 (19045) أو ويندوز 11، بنسخة 64 بت، ومعالج يدعم AVX2
+- يُفضّل كرت NVIDIA GeForce RTX. وتعمل كروت AMD Radeon أيضًا، ودعمها ما زال تجريبيًا
+- رام 32 غيغابايت، وملف ترحيل من 16 إلى 48 غيغابايت على SSD
+- لوحة تحكم NVIDIA ← ‏Manage 3D Settings ← اجعل **Shader Cache Size** على **Unlimited**
+- لخيار DLSS 5: كرت RTX وتعريف NVIDIA بالإصدار 610.88 أو أحدث
+
+<details>
+<summary><b>اللعب مع أصدقائك</b></summary>
+
+- **بكود Steam:** يرسل المستضيف الكود، ويكتبه الأصدقاء في **انضمام**. يلزم أن يكون Steam مفتوحًا ومسجّل الدخول عند الجميع.
+- **بالعنوان:** يطلب Sunline من راوتر المستضيف فتح المنفذ 7788 بنفسه (UPnP)، ويعرض العنوان الذي ترسله.
+- **سيرفرات عامة:** قائمة بالسيرفرات المفتوحة الآن، وتدخل أحدها بضغطة.
+- يلزم أن يكون إصدار Sunline نفسه عند الجميع. وفي أول مرة يسألك ويندوز عن الشبكة، فاختر **السماح**.
+- اللعب على نسخة من حفظك، ولا يتغيّر حفظ القصة.
+
+</details>
+
+<details>
+<summary><b>ما ينزّله Sunline وما يغيّره</b></summary>
+
+ينزّل Sunline ما تختاره فقط: التعريب واللهجات، وصوت ماندي، وملف DLSS 5، وتحديثاته. ويتحقق من كل ملف قبل استخدامه.
+
+ولا يتغيّر مجلد اللعبة إلا بطلبك: عند تثبيت التعريب، ويحتفظ بالملفات الأصلية، أو عند إصلاح ملف تالف من نسختك.
+
+</details>
+
+الحقوق والرخص في **[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)**، ورخصة Sunline هي GPL-3.0.
+
+</div>

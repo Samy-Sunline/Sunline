@@ -1,14 +1,12 @@
 Sunline bundles, unchanged, files that belong to others. They keep their own licences.
 
 1. Microsoft DirectX 12 Agility SDK runtime
-   Darner\target\release\D3D12\ and CNF\target\release\D3D12\: D3D12Core.dll 1.614 (signed by Microsoft)
-   Vodka\target\release\D3D12\: D3D12Core.dll 1.620.2 (signed by Microsoft), with LICENSE.txt and LICENSE-CODE.txt
+   Vodka2\target\release\D3D12\: D3D12Core.dll 1.620.2 (signed by Microsoft), with LICENSE.txt and LICENSE-CODE.txt
    From the NuGet package Microsoft.Direct3D.D3D12 (https://www.nuget.org/packages/Microsoft.Direct3D.D3D12),
    Microsoft's redistributable runtime for applications. Copyright Microsoft Corporation.
 
 2. NVIDIA Streamline, DLSS Super Resolution, DLSS Frame Generation, Reflex
-   Darner\nvidia-sdk\Streamline\bin\x64\*.dll and CNF\target\release\dlss\ (the same files)
-   Vodka\target\release\streamline\ (Streamline 2.14.16) and Vodka\target\release\dlss\ (DLSS 310.9.16)
+   Vodka2\target\release\streamline\ (Streamline 2.14.16) and Vodka2\target\release\dlss\ (DLSS 310.9.16)
    From NVIDIA's Streamline and DLSS releases (https://github.com/NVIDIA-RTX/Streamline, https://github.com/NVIDIA/DLSS).
    Their licences are in the same folders (license.txt and the *.license.txt files). Copyright NVIDIA Corporation.
    NVIDIA, DLSS and Reflex are trademarks of NVIDIA Corporation. Sunline is not made or endorsed by NVIDIA.
@@ -19,14 +17,17 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    LICENSE beside it. It embeds program data derived from Intel's XeSS SDK, which is Intel's work under Intel's
    licence terms, not the MIT License: NOTICE.md beside it. Not made or supported by NVIDIA or Intel.
 
-4. AMD FidelityFX SDK v2.4.0: FSR 3 frame generation (used on cards without DLSS frame generation)
-   Darner\amd-sdk\FidelityFX\bin\amd_fidelityfx_loader_dx12.dll and amd_fidelityfx_framegeneration_dx12.dll,
-   signed by AMD, from https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (tag v2.4.0, Kits/FidelityFX/signedbin).
-   AMD's licence, which allows redistribution in binary form, is beside them: amd-fidelityfx-license.md.
+4. AMD FidelityFX SDK v2.4.0: FSR upscaling and frame generation
+   Vodka2\target\release\fsr\: amd_fidelityfx_loader_dx12.dll, amd_fidelityfx_upscaler_dx12.dll and
+   amd_fidelityfx_framegeneration_dx12.dll, signed by AMD, from
+   https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (tag v2.4.0). AMD's licence, which allows redistribution
+   in binary form, is beside them: LICENSE.md.
    Copyright Advanced Micro Devices, Inc. AMD and FidelityFX are trademarks of AMD. Not made or endorsed by AMD.
 
-5. The engines: Vodka (skuza-oss) as continued in Vodka Continued 1.1.0-beta.2 (ClemEsBot1), CNF / larp (gamingwithhomie) and Darner, each GPL-3.0-or-later, built from
-   their source with our patches (patches\). Each engine's LICENSE is in its folder.
+5. Sunline Engine 4.0: Vodka (skuza-oss and its contributors) as continued in Vodka Continued 1.1.0-beta.2 (ClemEsBot1
+   and its contributors), GPL-3.0-or-later, built from its source with our patch (patches\vodka2-ours.patch). Its
+   LICENSE is in Vodka2\. Sunline's older engines, CNF / larp (gamingwithhomie) and Darner (GPL-3.0-or-later), are no
+   longer in the download; our patches for them are in the repository's old-engines\.
 
 6. Protagonist Swap (Sweet-Victory), GPL-3.0-or-later: mods\protagonist-swap\protagonist-swap.dll, built from
    https://github.com/Sweet-Victory/protagonist-swap-mod (alpha 2.5.1, commit 92f82f3) with the changes in
@@ -40,7 +41,7 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
 
 7. SDL3 (zlib licence), Vodka2\target\release\SDL3.dll and sdl3-license.txt, from libsdl-org/SDL release 3.4.20.
 
-9. Online (the Online page): VI:MP (https://github.com/VI-MP/VI-MP, commit d1aa1e6, 0.3.3; its resources from https://github.com/VI-MP/server-data, commit 669a55c), GPL-3.0-or-later:
+9. Online (the Online page): VI:MP (https://github.com/VI-MP/VI-MP, commit f2a8e9a, 0.3.6; its resources from https://github.com/VI-MP/server-data, commit 9cde6ff), GPL-3.0-or-later:
    online\sunline-server.exe, online\client\vimp.asi and vimp.ini, and online\server\resources (its example
    server's resources), built from its source with the name changed to Sunline in the game and the server's
    file name (mods-source\vimp\sunline-brand.patch), as mods-source\vimp\SUNLINE.md says. ViceHook (Ethan Aldrich;
