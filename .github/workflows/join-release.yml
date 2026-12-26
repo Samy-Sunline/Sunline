@@ -1,0 +1,59 @@
+name: Join an uploaded release
+
+# A release's zip goes up from the maker's PC in small parts, so that a cut connection costs one part and not all of it.
+# This joins the parts, checks the whole against its SHA-256 and puts it on the release. It builds nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: The draft release that holds the parts (its number)
+        required: true
+      zip:
+        description: The zip's name
+        required: true
+      sha256:
+        description: The zip's SHA-256
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v3.0.0
+      DRAFT: ${{ inputs.draft }}
+      ZIP: ${{ inputs.zip }}
+      SHA: ${{ inputs.sha256 }}
+    steps:
+      - name: Join, check and publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DRAFT" =~ ^[0-9]+$ && "$ZIP" =~ ^Sunline-v3\.0-b[0-9]+\.zip$ && "$SHA" =~ ^[0-9a-f]{64}$ ]]
+          repo="repos/$GH_REPO"
+          gh api "$repo/releases/$DRAFT/assets?per_page=100" --jq '.[] | select(.state == "uploaded") | [.name, .id] | @tsv' | sort > parts.txt
+          wc -l < parts.txt
+          : > "$ZIP"
+          while IFS=$'\t' read -r name id; do
+            [[ "$name" == "$ZIP".part* ]]
+            for try in 1 2 3 4 5; do
+              if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$id" > part.bin; then break; fi
+              [ "$try" -lt 5 ]
+              sleep 5
+            done
+            cat part.bin >> "$ZIP"
+          done < parts.txt
+          echo "$SHA  $ZIP" | sha256sum -c -
+          unzip -tq "$ZIP"
+          release=$(gh api "$repo/releases/tags/$TAG" --jq .id)
+          gh api "$repo/releases/$release/assets?per_page=100" --jq '.[] | [.name, .id] | @tsv' > there.txt
+          while IFS=$'\t' read -r name id; do
+            if [ "$name" = "$ZIP" ]; then gh api -X DELETE "$repo/releases/assets/$id"; fi
+          done < there.txt
+          gh release upload "$TAG" "$ZIP"
+          gh api -X DELETE "$repo/releases/$DRAFT"
