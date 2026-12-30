@@ -108,6 +108,8 @@ struct Settings {
     arabic_videos: bool,
     /// The engine's own panels in the game (F9, F10, its notices) in Arabic, when Sunline is.
     overlay_arabic: bool,
+    /// The engine's other renderer, in its `native` folder: newer, a trial, and with shaders of its own.
+    native: bool,
     /// A dialect in place of the translation in Modern Standard Arabic (dialect.rs); empty: none.
     arabic_dialect: String,
     /// Menus, objectives and help in English, dialogue and phone in Arabic.
@@ -233,6 +235,7 @@ impl Default for Settings {
             drain_shader_min: 10,
             arabic_videos: false,
             overlay_arabic: true,
+            native: false,
             arabic_dialect: String::new(),
             arabic_start: true,
             discord: true,
@@ -709,6 +712,12 @@ impl Settings {
             Build::Cnf => Path::new(self.cnf_repo.trim()).join("target").join("release").join("larp.exe").to_string_lossy().into_owned(),
             Build::Sunline => self.engine_dir().join("target").join("release").join("vodka.exe").to_string_lossy().into_owned(),
         }
+    }
+
+    /// Native can be played here: its files are in the engine's folder, and the card and Windows are ones it runs on.
+    fn native_ready(&self) -> bool {
+        let card = gpu_found().flatten().map(|(_, card)| card).unwrap_or_default();
+        self.build.is_sunline() && Path::new(&self.victory_exe()).with_file_name("native").join("vodka-native.exe").is_file() && hardware::native_runs(&card, hardware::windows_build())
     }
 
     /// The engine's folder. It and its EXE keep their names: moved, the graphics card may build the shaders
@@ -2162,7 +2171,7 @@ impl App {
         let own_engine = self.s.build.is_sunline();
         const QUICK: [(Icon, &str, &str, &[&str]); 4] = [
             (Icon::Screen, "Picture", "الصورة", &["resolution", "upscaler", "upscaler_mode", "ray_tracing"]),
-            (Icon::Gauge, "Smoothness", "السلاسة", &["frame_generation", "frame_generator", "frame_rate", "vsync", "reflex"]),
+            (Icon::Gauge, "Smoothness", "السلاسة", &["frame_generation", "frame_generator", "frame_rate", "vsync", "reflex", "anti_lag"]),
             (Icon::Bolt, "DLSS 5", "DLSS 5", &["neural_rendering", "neural_rendering_scale", "neural_rendering_strength"]),
             (Icon::Chip, "Lighter on the PC", "تخفيف الحمل على الجهاز", &["texture_detail", "draw_scale", "crowd_density", "traffic_density"]),
         ];
@@ -2188,6 +2197,7 @@ impl App {
         if own_engine && self.s.gpu == Gpu::Amd {
             self.amd_water_card(ui);
         }
+        self.native_card(ui);
         group_card(ui, &l, Icon::Keyboard, tr(&l, "In the game", "داخل اللعبة"), (0, 0), 0.0, |ui| {
             ui.add_space(4.0);
             let mut keys = vec![("F10", "Settings", "الإعدادات"), ("F9", "Performance panel", "لوحة الأداء"), ("F7", "First person", "منظور الشخص الأول")];
@@ -2313,6 +2323,24 @@ impl App {
         }
     }
 
+    /// The engine's other renderer: off until the player asks for it, and only where it runs.
+    fn native_card(&mut self, ui: &mut egui::Ui) {
+        if !self.s.native_ready() {
+            return;
+        }
+        let l = self.s.lang.clone();
+        group_card(ui, &l, Icon::Sliders, tr(&l, "Way of drawing", "طريقة الرسم"), (0, 0), 0.0, |ui| {
+            let about = tr_wrap(&l, "A newer way of drawing by the same engine. The shaders of the usual one stay as they are.", "طريقة رسم أحدث من المحرك نفسه. تبقى شيدرز الطريقة العادية كما هي.", 60);
+            opt_row(ui, &l, opt_name(&l, "Native (trial)", "Native (تجريبي)", false), about, |ui| {
+                toggle(ui, &mut self.s.native);
+            });
+            if self.s.native {
+                ui.label(RichText::new(tr_wrap(&l, "Its first start prepares shaders of its own for several minutes. On some NVIDIA cards the game stops after 20 to 50 minutes, and some mods may not work with it: turn it off then. Online always uses the usual way.", "يجهّز أول تشغيل لها شيدرز خاصة بها لعدة دقائق. قد تتوقف اللعبة على بعض كروت NVIDIA بعد 20 إلى 50 دقيقة، وقد لا تعمل معها بعض المودات: أطفئها عندئذ. الأونلاين يعمل دائمًا بالطريقة العادية.", 90)).size(14.0).color(Color32::from_rgb(255, 190, 90)));
+            }
+        });
+        ui.add_space(4.0);
+    }
+
     /// AMD in the engine: the sea's black or pixelated blocks.
     fn amd_water_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
@@ -2344,6 +2372,7 @@ impl App {
             k if DEAD_OPTIONS.contains(&k) => false,
             "ray_reconstruction" => self.s.gpu != Gpu::Amd && (on(key) || self.engine_has(&["dlss/nvngx_dlssd.dll"])),
             "neural_rendering" | "reflex" => self.s.gpu != Gpu::Amd,
+            "anti_lag" => self.s.gpu == Gpu::Amd,
             // DLSS 5 turns DLSS upscaling on with it.
             "upscaler_mode" | "upscaler_sharpening" | "upscaler_sharpener" => on("upscaler") || nr,
             "scaling_mode" => !on("upscaler") && !nr,
@@ -3138,7 +3167,7 @@ impl App {
     /// Each engine's shaders folder (its own): size, open and delete.
     fn shaders_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        let engines = [("vodka", "Sunline Engine 4.0"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
+        let engines = [("vodka", "Sunline Engine 4.0"), ("native", "Native"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
         if self.shader_sizes.as_ref().is_none_or(|s| s.len() != engines.len()) {
             self.shader_sizes = Some(engines.iter().map(|(e, _)| shaders::size_mb(&shaders::dir(e))).collect());
         }
@@ -4516,7 +4545,7 @@ const ADVANCED_PAGE: usize = 12;
 /// The section of an option.
 fn graphics_page(i: &cnf_settings::CnfItem) -> usize {
     match i.key {
-        "frame_rate" | "reflex" | "sync_interval" => 1,
+        "frame_rate" | "reflex" | "anti_lag" | "sync_interval" => 1,
         "first_person" | "first_person_fov" => 11,
         "scaling_mode" | "taa" => 0,
         "texture_detail" => 7,

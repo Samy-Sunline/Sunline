@@ -401,7 +401,9 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             progress.lock().unwrap().log.push(tr(&l, &format!("{name}: the saves were copied from the other engine"), &format!("{name}: نُسخت ملفات الحفظ من المحرك الآخر")));
         }
     }
-    if own_engine && crate::saves::Store::new().before_engine(&data.join("sunline-engine.txt"), ENGINE_BUILD) {
+    let native = own_engine && s.native && s.online_server.is_empty() && s.native_ready();
+    let mark = if native { "sunline-native.txt" } else { "sunline-engine.txt" };
+    if own_engine && crate::saves::Store::new().before_engine(&data.join(mark), ENGINE_BUILD) {
         progress.lock().unwrap().log.push(tr(&l, "New engine: your saves were backed up first", "محرك جديد: أُخذت نسخة احتياطية من ملفات الحفظ أولًا"));
     }
     let logs = PathBuf::from(&s.logs_dir);
@@ -453,12 +455,15 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         // The engine's second (async) compute queue made the card stop as the world started, every
         // time, on an RTX 4070 Ti / Windows 10 (device removed, an invalid call): off. The
         // player's own LARP_ASYNC_COMPUTE in the extra options still wins (they come after).
-        env.insert("LARP_ASYNC_COMPUTE".into(), "0".into());
+        // Native's queues are its own: there it stays as its makers have it.
+        if !native {
+            env.insert("LARP_ASYNC_COMPUTE".into(), "0".into());
+        }
         // The engine's replacement shaders: a build from source leaves them in target\shader-replace,
         // which it does not look in by itself (only beside vodka.exe, as its release zip has them).
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         let built = s.engine_dir().join("target").join("shader-replace");
-        if !exe_dir.join("shader-replace").is_dir() && built.is_dir() {
+        if !native && !exe_dir.join("shader-replace").is_dir() && built.is_dir() {
             env.insert("LARP_SHADER_REPLACE".into(), built.to_string_lossy().into_owned());
         }
         let fsr = exe_dir.join("fsr");
@@ -618,6 +623,25 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         env.insert("SUNLINE_QUIET_HOLD".into(), "1".into());
         progress.lock().unwrap().preload = true;
     }
+    // Native: a program of its own in the engine's folder, with the same saves, settings and mods. It prepares what it
+    // misses by itself and shows that in a window of its own. Online stays with the usual renderer.
+    let (mut program, mut args, mut cwd) = (exe.clone(), args, repo.clone());
+    if native {
+        program = exe.with_file_name("native").join("vodka-native.exe");
+        cwd = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+        args = vec!["play".into(), env["LARP_GAME_DIR"].clone(), "--hosted".into()];
+        if s.gpu != Gpu::Amd {
+            args.push("--nvidia".into());
+        }
+        env.insert("LARP_CONSOLE".into(), game_settings::cnf_console(&s.game).into());
+        env.insert("VODKA_NATIVE_ROOT".into(), shaders::dir("native").to_string_lossy().into_owned());
+        let first = !shaders::dir("native").is_dir();
+        let mut p = progress.lock().unwrap();
+        p.preload = true;
+        if first {
+            p.log.push(tr(&l, "Native: at its first start the game opens once to find its shaders. Start the story; it closes by itself, prepares the rest and opens again.", "Native: في أول تشغيل تُفتح اللعبة مرة لمعرفة الشيدرز التي تحتاجها. ابدأ القصة، ثم تُغلق وحدها وتُجهَّز البقية وتُفتح من جديد."));
+        }
+    }
     let mods_dir = exe.parent().map(|d| d.join("mods")).unwrap_or_default();
     // Online too: the cheats go in first, and VI:MP then runs on their ViceHook (online::place).
     let mut on = crate::mods::place(&mods_dir, &s.mods_on, false);
@@ -665,9 +689,9 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     let ok = run_step(
         &tr(&l, &format!("{name}: preparing the shaders, then the game"), &format!("{name}: تجهيز الشيدرز ثم اللعبة")),
-        &exe,
+        &program,
         &args,
-        &repo,
+        &cwd,
         &env,
         Some(&log),
         progress,
@@ -896,7 +920,7 @@ pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16
 /// CNF's commit and our patch (setup-cnf.bat writes the same into sunline-build.txt).
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
 /// Sunline Engine 4.0: its source with our patch, for NVIDIA and AMD (setup-engine.bat).
-pub(crate) const ENGINE_BUILD: &str = "vodka-continued-1.1.0-beta.2 v3a";
+pub(crate) const ENGINE_BUILD: &str = "vodka-continued-1.1.4 v3b";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
@@ -919,9 +943,16 @@ pub(crate) fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
     let t = line.trim();
     // darner.exe says where the title was mapped once the game itself starts.
     // "mapped at" comes before CNF's menu hold: there only "Shaders ready" counts.
-    if t == "Shaders ready. Starting the game." || (!p.preload && t.starts_with("mapped at ")) {
+    if t == "Shaders ready. Starting the game." || t == "Starting the game." || (!p.preload && t.starts_with("mapped at ")) {
         p.game_started = true;
         p.line.clear();
+    }
+    // Native's shaders: "PROGRESS 64/25905"
+    if let Some((d, tot)) = t.strip_prefix("PROGRESS ").and_then(|x| x.split_once('/')) {
+        p.done = d.parse().unwrap_or(p.done);
+        p.total = tot.parse().unwrap_or(p.total);
+        p.line = format!("{d} / {tot}");
+        return;
     }
     // "[####----] 1234/3388 36.4%  left ..." from the progress bar
     if let Some(rest) = t.strip_prefix('[') {
@@ -962,6 +993,32 @@ pub(crate) fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
     p.log.push(format!("   {t}"));
     if p.log.len() > 300 {
         p.log.drain(..100);
+    }
+}
+
+#[cfg(test)]
+mod native_tests {
+    use super::*;
+    #[test]
+    fn natives_progress_and_its_start_are_read() {
+        let p = Arc::new(Mutex::new(Progress { preload: true, ..Default::default() }));
+        take_line(&p, "PROGRESS 64/25905");
+        {
+            let now = p.lock().unwrap();
+            assert_eq!((now.done, now.total), (64, 25905));
+        }
+        take_line(&p, "The native game files are missing. Preparing now.");
+        assert!(!p.lock().unwrap().game_started);
+        take_line(&p, "Starting the game.");
+        assert!(p.lock().unwrap().game_started);
+    }
+
+    #[test]
+    fn native_is_for_the_cards_and_windows_it_runs_on() {
+        use crate::hardware::native_runs;
+        assert!(native_runs("NVIDIA GeForce RTX 4070 Ti", 19045) && native_runs("AMD Radeon RX 9070 XT", 26100));
+        assert!(!native_runs("NVIDIA GeForce RTX 4070 Ti", 19044) && !native_runs("AMD Radeon RX 7900 XTX", 26100));
+        assert!(!native_runs("NVIDIA GeForce GTX 1660", 26100) && !native_runs("", 26100));
     }
 }
 

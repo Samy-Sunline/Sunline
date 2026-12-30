@@ -3,12 +3,13 @@
 
 use std::path::{Path, PathBuf};
 
-/// The engine's own cache folder: `darner`, `cnf` or `vodka`.
+/// The engine's own cache folder: `darner`, `cnf`, `vodka`, or `native` for its other renderer.
 pub fn dir(engine: &str) -> PathBuf {
     let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
     match engine {
         "darner" => local.join("darner").join("cache-sunline"),
         "cnf" => local.join("larp").join("cache"),
+        "native" => local.join("vodka").join("native"),
         _ => local.join("vodka").join("cache"),
     }
 }

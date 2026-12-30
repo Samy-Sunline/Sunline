@@ -86,6 +86,30 @@ fn ram_gb() -> Option<u32> {
     None
 }
 
+/// Whether the engine's other renderer, Native, runs here: what its makers ask for. It traces rays, and stops
+/// Radeon cards before the RX 9000.
+pub fn native_runs(card: &str, windows: u32) -> bool {
+    (card.contains("RTX ") || card.contains("RX 9")) && windows >= 19045
+}
+
+/// Windows' build number: 19045 is Windows 10 22H2.
+pub fn windows_build() -> u32 {
+    #[cfg(windows)]
+    {
+        #[link(name = "ntdll")]
+        extern "system" {
+            fn RtlGetVersion(info: *mut u32) -> i32;
+        }
+        // RTL_OSVERSIONINFOW: its size, major, minor, build, platform and 128 characters.
+        let mut info = [0u32; 69];
+        info[0] = 276;
+        if unsafe { RtlGetVersion(info.as_mut_ptr()) } == 0 {
+            return info[3];
+        }
+    }
+    0
+}
+
 /// The main screen's current mode (real pixels, whatever the display scale).
 fn screen() -> Option<(u32, u32)> {
     #[cfg(windows)]

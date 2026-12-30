@@ -855,3 +855,78 @@ Swipes	السحبات
 Map and swipes	الخريطة والسحبات
 Bluetooth	بلوتوث
 Max	الأقصى
+AMD Anti-Lag 2	AMD Anti-Lag 2
+Starts each frame's game logic as late as possible to reduce input latency. AMD cards. Off while frame generation runs.	يبدأ حساب كل إطار في آخر لحظة ممكنة ليقل التأخير بين الضغط والاستجابة. لكروت AMD، ويتوقف أثناء توليد الإطارات.
+Windows memory limit nearly reached	اقتربت ذاكرة ويندوز من حدها
+Close apps, or see PC recommendations in the launcher	أغلق البرامج الأخرى
+The game may crash even if memory looks free. Close apps, or see PC recommendations in the launcher.	قد تتوقف اللعبة حتى لو بدت الذاكرة فارغة. أغلق البرامج الأخرى.
+Turn on frame generation or lower draw distance and traffic	فعّل توليد الإطارات أو خفّض مسافة الرسم وكثافة السيارات
+{} GB free	المتاح {} GB
+{} generated FPS	{} إطارًا مولَّدًا في الثانية
+Measuring	يُقاس الآن
+Settings offers higher fixed rates. Films may run slower	في الإعدادات حدود أعلى. قد تبطؤ المشاهد السينمائية
+No higher fixed rate in Settings. Sync follows the display	لا يوجد حد أعلى في الإعدادات. خيار المزامنة يتبع الشاشة
+Waiting for a frame limit or a supported GPU load reading.	بانتظار حد للإطارات أو قراءة مدعومة لحمل الكرت.
+Shared GPU memory nearly full	ذاكرة الكرت المشتركة شبه ممتلئة
+Alerts dismissed until restart.	أُخفيت التنبيهات حتى التشغيل القادم.
+Move the overlay key from F11 to restore the bar.	انقل زر اللوحة من F11 لإعادة الشريط.
+F11 restores the bar.	زر F11 يعيد الشريط.
+Checking the driver's shader cache	فحص شيدرز التعريف
+Play now	العب الآن
+New areas may stutter. The rest of the shaders will be prepared next time.	قد تتقطع اللعبة في الأماكن الجديدة. تُجهَّز بقية الشيدرز في المرة القادمة.
+Before you play for the first time	قبل اللعب لأول مرة
+The game opens once to find the shaders it needs. Start the story from the menu. When the world starts to load, the game closes by itself.	تُفتح اللعبة مرة واحدة لمعرفة الشيدرز التي تحتاجها. ابدأ القصة من القائمة. عندما يبدأ تحميل العالم تُغلق اللعبة وحدها.
+The game opens again once the shaders are ready.	تُفتح اللعبة من جديد عندما تجهز الشيدرز.
+Open the game	افتح اللعبة
+Your settings are kept. This happens only once.	إعداداتك محفوظة. يحدث هذا مرة واحدة فقط.
+The game checks which shaders are ready for your graphics driver and which ones still need work.	تفحص اللعبة الشيدرز الجاهزة لتعريف كرتك والتي ما زالت تحتاج إلى تجهيز.
+{}, this can take over a minute	{}، وقد يستغرق أكثر من دقيقة
+This happens on first start and after a graphics driver update. It helps prevent stutters while you play.	يحدث هذا في أول تشغيل وبعد تحديث تعريف الكرت، ويقلل التقطيع أثناء اللعب.
+Finishing up	اللمسات الأخيرة
+Waiting for the graphics driver to finish its work.	بانتظار أن ينهي تعريف الكرت عمله.
+Skip the wait for the graphics driver.	تخطَّ انتظار تعريف الكرت.
+The game is starting…	تبدأ اللعبة الآن…
+This window will close when the game opens.	تُغلق هذه النافذة عندما تُفتح اللعبة.
+working out how long it takes	يُحسب الوقت المتبقي
+Connect a DualSense or DualShock 4 with HID enabled and full reports. Saved gestures stay intact.	وصّل يد DualSense أو DualShock 4. تبقى السحبات المحفوظة كما هي.
+No map hook	غير متاح للخريطة
+Map gestures unavailable this launch. Swipes still work. Check NativeAim and MenuMouse or use controller-only mode.	لمس الخريطة غير متاح في هذا التشغيل. السحبات ما زالت تعمل.
+One finger moves the map. Pinch zoom unavailable this launch. Swipes work outside the map.	إصبع واحد يحرك الخريطة. التكبير بإصبعين غير متاح في هذا التشغيل. السحبات تعمل خارج الخريطة.
+Connect a DualSense Edge with native HID input enabled. Full reports unlock these choices. Saved assignments stay intact.	وصّل يد DualSense Edge لتظهر هذه الخيارات. تبقى الأزرار المحفوظة كما هي.
+Raw passes unavailable	الانعكاسات الخام غير متاحة
+NVIDIA Reflex unavailable	NVIDIA Reflex غير متاح
+AMD Anti-Lag unavailable	AMD Anti-Lag غير متاح
+Neural rendering unavailable	DLSS 5 غير متاح
+Ray Reconstruction unavailable	Ray Reconstruction غير متاح
+Unavailable in Native	غير متاح مع Native
+The raw reflection passes are unavailable. The game keeps filtering reflections.	الانعكاسات الخام غير متاحة، وتبقى اللعبة تنقّي الانعكاسات بنفسها.
+RCAS, CAS and NIS work with DLSS, FSR and XeSS. Set Sharpness to Off to disable the filter.	تعمل RCAS وCAS وNIS مع DLSS وFSR وXeSS. اجعل الحدّة «إيقاف» لإيقاف المرشح.
+Defaults to 60 FPS. Auto stays just below the display's refresh rate. Sync uses Sync interval in Advanced.	الأصلي 60 إطارًا. التلقائي يبقى أقل من تردد الشاشة بقليل. المزامنة تستخدم فاصل المزامنة في «متقدم».
+Refreshes per frame. Set Frame rate limit to Sync in Display to use this setting. V-Sync is separate.	عدد تحديثات الشاشة لكل إطار. يعمل عندما يكون حد الإطارات «مزامنة». المزامنة الرأسية خيار منفصل.
+Smooths jagged edges. 0 turns TAA off. By default, DLSS, FSR and XeSS temporarily keep TAA on for jitter without changing your saved 0.	ينعّم الحواف. القيمة 0 توقف TAA، وتبقيه DLSS وFSR وXeSS شغالًا مؤقتًا دون تغيير اختيارك.
+Raw reflections keep full detail until the next start.	تبقى الانعكاسات الخام بتفاصيلها الكاملة حتى التشغيل القادم.
+The environment variable {} fixes this value.	هذه القيمة مثبتة من خارج القائمة ({}).
+Without override	دون تثبيت
+Use desktop	استخدام إعداد سطح المكتب
+Driver max	أقصى ما يسمح به التعريف
+{} max	أقصى {}
+Accepted	المقبول
+Last shown	آخر ما عُرض
+Varies by seat	يختلف حسب المقعد
+Binding	الزر
+the selected upscaler	رفع الدقة المختار
+Kept. {}	حُفظ. {}
+It stays as it was.	يبقى كما كان.
+Unbound	بلا زر
+Aircraft fire is unavailable with bumper yaw on this build. Turn bumper yaw off for the original controls.	الإطلاق من الطائرة غير متاح مع الانعراج بأزرار الكتف. أوقفه للعودة إلى الأزرار الأصلية.
+Reset all buttons	إعادة كل الأزرار
+Restore action buttons in every seat. Keep separate Edge choices.	يعيد أزرار الأفعال في كل المقاعد، وتبقى خيارات Edge كما هي.
+Use desktop buttons	استخدام أزرار سطح المكتب
+Use desktop action buttons in every seat. Keep separate Edge choices.	يستخدم أزرار سطح المكتب في كل المقاعد، وتبقى خيارات Edge كما هي.
+{} (custom)	{} (مخصص)
+Walk speed	سرعة المشي
+How far the movement keys push the stick while holding Walk on foot.	مقدار دفع أزرار الحركة للعصا أثناء الضغط على زر المشي.
+Invalid walk speed.	سرعة مشي غير صالحة.
+about {} minutes left	الدقائق المتبقية: نحو {}
+about 1 minute left	بقيت نحو دقيقة
+less than a minute left	بقي أقل من دقيقة

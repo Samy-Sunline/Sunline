@@ -2,7 +2,7 @@
 
 **[بالعربية](#ما-الذي-تغيّر-في-المحرك-والمشغّل)** · **[English](#english)**
 
-Up to build 30, 27 December 2026. What each update brings to the player is in [RELEASE-NOTES.md](RELEASE-NOTES.md). The makers of every part, and the licences, are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+Up to build 31, 30 December 2026. What each update brings to the player is in [RELEASE-NOTES.md](RELEASE-NOTES.md). The makers of every part, and the licences, are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ---
 
@@ -10,11 +10,11 @@ Up to build 30, 27 December 2026. What each update brings to the player is in [R
 
 # ما الذي تغيّر في المحرك والمشغّل
 
-حتى البناء 30، بتاريخ 27 ديسمبر 2026.
+حتى البناء 31، بتاريخ 30 ديسمبر 2026.
 
 ## 1. المحرك: Sunline Engine 4.0
 
-يُبنى المحرك من مصدره المفتوح، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine.patch](patches/sunline-engine.patch) (الإصدار v3a، ‏29 ملفًا).
+يُبنى المحرك من مصدره المفتوح، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine.patch](patches/sunline-engine.patch) (الإصدار v3b، ‏34 ملفًا).
 
 ### تعديلاتنا على المحرك
 
@@ -22,11 +22,12 @@ Up to build 30, 27 December 2026. What each update brings to the player is in [R
 |---|---|---|
 | الشيدرز قبل اللعبة | تبقى نافذة اللعبة مخفية حتى تجهز الشيدرز، ويظهر التقدّم داخل Sunline | `lifecycle.rs` ‏`host.rs` ‏`make.rs` |
 | تشغيل اللعبة المعرّبة | يقبل المحرك ملف التشغيل الذي عدّله التعريب، أيًا كان إصدار التعريب | `prepare.rs` |
-| قوائم المحرك بالعربية | قائمة F10 ولوحة F9 والتنبيهات بالعربية ومن اليمين إلى اليسار، بأكثر من 800 نص وخط عربي مدمج | `larp-overlay` |
+| قوائم المحرك بالعربية | قائمة F10 ولوحة F9 والتنبيهات بالعربية ومن اليمين إلى اليسار، بأكثر من 900 نص وخط عربي مدمج | `larp-overlay` |
 | L1 وR1 بالعربية | كل زر ينتقل إلى التبويب الذي في جهته | `gameinput.rs` |
 | تفريغ الرام | عند انخفاض الرام يعيد إلى ويندوز ما لا تستخدمه اللعبة، بالتدريج ودون حذف محتواه. له مفتاح إيقاف | `ramtrim.rs` |
 | رسائل أوضح | رسائل الأخطاء تذكر Sunline وما على اللاعب فعله | `host.rs` ‏`shader_replace.rs` |
 | الشكل | شعار Sunline وألوانه في كل قوائم المحرك | `widgets.rs` ‏`layout.rs` |
+| Native بالعربية | نافذة تجهيز الشيدرز وقوائم Native باسم Sunline وبالعربية، ويقبل اللعبة المعرّبة | `waiting.rs` ‏`panels/mod.rs` ‏`game/main.rs` |
 
 ### كيف يشغّله Sunline
 
@@ -39,7 +40,24 @@ Up to build 30, 27 December 2026. What each update brings to the player is in [R
 | إصلاح البحر على كروت AMD | كانت تظهر مربعات سوداء حول اللاعب. له مفتاح في صفحة الرسوم |
 | ملفات DLSS وStreamline التي بُني عليها المحرك | الإصدارات الأقدم كانت توقف الكرت عند بدء DLSS |
 
-### ما جاء مع المحرك الأحدث (البناء 29)
+### ما جاء مع المحرك الأحدث (البناء 31)
+
+انتقلنا من النسخة التجريبية إلى إصدار مستقر من مطوّري المحرك. هذه إصلاحاتهم، والأرقام من أجهزتهم.
+
+| | قبل | الآن |
+|---|---|---|
+| ذاكرة الكرت مع تتبع الأشعة على NVIDIA | نسخة إضافية من أطراف المثلثات | يقرأها من التعريف مباشرة: أقل بنحو 0.26 غيغابايت في 4K |
+| جهاز USB أو بلوتوث لا يستجيب | قد يوقف اللعبة أثناء التحميل | يتخطاه بعد 4 ثوانٍ |
+| عطل بعد نحو 12 ثانية من البداية | تطلب اللعبة ذاكرة قبل تجهيزها | تنتظر حتى تجهز |
+| الشيدرز التي تخطاها التشغيل لقلة الذاكرة | قد تتوقف اللعبة لحظة عند الحاجة إليها | تُحمَّل في الخلفية أثناء اللعب |
+| فك الصوت | حمل أعلى على المعالج | أخف |
+| سهم الماوس في عجلة الأسلحة | لا يظهر | يظهر، وتختار به السلاح |
+| كروت AMD | تأخير أعلى | خيار AMD Anti-Lag 2 |
+| MFG Unlocker | 1.7.3 | 1.8.1 |
+
+**Native (تجريبي، مطفأ):** طريقة رسم أخرى من المحرك نفسه، تشغّلها من الرسوم والأداء. تحتاج إلى RTX أو RX 9000 وويندوز 10 22H2 أو أحدث، وتستهلك من ذاكرة الكرت نحو نصف غيغابايت أكثر. لها شيدرز خاصة بها في مجلد مستقل، ويأخذ Sunline نسخة من حفظك قبل أول تشغيل لها. يقول مطوّروها إن بعض كروت NVIDIA تتوقف معها بعد 20 إلى 50 دقيقة. الأونلاين يبقى على الطريقة العادية.
+
+### ما جاء مع محرك البناء 29
 
 هذه إصلاحات مطوّري المحرك، والأرقام من أجهزتهم.
 
@@ -56,9 +74,13 @@ Up to build 30, 27 December 2026. What each update brings to the player is in [R
 | مسافة الرؤية المحفوظة | تعود إلى 100% حتى تُفتح F10 | تعمل من البداية |
 | يد DualSense | دعم أقل | الأزرار المقاومة والاهتزاز والإضاءة والسماعة، بالسلك والبلوتوث |
 
-المحرك الأحدث إصدار تجريبي (beta) من مطوّريه.
-
 ## 2. المشغّل: Sunline
+
+### البناء 31
+
+- **مفتاح Native** في الرسوم والأداء: يظهر على الكروت التي يعمل عليها فقط، ومطفأ حتى تشغّله.
+- **AMD Anti-Lag 2** لكروت AMD.
+- **صفحة الشيدرز:** ترى حجم شيدرز Native وتحذفها وحدها.
 
 ### البناء 30
 
@@ -136,11 +158,11 @@ Up to build 30, 27 December 2026. What each update brings to the player is in [R
 
 # English
 
-Up to build 30, 27 December 2026.
+Up to build 31, 30 December 2026.
 
 ## 1. The engine: Sunline Engine 4.0
 
-The engine is built from its open source with our changes in one file: [sunline-engine.patch](patches/sunline-engine.patch) (version v3a, 29 files).
+The engine is built from its open source with our changes in one file: [sunline-engine.patch](patches/sunline-engine.patch) (version v3b, 34 files).
 
 ### Our changes to the engine
 
@@ -148,11 +170,12 @@ The engine is built from its open source with our changes in one file: [sunline-
 |---|---|---|
 | Shaders before the game | The game's window stays hidden until the shaders are ready, with the progress in Sunline | `lifecycle.rs` `host.rs` `make.rs` |
 | The game with the Arabic translation | The engine takes the EXE the translation changed, whatever the translation's version | `prepare.rs` |
-| The engine's menus in Arabic | The F10 menu, the F9 panel and the notices in Arabic, right to left: more than 800 texts, with an Arabic font inside | `larp-overlay` |
+| The engine's menus in Arabic | The F10 menu, the F9 panel and the notices in Arabic, right to left: more than 900 texts, with an Arabic font inside | `larp-overlay` |
 | L1 and R1 in Arabic | Each goes to the tab on its own side | `gameinput.rs` |
 | RAM drain | When RAM runs low, what the game does not use goes back to Windows, a little at a time and with nothing lost. It has an off switch | `ramtrim.rs` |
 | Clearer messages | Error messages name Sunline and say what to do | `host.rs` `shader_replace.rs` |
 | The look | Sunline's mark and colours in every engine menu | `widgets.rs` `layout.rs` |
+| Native in Arabic | Native's shader window and its menus under Sunline's name and in Arabic, and it takes the translated game | `waiting.rs` `panels/mod.rs` `game/main.rs` |
 
 ### How Sunline starts it
 
@@ -165,7 +188,24 @@ The engine is built from its open source with our changes in one file: [sunline-
 | The sea fix on AMD cards | Black blocks showed around the player. It has a switch on the Graphics page |
 | The DLSS and Streamline files the engine is made for | Older ones stopped the card once DLSS started |
 
-### What came with the newer engine (build 29)
+### What came with the newer engine (build 31)
+
+From the test release to a stable one of the engine's makers. These are their fixes, and the numbers are from their PCs.
+
+| | Before | Now |
+|---|---|---|
+| Card memory with ray tracing on NVIDIA | A copy of the triangles' corners | Read from the driver: about 0.26 GB less at 4K |
+| A USB or Bluetooth device that does not answer | Could stop the game while it loads | Skipped after 4 seconds |
+| A crash about 12 seconds after the start | The game asked for memory before it was set up | It waits for it |
+| Shaders skipped at the start for lack of memory | The game could stop for a moment when it needed one | Loaded in the background while you play |
+| Decoding sound | More work for the processor | Lighter |
+| The mouse on the weapon wheel | No arrow | An arrow, and it picks the weapon |
+| AMD cards | More delay | AMD Anti-Lag 2 as an option |
+| MFG Unlocker | 1.7.3 | 1.8.1 |
+
+**Native (a trial, off):** another way of drawing in the same engine, turned on under Graphics. It needs an RTX or RX 9000 card and Windows 10 22H2 or newer, and takes about half a gigabyte more of the card's memory. Its shaders are its own, in a folder of their own, and Sunline backs up your saves before its first start. Its makers say that some NVIDIA cards stop with it after 20 to 50 minutes. Online stays on the usual way.
+
+### What came with the engine of build 29
 
 These are its makers' fixes, and the numbers are from their PCs.
 
@@ -182,9 +222,13 @@ These are its makers' fixes, and the numbers are from their PCs.
 | Saved draw distance | Back to 100% until F10 was opened | Works from the start |
 | DualSense | Less support | Adaptive triggers, vibration, light and speaker, by cable and Bluetooth |
 
-The newer engine is a test release (beta) of its makers.
-
 ## 2. The launcher: Sunline
+
+### Build 31
+
+- **A switch for Native** on the Graphics page: shown only on cards it runs on, and off until you turn it on.
+- **AMD Anti-Lag 2** for AMD cards.
+- **The shaders page:** shows how much Native's shaders take, and deletes them alone.
 
 ### Build 30
 

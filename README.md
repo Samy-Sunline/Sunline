@@ -107,7 +107,7 @@ when you let Sunline repair a damaged file from your own copy.
 - **Launcher:** install Rust, then run `source\build.bat`.
 - **Engine:** needs Git, Rust and the Visual Studio C++ build tools. Put `Sunline-Engine-4.0-source.zip` from the
   [release page](../../releases/latest) in a folder named `Engine Source` and run `setup\setup-engine.bat`. It checks the source, applies
-  `patches\sunline-engine.patch` (v3a) and builds it.
+  `patches\sunline-engine.patch` (v3b) and builds it.
 - **Mods:** each has its steps in `mods-source\<mod>\SUNLINE.md`.
 - `old-engines\` keeps the patches and scripts of engines Sunline no longer uses.
 

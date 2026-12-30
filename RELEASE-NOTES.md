@@ -5,6 +5,11 @@
 **لأول مرة؟** حمّل `Sunline-v3.0-bN.zip`، وفكّه في أي مكان (الأفضل على SSD)، ثم افتح `Sunline.exe` واختر مجلد اللعبة واضغط **تشغيل**.
 
 ### الجديد في هذا التحديث
+- **محرك أحدث:** انتقل Sunline Engine 4.0 من نسخة تجريبية إلى إصدار مستقر من مطوّريه، ومعه كل تعديلات Sunline. ذاكرة كرت أقل مع تتبع الأشعة على NVIDIA، وصوت أخف على المعالج، وإصلاحات للأعطال. يأخذ Sunline نسخة من حفظك قبل أول تشغيل.
+- **طريقة رسم جديدة اسمها Native (تجريبية ومطفأة):** تشغّلها من الرسوم والأداء إذا أردت. أول تشغيل لها يجهّز شيدرز خاصة بها لعدة دقائق، والشيدرز العادية تبقى كما هي. تعمل على RTX وRX 9000 فقط. قد تتوقف اللعبة على بعض كروت NVIDIA بعد 20 إلى 50 دقيقة، وعندها أطفئها.
+- **AMD Anti-Lag 2:** تأخير أقل بين ضغطك واستجابة اللعبة على كروت AMD.
+
+### جديد البناء 30
 - **صفحة «التخزين» الجديدة (تحت الأونلاين):** العب في Sunline بحفظك من مشغّل آخر في جهازك بضغطة واحدة، وأكمل منه في أي البرنامجين: يأخذ Sunline آخر تقدّمك قبل اللعب، ويعيده إلى البرنامج الآخر بعده. حفظ Sunline يبقى مستقلًا.
 - **حفظك لا يضيع:** عند Sunline نسخة كاملة، فتكمل بها حتى لو حذفت البرنامج الآخر. وإذا لعبت في الاثنين كلٌّ على حدة سألك من أين تكمل قبل أن تبدأ اللعبة.
 - **«ارجع إلى وقت سابق»:** يحفظ Sunline تقدّمك وحده قبل أي تغيير، وترجع إلى الوقت الذي تختاره. وحلّ هذا محل زر «استرجاع» الذي كان يترك الحفظ الأحدث فتفتحه اللعبة بدلًا من النسخة.
@@ -45,6 +50,11 @@
 **New here?** Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder and press **Play**. The engine comes built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in this update
+- **A newer engine:** Sunline Engine 4.0 went from a test release to a stable one of its makers, with all of Sunline's changes. Ray tracing takes less card memory on NVIDIA, sound is lighter on the processor, and crashes were fixed. Your saves are backed up before its first start.
+- **Native, a new way of drawing (a trial, off by default):** turn it on under Graphics if you want it. Its first start prepares shaders of its own for several minutes; the usual ones stay as they are. RTX and RX 9000 cards only. On some NVIDIA cards the game may stop after 20 to 50 minutes: turn it off then.
+- **AMD Anti-Lag 2:** less delay between your press and the game on AMD cards.
+
+### New in build 30
 - **A new Saves page (under Online):** play in Sunline with your saves from another launcher on your PC with one press, and go on in either program: Sunline takes your latest progress before the game and gives it back to the other program after it. Sunline's own saves stay apart.
 - **Your saves are safe:** Sunline has a whole copy, so you go on even if you remove the other program. If you played in both apart from each other, it asks where to go on from before the game starts.
 - **"Go back to an earlier time":** Sunline keeps your progress by itself before any change, and you go back to the time you choose. It takes the place of Restore, which left the newer saves there for the game to open instead of the backup.
