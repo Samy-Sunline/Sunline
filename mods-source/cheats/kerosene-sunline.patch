@@ -1,0 +1,89 @@
+diff --git a/src/i18n.cpp b/src/i18n.cpp
+index 49ec369..06b7478 100644
+--- a/src/i18n.cpp
++++ b/src/i18n.cpp
+@@ -43,6 +43,7 @@ constexpr Language kLanguages[] = {
+     {"pt-BR", "Portugu\xC3\xAAs (Brasil)"},                                   // Português (Brasil)
+     {"ru-RU", "\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9"},  // Русский
+     {"tr-TR", "T\xC3\xBCrk\xC3\xA7" "e"},                                   // Türkçe
++    {"ar-SA", "\xD8\xA7\xD9\x84\xD8\xB9\xD8\xB1\xD8\xA8\xD9\x8A\xD8\xA9"},  // العربية (Sunline)
+ };
+ std::string g_language = "en-US";
+ std::map<std::string, std::string> g_active;  // the selected language's entries; empty for English
+@@ -148,6 +149,13 @@ bool setLanguage(const std::string& requested) {
+             g_active[p.first] = p.second;
+         }
+         util::log("i18n: %s loaded, %zu entries (%d dropped for a format mismatch)", selected.c_str(), g_active.size(), dropped);
++    } else {
++        // Sunline: the texts that name the menu, with Sunline's name, over the built-in English.
++        const std::map<std::string, std::string> english = readLocale("en-US.ini");
++        for (const auto& p : readLocale("sunline-en.ini")) {
++            const auto en = english.find(p.first);
++            if (en != english.end() && !hasPercentN(p.second) && formatSpecs(en->second) == formatSpecs(p.second)) g_active[p.first] = p.second;
++        }
+     }
+     g_language = selected;
+     return selected == requested || requested.empty();
+diff --git a/src/keroradio.cpp b/src/keroradio.cpp
+index ce0a43c..bc87496 100644
+--- a/src/keroradio.cpp
++++ b/src/keroradio.cpp
+@@ -110,7 +110,7 @@ void tick(double now) {
+         if (!g_iconDone) iconIn(now);
+         if (!g_iconDone) return;
+         undo::Value v;
+-        v.u = g_icon, v.id = kId, v.name = "KERO Radio", v.path = folder();
++        v.u = g_icon, v.id = kId, v.name = "Sunline Radio", v.path = folder();
+         if (!undo::set(undo::kKerosene, key(), v)) {  // the game's radio isn't there yet
+             g_next = now + 10;
+             return;
+diff --git a/src/ui.cpp b/src/ui.cpp
+index ecec4a4..7713226 100644
+--- a/src/ui.cpp
++++ b/src/ui.cpp
+@@ -2158,6 +2158,8 @@ WORD g_padNow = 0, g_padPrev = 0, g_padSwallow = 0;
+ WORD g_capFirst = 0;        // capturing: the first pad button held (a combo is it and the next one pressed)
+ bool g_capLone = false;     // capturing: a single button was pressed and let go (the row says to hold it)
+ constexpr WORD kMenuPadAuto = 0x0200 | 0x0004;  // RB + d-pad left
++// Sunline: LB + RB + LS + RS (L1 + R1 + L3 + R3) together also opens and closes the menu, beside the combo above.
++constexpr WORD kMenuPadFour = 0x0100 | 0x0200 | 0x0040 | 0x0080;
+ constexpr WORD kPadNav = 0x0001 | 0x0002 | 0x0004 | 0x0008 | 0x1000 | 0x2000;  // what the open menu moves with
+ }  // namespace
+ 
+@@ -2252,8 +2254,11 @@ static bool underVodkaContinued() {
+         programPath(folder, name);
+         if (_wcsnicmp(name.c_str(), L"vodka-continued", 15) == 0) return true;
+         if (_wcsnicmp(name.c_str(), L"larp", 4) != 0 && _wcsnicmp(name.c_str(), L"vodka-native", 12) != 0) return false;
+-        const DWORD a = GetFileAttributesW((util::moduleDir() + L"..\\vodka-continued.exe").c_str());
+-        return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
++        for (const wchar_t* beside : {L"..\\vodka-continued.exe", L"..\\vodka.exe"}) {  // Sunline: its engine's own name too
++            const DWORD a = GetFileAttributesW((util::moduleDir() + beside).c_str());
++            if (a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY)) return true;
++        }
++        return false;
+     }();
+     return detected;
+ }
+@@ -2377,7 +2382,7 @@ const char* layerName() {
+                                : programIs(L"vcrr") ? "vcrr" : programIs(L"kestrel-next") ? "Kestrel Next" : programIs(L"revive-runtime") ? "ReVIve"
+                                : "larp (CNF)";
+         case Layer::Vodka: return underBogdy() ? "VIctory Bogdy" : underTequila() ? "Tequila (Vodka)"
+-                                : underVodkaContinued() ? "Vodka Continued" : underVodkaRdna() ? "vodka-rdna (Vodka)" : "Vodka";
++                                : underVodkaRdna() ? "vodka-rdna (Vodka)" : "Sunline Engine";  // Sunline: the name its launcher shows
+         case Layer::Shadder: return underShadderNative() ? "SHADDER Native" : "SHADDER (larp)";
+         case Layer::Coroq: return "Coroq";
+         case Layer::DarlingLucia: return "DarlingLucia";
+@@ -3417,8 +3422,11 @@ static void updateInput(double now) {
+         case B_BACK:   return any({VK_BACK, VK_NUMPAD0, VK_OEM_MINUS}, VK_GAMEPAD_B, 0x2000);
+         case B_TOGGLE: {
+             // The menu hotkey, or its pad combo (RB + d-pad LEFT unless you picked another; ViceMenu uses RB + d-pad right).
+-            const bool pad = !g_capturing && padComboHeld(menuPad);
+-            const bool padP = !g_capturing && comboPressed(menuPad);
++            const WORD fourNow = WORD(g_padNow & ~g_padSwallow) & kMenuPadFour;
++            const bool fourHeld = !g_capturing && fourNow == kMenuPadFour;
++            const bool fourP = fourHeld && (g_padPrev & kMenuPadFour) != kMenuPadFour;
++            const bool pad = (!g_capturing && padComboHeld(menuPad)) || fourHeld;
++            const bool padP = (!g_capturing && comboPressed(menuPad)) || fourP;
+             const int key = hotkey(Hotkey::Menu);
+             const bool kb = !textInputActive();  // a letter or digit menu key while you type a name is text, not the menu
+             return {(kb && g_down[key]) || pad, (kb && g_pressedNow[key]) || padP};

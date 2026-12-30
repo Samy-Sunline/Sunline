@@ -2,36 +2,47 @@
 
 | What | Source | Commit |
 |---|---|---|
-| `mods\cheats\Kerosene.asi` and `mods\cheats\Kerosene\` (its `data` folder) | https://github.com/ACDevkit/Kerosene (MIT), 0.13.0 | `04aca3f` |
-| `mods\cheats\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), branch `larp-support`, 0.10.1 (the one Kerosene's own zip ships) | `ca9eadf` |
+| `mods\cheats\Kerosene.asi` and `mods\cheats\Kerosene\` (its `data` folder) | https://github.com/ACDevkit/Kerosene (MIT), 0.15.5-alpha, with `kerosene-sunline.patch` | `5e18ecb` |
+| `mods\cheats\ViceHook.dll` | https://github.com/0x000NULL/vicehook (MIT), 0.38.0 (the one Kerosene's own zip ships), unchanged | tag `v0.38.0` |
 
-ViceHook is built unchanged; Kerosene with `kerosene-arabic-exe.patch` (this folder): its code-bound features (cash,
-BuckMe, vehicle mods, looks...) checked that the game image is exactly 1.0.2.1's size, and Sunline's Arabic translation
-adds a section at the end of the executable, so they said "needs game build 1.0.2.1"; now the image must be at least that
-size (each feature still checks the game's code bytes it uses). Both are built on Linux with clang-cl and the MSVC runtime and Windows SDK from `xwin splat`:
+Both are built on Linux with clang-cl 20 (clang 18 does not finish some of ViceHook's files) and the MSVC runtime and
+Windows SDK from `xwin splat`:
 
 ```
-make -C Kerosene XWIN=/path/to/xwin EXTRA_CXXFLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
-cmake -S vicehook -B vh -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=../vimp/clangcl.cmake && ninja -C vh ViceHook
+git -C Kerosene apply kerosene-sunline.patch
+make -C Kerosene CLANG_CL=clang-cl-20 XWIN=/path/to/xwin \
+  EXTRA_CXXFLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH /clang:-mcx16"
+cmake -S vicehook -B vh -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=clangcl20.cmake && ninja -C vh ViceHook
 ```
 
-(`_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH`: clang 18 with that MSVC runtime, as for VI:MP's client.)
+(`clangcl20.cmake` is `../vimp/clangcl.cmake` with `clang-cl-20`; `/clang:-mcx16`: the 16-byte compare and swap that
+Visual Studio allows by itself. ViceHook's cmake looks for the .NET pack's `libnethost.lib` under `%ProgramFiles%`: only
+its optional C# host uses it, so an empty library there is enough.)
 
 At Play, with the Cheats page on, `ViceHook.dll` and `Kerosene.asi` go into the engine's mods folder like any mod,
 and the `Kerosene` data folder beside them (Kerosene keeps its settings, `Kerosene\settings.ini`, there). Sunline
 sets in that file `update_check=0` (no update check: Sunline downloads only its own things) and the page's switches
 as Kerosene's "Remember Options" keys (`remember.<page>.<row>=1`), which Kerosene turns back on by itself 5 s after
 the player is in control; the money amounts are its Cash Amount and BuckMe Amount lists, set in the game with Set Cash
-or Set BuckMe. Online, the cheats stay out (VI:MP brings its own ViceHook).
+or Set BuckMe. Online, the cheats' ViceHook stays in place and VI:MP's client runs on it (it has every function the
+client calls, with the same signatures).
 
-## Arabic menu and pad shortcut
+## What `kerosene-sunline.patch` changes
 
-- `kerosene-arabic-menu.patch`: adds the language `ar-SA` (العربية) and opens the menu with L1+R1+L3+R3 held together on a pad, besides the usual key and pad combo.
-- `ar-SA.ini`: the Arabic text (Modern Standard Arabic) for about 4,000 menu titles, buttons and short lines. It goes in `Kerosene\locales\`. All 4,681 menu texts, long descriptions included. Game names (clothes, vehicles, people) are still English.
-- Sunline sets `language=ar-SA` in Kerosene's settings.ini when Sunline is in Arabic.
+- The language `ar-SA` (العربية) in the menu's list.
+- The menu also opens with L1+R1+L3+R3 held together on a pad, besides the usual key and pad combo.
+- In English, `Kerosene\locales\sunline-en.ini` is read over the built-in texts: the ones that name the menu say Sunline.
+- The engine is named "Sunline Engine" in the menu, and it is known by its program in its native way of drawing too.
+- The player's own songs are the station "Sunline Radio".
 
-## Sunline's name and look in the game
+## Texts and look
 
+- `ar-SA.ini`: all 7,082 menu texts in Arabic (Modern Standard Arabic), long descriptions included. It goes in
+  `Kerosene\locales\`. Game names (clothes, vehicles, people) are still English. Sunline sets `language=ar-SA` in
+  Kerosene's settings.ini when Sunline is in Arabic.
+- `sunline-en.ini`: the English texts above, in the same folder.
+- The locale files in the zip are without their comment lines; Kerosene's repository has them whole.
 - `banner.png`: the Sunline banner in place of Kerosene's (made by `make-banner.py`; its letters are Montserrat, SIL Open Font License).
 - `sunline.ini`: a Kerosene theme in Sunline's colours (`Kerosene\themes\`). Sunline chooses it once, when it first arrives.
-- `kerosene-sunline-names.patch`: the English texts say Sunline where the player sees the menu's name; `ar-SA.ini` does the same in Arabic. File and folder names, other versions and the credits keep Kerosene's name, as its MIT licence asks.
+- File and folder names, the Workshop's own names and the credits keep Kerosene's name, as its MIT licence asks.
+- Kerosene's Workshop (themes and add-ons from kerosene.gg) reaches the network only after the player turns it on in the menu.

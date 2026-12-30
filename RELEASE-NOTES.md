@@ -8,6 +8,9 @@
 - **محرك أحدث:** انتقل Sunline Engine 4.0 من نسخة تجريبية إلى إصدار مستقر من مطوّريه، ومعه كل تعديلات Sunline. ذاكرة كرت أقل مع تتبع الأشعة على NVIDIA، وصوت أخف على المعالج، وإصلاحات للأعطال. يأخذ Sunline نسخة من حفظك قبل أول تشغيل.
 - **طريقة رسم جديدة اسمها Native (تجريبية ومطفأة):** تشغّلها من الرسوم والأداء إذا أردت. أول تشغيل لها يجهّز شيدرز خاصة بها لعدة دقائق، والشيدرز العادية تبقى كما هي. تعمل على RTX وRX 9000 فقط. قد تتوقف اللعبة على بعض كروت NVIDIA بعد 20 إلى 50 دقيقة، وعندها أطفئها.
 - **AMD Anti-Lag 2:** تأخير أقل بين ضغطك واستجابة اللعبة على كروت AMD.
+- **الأونلاين VI:MP 0.3.9:** القتال والسقوط وركوب السيارات أقرب إلى ما يفعله اللاعب الآخر فعلًا، والقطارات والغمازات والأبواب يراها الجميع، وزر M يفتح الخريطة الكاملة في التجول الحر، وفي قائمة الإيقاف خيار للخروج من السيرفر. **يجب أن يكون هذا التحديث عند كل من يلعب معك.**
+- **خيارات جديدة للمستضيف:** عدد الناس، وعدد السيارات، وهل يراها الجميع نفسها أم لكل لاعب ناسه وسياراته، والخريطة مكشوفة كاملة.
+- **قائمة الغش الجديدة (F4):** من 0.13 إلى 0.15.5، وتعمل مع المحرك الجديد ومع Native. الجديد فيها: محلات اللعبة وأنت في مكانك (الملابس والحلاق والوشوم وتعديل السيارات)، وضبط التحكم لكل سيارة مع التفحيط، ولوحة سيارتك وصفّارة الشرطة، وأغانيك محطة في الراديو، وتصوير الشاشة. وكلها بالعربية وبألوان Sunline.
 
 ### جديد البناء 30
 - **صفحة «التخزين» الجديدة (تحت الأونلاين):** العب في Sunline بحفظك من مشغّل آخر في جهازك بضغطة واحدة، وأكمل منه في أي البرنامجين: يأخذ Sunline آخر تقدّمك قبل اللعب، ويعيده إلى البرنامج الآخر بعده. حفظ Sunline يبقى مستقلًا.
@@ -53,6 +56,9 @@
 - **A newer engine:** Sunline Engine 4.0 went from a test release to a stable one of its makers, with all of Sunline's changes. Ray tracing takes less card memory on NVIDIA, sound is lighter on the processor, and crashes were fixed. Your saves are backed up before its first start.
 - **Native, a new way of drawing (a trial, off by default):** turn it on under Graphics if you want it. Its first start prepares shaders of its own for several minutes; the usual ones stay as they are. RTX and RX 9000 cards only. On some NVIDIA cards the game may stop after 20 to 50 minutes: turn it off then.
 - **AMD Anti-Lag 2:** less delay between your press and the game on AMD cards.
+- **Online is VI:MP 0.3.9:** fights, falls and driving look closer to what the other player really does; trains, indicators and doors are seen by everyone; M opens the full map in free roam, and the pause menu can leave the server. **Everyone who plays with you needs this update.**
+- **New choices for the host:** how many people, how many cars, whether everyone sees the same ones or each player has their own, and the whole map open.
+- **The new cheats menu (F4):** from 0.13 to 0.15.5, and it works with the new engine and with Native. New in it: the game's shops where you stand (clothes, barber, tattoos, mod shop), handling for each car with a drift setup, your own number plate and a police siren, your songs as a radio station, and screenshots. All of it in Arabic too, in Sunline's colours.
 
 ### New in build 30
 - **A new Saves page (under Online):** play in Sunline with your saves from another launcher on your PC with one press, and go on in either program: Sunline takes your latest progress before the game and gives it back to the other program after it. Sunline's own saves stay apart.

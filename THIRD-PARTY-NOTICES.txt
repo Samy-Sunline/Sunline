@@ -42,13 +42,14 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
 
 7. SDL3 (zlib licence), Vodka2\target\release\SDL3.dll and sdl3-license.txt, from libsdl-org/SDL release 3.4.20.
 
-9. Online (the Online page): VI:MP (https://github.com/VI-MP/VI-MP, commit f2a8e9a, 0.3.6; its resources from https://github.com/VI-MP/server-data, commit 9cde6ff), GPL-3.0-or-later:
+9. Online (the Online page): VI:MP (https://github.com/VI-MP/VI-MP, commit 20f8e41, 0.3.9; its resources from https://github.com/VI-MP/server-data, commit 2415c50), GPL-3.0-or-later:
    online\sunline-server.exe, online\client\vimp.asi and vimp.ini, and online\server\resources (its example
    server's resources), built from its source with the name changed to Sunline in the game and the server's
    file name (mods-source\vimp\sunline-brand.patch), as mods-source\vimp\SUNLINE.md says. ViceHook (Ethan Aldrich;
    https://github.com/ACDevkit/vicehook, commit ca2620d, with VI:MP's patches), MIT: online\client\ViceHook.dll,
    with MinHook 1.3.3 (Tsuda Kageyu, BSD-2-Clause) in it. Inside vimp.asi: libopus 1.5.2 (Xiph.Org, BSD-3-Clause),
-   CfxLua (Lua 5.4, Lua.org, PUC-Rio; LuaGLM; MIT) and GLM (MIT), and the fonts Barlow, Barlow Condensed and
+   CfxLua (Lua 5.4, Lua.org, PUC-Rio; LuaGLM; MIT) and GLM (MIT), VISE's map and streaming code (letilav0, MIT),
+   modsdk's pause menu builder (the modsdk authors, MIT), and the fonts Barlow, Barlow Condensed and
    Mr Dafoe (SIL Open Font License 1.1). Their licences are in online\licenses\.
    igd-next (MIT), in Sunline.exe, asks the router to open the port (UPnP).
 
@@ -61,9 +62,10 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    Sunline.exe uses to carry the online game through Steam's relays (as app 480, Spacewar). Steam itself is not
    included: each player runs their own.
 
-12. Cheats (the Cheats page): Kerosene 0.13.0 (ACDevkit and the Kerosene contributors, https://github.com/ACDevkit/Kerosene,
-   commit 04aca3f), MIT: mods\cheats\Kerosene.asi and its data in mods\cheats\Kerosene; ViceHook 0.10.1 (Ethan Aldrich
-   and contributors, https://github.com/ACDevkit/vicehook, branch larp-support, commit ca9eadf), MIT, with MinHook
+12. Cheats (the Cheats page): Kerosene 0.15.5-alpha (ACDevkit and the Kerosene contributors, https://github.com/ACDevkit/Kerosene,
+   commit 5e18ecb), MIT: mods\cheats\Kerosene.asi and its data in mods\cheats\Kerosene, with SafetyHook 0.7.0 (BSL-1.0)
+   and Zydis (MIT) in it; ViceHook 0.38.0 (Ethan Aldrich
+   and contributors, https://github.com/0x000NULL/vicehook, tag v0.38.0), MIT, with MinHook
    (BSD-2-Clause) and the other material its NOTICE lists: mods\cheats\ViceHook.dll. Built from their source
    (mods-source\cheats\SUNLINE.md); their licences are in mods\cheats\licenses\.
 

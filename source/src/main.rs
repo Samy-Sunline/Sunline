@@ -168,10 +168,16 @@ struct Settings {
     /// The host's choices when this Sunline hosts: story missions (else free roam), the police.
     online_story: bool,
     online_police: bool,
-    /// The game's own people and traffic around each player (else players only).
+    /// The game's own people and traffic (else players only), how many of each (`online::AMOUNTS`),
+    /// and whether everyone sees the same ones.
     online_world: bool,
+    online_people: u8,
+    online_traffic: u8,
+    online_shared: bool,
     /// Players can always hurt each other (else only after /pvp).
     online_pvp: bool,
+    /// The whole map without its fog for everyone on the server.
+    online_map: bool,
     /// The host's settings shown open on the Online page.
     /// The online save played on: a named one (`online::saves_list`), or "" for a new copy of the
     /// story saves at every start.
@@ -276,7 +282,12 @@ impl Default for Settings {
             online_story: false,
             online_police: false,
             online_world: true,
+            // As before: shared, and half of them (VI:MP's own number for a shared world).
+            online_people: 50,
+            online_traffic: 50,
+            online_shared: true,
             online_pvp: false,
+            online_map: false,
             online_save: String::new(),
             online_server: String::new(),
             online_story_now: false,
@@ -1515,6 +1526,21 @@ impl App {
                         opt_row(ui, &l, opt_name(&l, "People and traffic", "الناس والزحمة", false), String::new(), |ui| {
                             toggle(ui, &mut self.s.online_world);
                         });
+                        if self.s.online_world {
+                            for (id, en, ar, n) in [("online people", "How many people", "عدد الناس", &mut self.s.online_people), ("online traffic", "How many cars", "عدد السيارات", &mut self.s.online_traffic)] {
+                                opt_row(ui, &l, opt_name(&l, en, ar, false), String::new(), |ui| {
+                                    let shown = online::AMOUNTS.iter().find(|a| a.0 == *n).map(|a| tr(&l, a.1, a.2)).unwrap_or_else(|| format!("{n}%"));
+                                    egui::ComboBox::from_id_salt(id).width(130.0).selected_text(shown).show_ui(ui, |ui| {
+                                        for a in online::AMOUNTS {
+                                            ui.selectable_value(n, a.0, tr(&l, a.1, a.2));
+                                        }
+                                    });
+                                });
+                            }
+                            opt_row(ui, &l, opt_name(&l, "The same for everyone", "مشتركة بين الجميع", false), tr_wrap(&l, "Everyone sees the same people, cars and trains; half of them works best. Off: each player has their own, and the others do not see them.", "يرى الجميع الناس والسيارات والقطارات نفسها، والأفضل معها اختيار النصف. عند الإيقاف: لكل لاعب ناسه وسياراته، ولا يراها غيره.", 60), |ui| {
+                                toggle(ui, &mut self.s.online_shared);
+                            });
+                        }
                         if !self.s.online_story {
                             opt_row(ui, &l, opt_name(&l, "Police", "الشرطة", false), String::new(), |ui| {
                                 toggle(ui, &mut self.s.online_police);
@@ -1522,6 +1548,9 @@ impl App {
                         }
                         opt_row(ui, &l, opt_name(&l, "Fighting open to all", "القتال مفتوح للجميع", false), tr_wrap(&l, "Off: only between players who typed /pvp in the chat.", "عند الإيقاف: فقط بين من كتبوا \u{200E}/pvp في الدردشة.", 60), |ui| {
                             toggle(ui, &mut self.s.online_pvp);
+                        });
+                        opt_row(ui, &l, opt_name(&l, "Whole map open", "الخريطة مكشوفة كاملة", false), tr_wrap(&l, "No fog on the map for anyone. Off: as each player's save has it. In free roam, M opens the full map.", "بلا ضباب على الخريطة للجميع. عند الإيقاف: كما في حفظ كل لاعب. وفي التجول الحر يفتح زر M الخريطة الكاملة.", 60), |ui| {
+                            toggle(ui, &mut self.s.online_map);
                         });
                         body_line(ui);
                         ui.add_space(4.0);
@@ -1536,9 +1565,13 @@ impl App {
                 } else {
                     card(ui, &tr(&l, "Your server is on", "سيرفرك يعمل"), |ui| {
                         let mut rules = vec![if self.s.online_story { tr(&l, "Story missions", "مهام القصة") } else if self.s.online_police { tr(&l, "Free roam with police", "تجول حر مع الشرطة") } else { tr(&l, "Free roam, no police", "تجول حر بدون شرطة") }];
-                        rules.push(if self.s.online_world { tr(&l, "people and traffic", "ناس وزحمة") } else { tr(&l, "players only", "لاعبون فقط") });
+                        rules.push(online_world_text(&l, self.s.online_world && self.s.online_people + self.s.online_traffic > 0, self.s.online_shared));
                         rules.push(if self.s.online_pvp { tr(&l, "fighting open to all", "القتال مفتوح") } else { tr(&l, "fighting after /pvp", "القتال بعد \u{200E}/pvp") });
+                        if self.s.online_map {
+                            rules.push(tr(&l, "whole map open", "الخريطة مكشوفة"));
+                        }
                         dots(ui, &l, &rules);
+                        desc_label(ui, &l, tr(&l, "Friends need the same Sunline version as yours.", "يحتاج أصدقاؤك إلى إصدار Sunline نفسه الذي عندك."));
                         ui.add_space(6.0);
                         let sv = self.steam.as_ref().map(|b| b.view.lock().unwrap().clone()).unwrap_or_default();
                         if !sv.error.is_empty() {
@@ -1669,9 +1702,13 @@ impl App {
                             ui.add_space(6.0);
                             ui.label(bold(tr(&l, &format!("{host}'s server"), &format!("سيرفر {host}")), 16.5));
                             let mode = if v.story { tr(&l, "Story missions", "مهام القصة") } else if v.police { tr(&l, "Free roam with police", "تجول حر مع الشرطة") } else { tr(&l, "Free roam, no police", "تجول حر بدون شرطة") };
-                            let world = if v.world { tr(&l, "people and traffic", "ناس وزحمة") } else { tr(&l, "players only", "لاعبون فقط") };
+                            let world = online_world_text(&l, v.world, v.shared);
                             let pvp = if v.pvp { tr(&l, "fighting open to all", "القتال مفتوح") } else { tr(&l, "fighting after /pvp", "القتال بعد \u{200E}/pvp") };
-                            dots(ui, &l, &[mode, world, pvp]);
+                            let mut rules = vec![mode, world, pvp];
+                            if v.map {
+                                rules.push(tr(&l, "whole map open", "الخريطة مكشوفة"));
+                            }
+                            dots(ui, &l, &rules);
                         }
                         ui.add_space(6.0);
                         row(ui, &l, |ui| {
@@ -1754,7 +1791,7 @@ impl App {
                 ui.label(RichText::new(&self.online_note).color(warn));
             }
             if start_host {
-                self.online_note = match online::start(&self.online, &self.s.online_name, &self.s.online_password, online::Rules { story: self.s.online_story, police: self.s.online_police, world: self.s.online_world, pvp: self.s.online_pvp }, ctx) {
+                self.online_note = match online::start(&self.online, &self.s.online_name, &self.s.online_password, online::Rules { story: self.s.online_story, police: self.s.online_police, world: self.s.online_world, people: self.s.online_people, traffic: self.s.online_traffic, shared: self.s.online_shared, pvp: self.s.online_pvp, map: self.s.online_map }, ctx) {
                     Ok(()) => {
                         self.steam = Some(steamnet::host(online::PORT, ctx));
                         self.lobby = Some(online::lobby_join(&format!("127.0.0.1:{}", online::PORT), &self.s.online_name, &self.s.online_password, ctx));
@@ -4701,6 +4738,17 @@ fn opt_row(ui: &mut egui::Ui, l: &str, name: egui::text::LayoutJob, meaning: Str
     let mut side = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(trail));
     side.spacing_mut().interact_size.y = 34.0; // a box is placed by this height: level with the name
     control(&mut side);
+}
+
+/// The people and traffic of an online server, in a few words.
+fn online_world_text(l: &str, world: bool, shared: bool) -> String {
+    if !world {
+        tr(l, "players only", "لاعبون فقط")
+    } else if shared {
+        tr(l, "shared people and traffic", "ناس وزحمة مشتركة")
+    } else {
+        tr(l, "people and traffic", "ناس وزحمة")
+    }
 }
 
 /// An option's name in a fixed width, on the reading side of its box.

@@ -4,7 +4,7 @@ VI:MP, the GTA VI multiplayer (https://github.com/VI-MP/VI-MP, GPL-3.0-or-later)
 Its source is not copied here: it is the commit below of its repository, with one change,
 `sunline-brand.patch` (this folder): the game shows the name Sunline where VI:MP's own build shows VI:MP
 (the wordmark at the bottom left and on its panels, its console, its interface size setting, its network
-error), its interface has Sunline's colours (the palette in `client/ui_kit.h`), and the server program is `sunline-server.exe`, "Sunline online server" in its file details.
+error, what it says to a player with an older version), its interface has Sunline's colours (the palette in `client/ui_kit.h`), and the server program is `sunline-server.exe`, "Sunline online server" in its file details.
 VI:MP's copyright line in those details is kept.
 And `sunline-lobby.patch`: the server's `/vimp/sunline-lobby` (behind its password, like the rest of
 `/vimp/`): a Sunline says its player is there every few seconds, before and while they play, and it
@@ -12,14 +12,15 @@ answers who is in the lobby, who is in the game, and the host's choices (`sets s
 
 | What | Source | Commit |
 |---|---|---|
-| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `f2a8e9ad23ffec1810cb803a95a018d26c90f2f8` (0.3.6) |
+| `online\sunline-server.exe` | VI:MP, `server` (Rust), with `sunline-brand.patch` and `sunline-lobby.patch` | `20f8e410826e1e9a85990f3d9f6d190247a7b68b` (0.3.9) |
 | `online\client\vimp.asi` | VI:MP, `client` (C++), with `sunline-brand.patch` | the same |
 | `online\client\ViceHook.dll` | https://github.com/ACDevkit/vicehook (MIT), with VI:MP's `third_party/vicehook-patches` | `ca2620d665cec897908921f0de695bd77e7951a2` (the one VI:MP's `release.yml` pins) |
-| `online\server\resources\` | VI:MP's `server-data` submodule (https://github.com/VI-MP/server-data, GPL-3.0), its `resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | `9cde6ff3c36cc921468149e406db4e3860cb18e6` |
+| `online\server\resources\` | VI:MP's `server-data` submodule (https://github.com/VI-MP/server-data, GPL-3.0), its `resources`: sessionmanager, spawnmanager, basic-gamemode, hardcap, chat, playerlist, playernames, playerblips, pvp | `2415c50efaa0ccbc2fc7e25dc63b0079b113090d` |
 | `online\client\vimp.ini` | VI:MP's `client/vimp.ini.example` with `log_upload=0` and `log_upload_previous=0` (no log is sent to a server), `passenger_key=Z` (G is the game's quick throw) and `scoreboard_key=none` (a test panel; F4 opens the cheats) | the same |
+| `online\client.sha256` | The hashes of `vimp.asi` and of both ViceHook builds (this one and the cheats'): the server checks its players' files against them, in its log only, and without the file it would ask GitHub for them | |
 
 Sunline writes `online\server\server.cfg` at each start of hosting (`source/src/online.rs`): port 7788 on UDP and
-TCP, 8 players, the optional password, the host's choices (`vimp_pvp` on or opt-in, `vimp_world_mode` local or empty), `vimp_jacking off` (getting into a seat a player sits in gives a free seat), the resources above, and not on VI:MP's public list
+TCP, 8 players, the optional password, the host's choices (`vimp_pvp` on or opt-in, `vimp_npc_dense` and `vimp_traffic_dense` 0 to 100, `vimp_worldsync` on or off, `vimp_map_reveal` on or not set), `vimp_jacking off` (getting into a seat a player sits in gives a free seat), the resources above, and not on VI:MP's public list
 (`sv_master` stays off). At Play it gives the client `VIMP_SERVER`, `VIMP_NAME`, `VIMP_FREEROAM=1`,
 `VIMP_PASSWORD` and `VIMP_CACHE_DIR`, and the engine a copy of the saves (`LARP_DATA_DIR`).
 
@@ -50,7 +51,7 @@ ninja -C vicehook/build ViceHook
 # libopus 1.5.2 into VI-MP/third_party/opus (VI-MP/tools/fetch-opus.ps1 has its URL and SHA-256)
 cmake -S VI-MP/client -B VI-MP/build/client -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=$PWD/clangcl.cmake -DVICEHOOK_DIR=$PWD/vicehook \
-  -DOPUS_X86_MAY_HAVE_SSE4_1=OFF -DOPUS_X86_MAY_HAVE_AVX2=OFF
+  -DOPUS_X86_MAY_HAVE_SSE4_1=OFF -DOPUS_X86_MAY_HAVE_AVX2=OFF   # and /clang:-mssse3 in CMAKE_CXX_FLAGS (page_texture.cpp)
 llvm-lib /out:VI-MP/build/client/m.lib empty.obj   # opus asks for libm, which Windows has not: an empty one
 ninja -C VI-MP/build/client vimp
 ```

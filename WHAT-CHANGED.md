@@ -146,8 +146,8 @@ Up to build 31, 30 December 2026. What each update brings to the player is in [R
 | | تعديلاتنا |
 |---|---|
 | تبديل الشخصية (Alpha 2.5.1) | يعمل مع اللعبة المعرّبة، وقائمة F5 بألوان Sunline |
-| قائمة الغش (F4) | عربية كاملة بأكثر من 4,600 نص، وتُفتح من اليد بـL1+R1+L3+R3، وأوامر الفلوس تعمل مع التعريب |
-| الأونلاين (VI:MP 0.3.6) | غرفة انتظار تعرض من دخل، وإعدادات للمستضيف، ولا تُرسل السجلات إلى السيرفر |
+| قائمة الغش (F4، من Kerosene 0.15.5) | عربية كاملة بأكثر من 7,000 نص، وتُفتح من اليد بـL1+R1+L3+R3، وأوامر الفلوس تعمل مع التعريب |
+| الأونلاين (VI:MP 0.3.9) | غرفة انتظار تعرض من دخل، وإعدادات للمستضيف (عدد الناس والسيارات، وهل هي مشتركة، والخريطة المكشوفة)، ولا تُرسل السجلات إلى السيرفر |
 | صوت ماندي | تجهيزه يعمل على اللعبة المعرّبة، ومجلد اللعبة لا يتغير |
 | عدّاد السرعة | خيار الدفع (N2O) متوقف في البداية |
 | اتساع الكاميرا | مود من Sunline: من x0.9 إلى x1.7 في الشخص الثالث |
@@ -294,8 +294,8 @@ They are built from their sources, and our changes to each are in its folder in 
 | | Our changes |
 |---|---|
 | Protagonist Swap (Alpha 2.5.1) | Works with the translated game, with its F5 menu in Sunline's colours |
-| The cheats menu (F4) | All in Arabic, more than 4,600 texts; opens on a controller with L1+R1+L3+R3; the money cheats work with the translation |
-| Online (VI:MP 0.3.6) | A lobby that shows who is in, settings for the host, and no logs sent to the server |
+| The cheats menu (F4, from Kerosene 0.15.5) | All in Arabic, more than 7,000 texts; opens on a controller with L1+R1+L3+R3; the money cheats work with the translation |
+| Online (VI:MP 0.3.9) | A lobby that shows who is in, settings for the host (how many people and cars, whether they are shared, the whole map open), and no logs sent to the server |
 | Mandy's voice | Prepared on the translated game too, and the game folder is not changed |
 | The speedometer | Its push (N2O) is off at first |
 | Camera width | Sunline's own mod: x0.9 to x1.7 in third person |

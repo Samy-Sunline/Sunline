@@ -48,7 +48,7 @@ pub const GOALS: &str = "local-achievements";
 /// The list of the files Sunline put into an engine's mods folder.
 const PLACED: &str = "sunline-mods.txt";
 
-/// The cheats (the Cheats page): Kerosene (ACDevkit, MIT) on ViceHook 0.10.1, both built from source, in
+/// The cheats (the Cheats page): Kerosene (ACDevkit, MIT) on ViceHook 0.38.0, both built from source, in
 /// `mods\cheats` with Kerosene's data in `mods\cheats\Kerosene`. Not on the Mods page.
 pub const CHEATS: &str = "cheats";
 /// Kerosene's switches the Cheats page sets: its "Remember Options" keys in its settings.ini, which it

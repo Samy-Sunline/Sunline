@@ -1,5 +1,5 @@
 diff --git a/client/console.h b/client/console.h
-index 597aec0..628fa7d 100644
+index 597aec01..628fa7d4 100644
 --- a/client/console.h
 +++ b/client/console.h
 @@ -62,7 +62,7 @@ std::vector<Setting>& settingsList() {
@@ -21,10 +21,10 @@ index 597aec0..628fa7d 100644
  
  // ---- every tick: the lines typed (natives work here) ----------------------------------------------------------
 diff --git a/client/settings.h b/client/settings.h
-index 1bf6af3..2394fb9 100644
+index b3114490..2b875519 100644
 --- a/client/settings.h
 +++ b/client/settings.h
-@@ -334,7 +334,7 @@ std::vector<Opt>& opts() {
+@@ -345,7 +345,7 @@ std::vector<Opt>& opts() {
      o.push_back(toggle("disable_phone", "Interface", "Game phone off",
                         "On: the game's phone does not open (INPUT_PHONE disabled, and the T key kept from the game).",
                         &g_phoneOff));
@@ -34,7 +34,7 @@ index 1bf6af3..2394fb9 100644
      {
          // The player's own switch; voiceFollowResources opens the microphone within a second, if a resource uses voice.
 diff --git a/client/ui_kit.h b/client/ui_kit.h
-index 13b5888..256b345 100644
+index 375b26a7..6e87fb20 100644
 --- a/client/ui_kit.h
 +++ b/client/ui_kit.h
 @@ -34,9 +34,9 @@ namespace kit {
@@ -50,7 +50,7 @@ index 13b5888..256b345 100644
  
  // One colour of the palette by its theme.json name (personal::colourNames); false for an unknown name.
  inline bool setColour(const std::string& name, uint32_t rgb) {
-@@ -368,57 +368,17 @@ inline void dot(float cx, float cy, float d, uint32_t rgb, float a = 1.0f) {
+@@ -372,57 +372,17 @@ inline void dot(float cx, float cy, float d, uint32_t rgb, float a = 1.0f) {
      slant(cx - d / 2 - lean(d) / 2, cy - d / 2, d + lean(d), d, rgb, a);
  }
  
@@ -113,10 +113,10 @@ index 13b5888..256b345 100644
  
  // ---- what the interface shows -------------------------------------------------------------------------------
 diff --git a/client/vimp.cpp b/client/vimp.cpp
-index 917c61a..177fcc6 100644
+index 80e15ea6..a4a7f2f7 100644
 --- a/client/vimp.cpp
 +++ b/client/vimp.cpp
-@@ -6692,7 +6692,7 @@ void drawDebug(Ped me, uint64_t now) {
+@@ -7403,7 +7403,7 @@ void drawDebug(Ped me, uint64_t now) {
      drawRect(0.005f, 0.04f, 0.50f, 0.021f * rows + 0.01f, 0x000000A8u);
      float y = 0.045f;
      char b[320];
@@ -125,7 +125,25 @@ index 917c61a..177fcc6 100644
               g_cfg.server.c_str(), g_clock.rttMs, g_clock.have ? "ok" : "not synced", "lead");
      line(y, b, 0x80FFFFFFu);
      snprintf(b, sizeof b, "reliable lane: %zu unacked, %u received | last data from the server %llu ms ago",
-@@ -10778,7 +10778,7 @@ void scriptMain() {
+@@ -10637,7 +10637,7 @@ void work() {
+             const auto parts = split(res);
+             const std::string rejoin = parts.size() >= 5 ? parts[4] : "";
+             if (n < 0) {
+-                r.text = "this server's custom models changed: join again from the VI:MP launcher to get them";
++                r.text = "this server's custom models changed: join again from Sunline to get them";
+             } else {
+                 r.ok = true;
+                 r.rev = unhex(f[2]);
+@@ -10648,7 +10648,7 @@ void work() {
+         } else if (f.size() >= 1 && f[0] == "none") {
+             r.text = "the server streams nothing now; what was loaded stays until you join again";
+         } else if (!add) {
+-            r.text = "this server's custom models changed: join again from the VI:MP launcher to get them";
++            r.text = "this server's custom models changed: join again from Sunline to get them";
+         } else {
+             r.text = "could not download the changed files: " + (f.size() >= 2 ? f[1] : line);
+         }
+@@ -11843,7 +11843,7 @@ void scriptMain() {
      }
      if (!openSocket()) {
          while (true) {
@@ -135,7 +153,7 @@ index 917c61a..177fcc6 100644
          }
      }
 diff --git a/packaging/winres.rs b/packaging/winres.rs
-index eaba490..1b19b3e 100644
+index eaba4903..1b19b3ec 100644
 --- a/packaging/winres.rs
 +++ b/packaging/winres.rs
 @@ -89,13 +89,13 @@ BEGIN
@@ -155,7 +173,7 @@ index eaba490..1b19b3e 100644
        VALUE "Comments", "Open source: https://github.com/VI-MP/VI-MP"
      END
 diff --git a/server/build.rs b/server/build.rs
-index 2c5453c..8018771 100644
+index 2c5453c2..8018771a 100644
 --- a/server/build.rs
 +++ b/server/build.rs
 @@ -3,5 +3,5 @@
@@ -165,3 +183,20 @@ index 2c5453c..8018771 100644
 -    winres::embed(winres::Exe { file: "vimp-server.exe", description: "VI:MP dedicated server", icon: None, gui: false });
 +    winres::embed(winres::Exe { file: "sunline-server.exe", description: "Sunline online server", icon: None, gui: false });
  }
+diff --git a/server/src/lib.rs b/server/src/lib.rs
+index 32ba16d2..789d6604 100644
+--- a/server/src/lib.rs
++++ b/server/src/lib.rs
+@@ -2258,10 +2258,9 @@ impl Core {
+                     if older {
+                         let had = have.as_deref().unwrap_or("older than 0.2.9-beta.2");
+                         // The short reason is cut at 32 bytes (what an older client shows); the text says the rest.
+-                        let short = format!("Update VI:MP to {need}+");
++                        let short = "Update Sunline to join".to_string();
+                         let full = format!(
+-                            "This server runs VI:MP {need} and lets in that version or newer; your game has {had}. Update with the launcher{}.",
+-                            if need.contains('-') { " (the Beta channel: this is a beta)" } else { "" }
++                            "This server needs online version {need} or newer; yours is {had}. Update Sunline, then join again."
+                         );
+                         self.log.push(format!("refused {from} ({name}): client {had}, the server wants {need} or newer"));
+                         self.out.push((from, Msg::refuse_with_text(&short, &full)));
