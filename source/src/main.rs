@@ -23,6 +23,7 @@ mod single;
 mod summary;
 mod saves;
 mod saves_page;
+mod graphics_page;
 mod hardware;
 mod shaders;
 mod update;
@@ -271,10 +272,10 @@ impl Preset {
     /// A few words on it, for its tile.
     fn short(self) -> (&'static str, &'static str) {
         match self {
-            Preset::Performance => ("Lightest, 6-8 GB", "الأخف، لكروت 6 إلى 8GB"),
-            Preset::SeriesS => ("1080p, no ray tracing", "1080p بدون تتبع أشعة"),
-            Preset::SeriesX => ("Your screen's size", "بدقة شاشتك"),
-            Preset::High => ("Above the console", "أعلى من الجهاز، والأثقل"),
+            Preset::Performance => ("Lightest", "الأخف، حتى 8GB"),
+            Preset::SeriesS => ("1080p, no RT", "1080p بلا RT"),
+            Preset::SeriesX => ("Screen size", "بدقة شاشتك"),
+            Preset::High => ("Heaviest", "الأعلى والأثقل"),
         }
     }
 
@@ -290,7 +291,7 @@ impl Preset {
             Preset::Performance => ("Performance", "أداء",
                 "For 6-8 GB cards: Series S with DLSS Performance, lighter shadows, fog, reflections, water and trees, fewer people and cars and a shorter draw distance (80%), frame generation. Ray tracing off.",
                 "لكروت 6 إلى 8 غيغابايت: Series S مع DLSS الأداء، وظلال وضباب وانعكاسات وماء وأشجار أخف، ومشاة وسيارات أقل ومسافة رسم أقصر (80%)، وتوليد الإطارات. تتبع الأشعة مطفأ."),
-            Preset::High => ("High quality", "جودة عالية",
+            Preset::High => ("High", "جودة عالية",
                 "Above the console: Series X at the screen's size with DLSS Quality, higher shadows, lighting, reflections, water, trees and textures, a longer draw distance (125%), frame generation. The heaviest.",
                 "أعلى من الجهاز: Series X بدقة شاشتك مع DLSS الجودة، وظلال وإضاءة وانعكاسات وماء وأشجار وخامات أعلى، ومسافة رسم أطول (125%)، وتوليد الإطارات. الأثقل."),
         }
@@ -695,16 +696,9 @@ struct App {
     /// The Discord presence's switch while it is shown.
     presence: Option<Arc<std::sync::atomic::AtomicBool>>,
     arabic_asked: bool,
-    /// The graphics page shows all the engine's settings instead of the quick options.
-    all_graphics: bool,
-    /// The section open in All settings.
-    graphics_page: usize,
-    /// The search over all the engine's settings.
-    option_find: String,
+    view: graphics_page::View,
     /// When the engine's settings.ini was last read (F10 writes it while the game runs).
     engine_seen: Option<std::time::SystemTime>,
-    /// The choices before every one was put back to the original, to undo it.
-    undo: Option<Box<Settings>>,
     /// The last session of each engine, read again when its log changes.
     sessions: [(Option<std::time::SystemTime>, Option<summary::Summary>); 2],
     /// NVIDIA's shader memory is being set now.
@@ -770,11 +764,8 @@ impl App {
             new_save: String::new(),
             voice_looked: false,
             arabic_asked: false,
-            all_graphics: false,
-            graphics_page: 0,
-            option_find: String::new(),
+            view: Default::default(),
             engine_seen: None,
-            undo: None,
             nv_busy: Default::default(),
             mod_note: String::new(),
             sessions: Default::default(),
@@ -808,7 +799,7 @@ impl App {
     /// Starts the game: the saves are looked at first, then everything goes on a thread ([`run_game`]).
     fn start(&mut self, ctx: egui::Context) {
         self.adopt_f10();
-        self.undo = None;
+        self.view.undo = None;
         self.s.setup_done |= self.s.ready_to_play();
         self.page = Page::Home;
         let s = self.s.clone();
@@ -1862,55 +1853,6 @@ impl App {
         self.s.engine_game.extend(f10::changed(file, self.s.items()));
     }
 
-    /// The graphics page: the ready sets and what most players change, or all of the engine's own settings (F10).
-    fn game_card(&mut self, ui: &mut egui::Ui, running: bool) {
-        let l = self.s.lang.clone();
-        self.adopt_f10();
-        let items = self.s.items();
-        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-            page_title(ui, tr(&l, "Graphics and performance", "الرسوم والأداء"), None);
-            if running {
-                ui.label(RichText::new(words(ui, &l, "The game is running: change these from F10 inside the game. Here they unlock when the game closes.", "اللعبة تعمل الآن: غيّر الإعدادات من قائمة F10 داخل اللعبة، وستُتاح هنا بعد إغلاقها.")).color(Color32::from_rgb(230, 200, 120)));
-            }
-            row(ui, &l, |ui| {
-                let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-                if chip(ui, tr(&l, "Quick", "سريعة"), !self.all_graphics, half).clicked() {
-                    self.all_graphics = false;
-                }
-                if chip(ui, tr(&l, "All settings", "كل الإعدادات"), self.all_graphics, half).clicked() {
-                    self.all_graphics = true;
-                }
-            });
-            ui.add_space(8.0);
-            self.s.track_custom();
-            ui.add_enabled_ui(!running, |ui| {
-                if !self.all_graphics {
-                    self.preset_tiles(ui);
-                }
-                self.dlss5_warning(ui);
-                if self.all_graphics {
-                    self.all_options(ui, items);
-                } else {
-                    self.quick_options(ui, items);
-                }
-                ui.add_space(8.0);
-                row(ui, &l, |ui| {
-                    if quiet_button(ui, tr(&l, "Put every setting back to the original", "إعادة كل الإعدادات إلى الأصلي"), 36.0).clicked() {
-                        self.undo = Some(Box::new(self.s.clone()));
-                        self.s.original_graphics();
-                    }
-                    if self.undo.is_some() && quiet_button(ui, tr(&l, "Undo", "تراجع"), 36.0).clicked() {
-                        if let Some(b) = self.undo.take() {
-                            let s = &mut self.s;
-                            (s.game, s.engine_game, s.rtx, s.vsync, s.f9_start) = (b.game, b.engine_game, b.rtx, b.vsync, b.f9_start);
-                            (s.preset, s.preset_values, s.custom) = (b.preset, b.preset_values, b.custom);
-                        }
-                    }
-                });
-            });
-        });
-    }
-
     /// What does not work together, said with its cure.
     fn dlss5_warning(&mut self, ui: &mut egui::Ui) {
         if !self.s.nr_risky() {
@@ -1936,198 +1878,6 @@ impl App {
             });
         });
         ui.add_space(6.0);
-    }
-
-    /// Quick: what most players change, in groups, each choice one press away.
-    fn quick_options(&mut self, ui: &mut egui::Ui, items: &'static [f10::Item]) {
-        let l = self.s.lang.clone();
-        const QUICK: [(Icon, &str, &str, &[&str]); 4] = [
-            (Icon::Screen, "Picture", "الصورة", &["resolution", "upscaler", "upscaler_mode", "ray_tracing"]),
-            (Icon::Gauge, "Smoothness", "السلاسة", &["frame_generation", "frame_generator", "frame_rate", "vsync", "reflex", "anti_lag"]),
-            (Icon::Bolt, "DLSS 5", "DLSS 5", &["neural_rendering", "neural_rendering_scale", "neural_rendering_strength", "nr_intensity"]),
-            (Icon::Chip, "Lighter on the PC", "تخفيف الحمل على الجهاز", &["texture_detail", "draw_scale", "crowd_density", "traffic_density"]),
-        ];
-        self.engine_card(ui);
-        for (icon, en, ar, keys) in QUICK {
-            if !keys.iter().any(|k| *k == "ray_tracing" || self.f10_applies(k)) {
-                continue;
-            }
-            group_card(ui, &l, icon, tr(&l, en, ar), (0, 0), 0.0, |ui| {
-                for key in keys {
-                    match *key {
-                        "vsync" => self.vsync_row(ui),
-                        "ray_tracing" => self.rtx_row(ui),
-                        key => {
-                            if let Some(item) = items.iter().find(|i| i.key == key) {
-                                self.f10_row(ui, item);
-                            }
-                        }
-                    }
-                }
-            });
-            ui.add_space(4.0);
-        }
-        if self.s.gpu == Gpu::Amd {
-            self.amd_water_card(ui);
-        }
-        group_card(ui, &l, Icon::Keyboard, tr(&l, "In the game", "داخل اللعبة"), (0, 0), 0.0, |ui| {
-            ui.add_space(4.0);
-            let mut keys = vec![("F10", "Settings", "الإعدادات"), ("F9", "Performance panel", "لوحة الأداء"), if self.s.mods_on.get(mods::GOALS).copied().unwrap_or(false) { ("F7", "Achievements", "الإنجازات") } else { ("F7", "First person", "منظور الشخص الأول") }];
-            if self.s.mods_on.get(mods::CHEATS).copied().unwrap_or(false) {
-                keys.push(("F4", "Cheats", "الغش"));
-            }
-            row_wrap(ui, &l, |ui| {
-                for (key, en, ar) in keys {
-                    keycap(ui, key);
-                    ui.label(RichText::new(tr(&l, en, ar)).size(14.0).color(TEXT));
-                    ui.add_space(14.0);
-                }
-            });
-            self.f9_row(ui);
-            if l == "ar" {
-                opt_row(ui, &l, opt_name(&l, "", "قائمتا F10 وF9 بالعربية", false), String::new(), |ui| {
-                    toggle(ui, &mut self.s.overlay_arabic);
-                });
-            }
-        });
-    }
-
-    /// All settings: the sections on the reading side, the chosen one's options beside them; a search over all of them.
-    fn all_options(&mut self, ui: &mut egui::Ui, items: &'static [f10::Item]) {
-        let l = self.s.lang.clone();
-        let button = (!self.option_find.is_empty()).then(|| tr(&l, "Clear", "مسح"));
-        if field(ui, &l, "", &mut self.option_find, &tr(&l, "Search the settings", "ابحث في الإعدادات"), false, button).1 {
-            self.option_find.clear();
-        }
-        ui.add_space(4.0);
-        let find = search_text(&self.option_find);
-        if !find.is_empty() {
-            let has = |names: &[&str]| names.iter().any(|t| search_text(t).contains(&find));
-            card(ui, "", |ui| {
-                let mut any = false;
-                // Sunline's own rows, beside the engine's.
-                let own: [(&[&str], bool, fn(&mut Self, &mut egui::Ui)); 5] = [
-                    (&["ray tracing", "rtx", "تتبع الأشعة"], true, Self::rtx_row),
-                    (&["vsync", "المزامنة الرأسية"], true, Self::vsync_row),
-                    (&["console", "series x", "series s", "xbox", "نسخة الجهاز"], true, Self::console_row),
-                    (&["mfg unlocker", "multi frame generation", "توليد الإطارات"], self.s.gpu != Gpu::Amd, Self::mfg_row),
-                    (&["performance panel", "f9", "لوحة الأداء"], true, Self::f9_row),
-                ];
-                for (names, here, draw) in own {
-                    if here && has(names) {
-                        draw(self, ui);
-                        any = true;
-                    }
-                }
-                let named: Vec<_> = items.iter().filter(|i| !DEAD_OPTIONS.contains(&i.key) && self.fits_card(i.key) && has(&[i.en, i.ar, i.key, GRAPHICS_PAGES[graphics_page(i)].1, GRAPHICS_PAGES[graphics_page(i)].2])).collect();
-                for item in named {
-                    self.f10_option(ui, item, true);
-                    any = true;
-                }
-                if !any {
-                    ui.label(RichText::new(tr(&l, "No setting has that name.", "لا يوجد إعداد بهذا الاسم.")).color(QUIET));
-                }
-            });
-            return;
-        }
-        let shown: Vec<usize> = (0..GRAPHICS_PAGES.len()).filter(|p| *p == ADVANCED_PAGE || items.iter().any(|i| graphics_page(i) == *p && self.f10_applies(i.key))).collect();
-        if !shown.contains(&self.graphics_page) {
-            self.graphics_page = shown[0];
-        }
-        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
-        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-            let list = 206.0;
-            let rest = ui.available_width() - list - 12.0;
-            ui.allocate_ui_with_layout(egui::vec2(list, 0.0), egui::Layout::top_down(text_align(&l)), |ui| {
-                ui.set_width(list);
-                egui::Frame::none().fill(SUNSET_PANEL).rounding(14.0).inner_margin(egui::Margin::same(8.0)).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    for p in shown {
-                        let (icon, en, ar) = GRAPHICS_PAGES[p];
-                        if nav_item(ui, 40.0, self.graphics_page == p, icon, tr(&l, en, ar)).clicked() {
-                            self.graphics_page = p;
-                        }
-                    }
-                });
-            });
-            ui.allocate_ui_with_layout(egui::vec2(rest, 0.0), egui::Layout::top_down(text_align(&l)), |ui| {
-                ui.set_width(rest);
-                let page = self.graphics_page;
-                let (icon, en, ar) = GRAPHICS_PAGES[page];
-                group_card(ui, &l, icon, tr(&l, en, ar), (0, 0), 0.0, |ui| self.options_page(ui, items, page));
-            });
-        });
-    }
-
-    /// One section's options, and putting them back when one was changed.
-    fn options_page(&mut self, ui: &mut egui::Ui, items: &'static [f10::Item], page: usize) {
-        let l = self.s.lang.clone();
-        // The console's own options, whose effect on a PC nobody measured.
-        if items.iter().any(|i| graphics_page(i) == page && matches!(i.section, 3..=7)) {
-            desc_label(ui, &l, tr(&l, "The game's own options; their effect on PC was not measured.", "خيارات اللعبة نفسها، ولم يُقَس أثرها على الكمبيوتر."));
-        }
-        for item in items.iter().filter(|i| graphics_page(i) == page) {
-            self.f10_row(ui, item);
-            match item.key {
-                "upscaler_sharpener" => self.rtx_row(ui),
-                "frame_rate" => self.vsync_row(ui),
-                _ => {}
-            }
-        }
-        if page == ADVANCED_PAGE {
-            self.console_row(ui);
-            if self.s.gpu != Gpu::Amd {
-                self.mfg_row(ui);
-            }
-        }
-        if page == CONTROLS_PAGE {
-            self.f9_row(ui);
-        }
-        let mfg = page == ADVANCED_PAGE && !self.s.mfg().is_empty();
-        if mfg || items.iter().any(|i| graphics_page(i) == page && f10::value(&self.s.engine_game, i.key) != "default") {
-            ui.add_space(6.0);
-            row(ui, &l, |ui| {
-                if ui.button(tr(&l, "Put this section back to the original", "إعادة هذا القسم إلى الأصلي")).clicked() {
-                    for item in items.iter().filter(|i| graphics_page(i) == page) {
-                        self.s.engine_game.remove(item.key);
-                    }
-                    if mfg {
-                        self.s.game.remove(MFG);
-                    }
-                }
-            });
-        }
-    }
-
-    /// The console the game takes itself for.
-    fn console_row(&mut self, ui: &mut egui::Ui) {
-        const CONSOLES: [(&str, &str, &str); 2] = [("series-s", "Series S", "Series S"), ("series-x", "Series X", "Series X")];
-        let l = self.s.lang.clone();
-        let about = tr_wrap(&l, "Which Xbox the game takes itself for. Series X has more detail; Series S is lighter. Applies at the next start.", "جهاز Xbox الذي تظن اللعبة أنها تعمل عليه. Series X بتفاصيل أكثر، وSeries S أخف. يُطبَّق في التشغيل التالي.", 60);
-        let now = self.s.console();
-        if let Some(v) = choice_row(ui, &l, CONSOLE, ("Console", "نسخة الجهاز"), about, &CONSOLES, now) {
-            self.s.game.insert(CONSOLE.into(), v.into());
-        }
-    }
-
-    /// MFG Unlocker: DLSS frame generation past what NVIDIA allows on the card.
-    fn mfg_row(&mut self, ui: &mut egui::Ui) {
-        const CHOICES: [(&str, &str, &str); 3] = [("", "By itself", "تلقائي"), ("1", "On", "تشغيل"), ("0", "Off", "إيقاف")];
-        let l = self.s.lang.clone();
-        let about = tr_wrap(&l, "Someone else's mod that lets RTX 20 and 30 make DLSS frames, and RTX 40 more than 2x. By itself: only when they are chosen. NVIDIA does not support it: choose Off if the picture breaks.", "تعديل من طرف ثالث يتيح لكروت RTX 20 و30 توليد إطارات DLSS، ولكروت RTX 40 أكثر من 2x. تلقائي: يعمل عند اختيارها فقط. لا تدعمه NVIDIA: اختر «إيقاف» إذا فسدت الصورة.", 60);
-        let now = self.s.mfg().to_owned();
-        if let Some(v) = choice_row(ui, &l, MFG, ("MFG Unlocker", "MFG Unlocker"), about, &CHOICES, &now) {
-            self.s.game.insert(MFG.into(), v.into());
-        }
-    }
-
-    /// The engine's performance panel, shown without pressing F9.
-    fn f9_row(&mut self, ui: &mut egui::Ui) {
-        let l = self.s.lang.clone();
-        opt_row(ui, &l, opt_name(&l, "Performance panel (F9) from the start", "لوحة الأداء (F9) من البداية", false), String::new(), |ui| {
-            toggle(ui, &mut self.s.f9_start);
-        });
     }
 
     /// The engine: 5.0, the main one, or 4.0; and its other renderer, off until the player asks for it and only where
@@ -2164,32 +1914,12 @@ impl App {
                 toggle(ui, &mut self.s.native);
             });
             if self.s.native {
-                let warning = if !self.s.engine4 {
-                    tr_wrap(&l, "Its first start converts the game's shaders: about 10 minutes, then up to half an hour that can be left for later. It needs 10 GB free on the drive of Sunline. Some mods and the two dialects may not work with it: turn it off then. Online always uses the usual way.", "يحوّل أول تشغيل لها شيدرز اللعبة: نحو 10 دقائق، ثم حتى نصف ساعة يمكن تأجيلها. تحتاج 10 غيغابايت خالية في قرص Sunline. قد لا تعمل معها بعض المودات واللهجتان: أطفئها عندئذ. الأونلاين يعمل دائمًا بالطريقة العادية.", 90)
-                } else {
-                    tr_wrap(&l, "Its first start prepares shaders of its own for several minutes. On some NVIDIA cards the game stops after 20 to 50 minutes, and some mods may not work with it: turn it off then. Online always uses the usual way.", "يجهّز أول تشغيل لها شيدرز خاصة بها لعدة دقائق. قد تتوقف اللعبة على بعض كروت NVIDIA بعد 20 إلى 50 دقيقة، وقد لا تعمل معها بعض المودات: أطفئها عندئذ. الأونلاين يعمل دائمًا بالطريقة العادية.", 90)
-                };
+                let (en, ar) = native_note(self.s.engine4);
+                let warning = tr_wrap(&l, en, ar, 90);
                 ui.label(RichText::new(warning).size(14.0).color(Color32::from_rgb(255, 190, 90)));
             }
         });
         ui.add_space(4.0);
-    }
-
-    /// AMD in the engine: the sea's black or pixelated blocks.
-    fn amd_water_card(&mut self, ui: &mut egui::Ui) {
-        let l = self.s.lang.clone();
-        ui.with_layout(egui::Layout::top_down(text_align(&l)), |ui| {
-            card(ui, &tr(&l, "Sea fix (AMD)", "إصلاح البحر (AMD)"), |ui| {
-                row(ui, &l, |ui| {
-                    let mut on = self.s.amd_water_fix;
-                    if toggle(ui, &mut on).changed() {
-                        self.s.amd_water_fix = on;
-                    }
-                    ui.label(RichText::new(if on { tr(&l, "On", "مفعّل") } else { tr(&l, "Off", "غير مفعّل") }).strong());
-                });
-                about(ui, &l, tr_wrap(&l, "Removes the black squares in the sea on AMD cards. The shaders are built again once.", "يزيل المربعات السوداء من البحر على كروت AMD. تُبنى الشيدرز من جديد مرة واحدة.", 60));
-            });
-        });
     }
 
     /// NVIDIA's shader memory for the engine: asked for at its first start, and here again when it was refused.
@@ -2218,146 +1948,6 @@ impl App {
                 ui.label(RichText::new(tr(&l, en, ar)).color(colour));
             });
         });
-    }
-
-    /// Whether an option does anything beside the others as chosen: one that does not is left out.
-    fn f10_applies(&self, key: &str) -> bool {
-        let chosen = &self.s.engine_game;
-        let on = |key: &str| !matches!(f10::value(chosen, key), "default" | "off");
-        let nr = self.s.gpu != Gpu::Amd && on("neural_rendering");
-        self.fits_card(key) && match key {
-            k if DEAD_OPTIONS.contains(&k) => false,
-            "ray_reconstruction" => self.s.engine_has(&["dlss/nvngx_dlssd.dll"]),
-            // Each needs a file of NVIDIA's that Sunline does not bring: there once the player has put it in.
-            "beer_rr" => on(key) || self.s.engine_has(&["dlss/nvngx_dlssd.dll"]),
-            "frame_warp" => on(key) || self.s.engine_has(&["dlss/nvngx_latewarp.dll"]),
-            // DLSS 5 turns DLSS upscaling on with it.
-            "upscaler_mode" | "upscaler_sharpening" | "upscaler_sharpener" => on("upscaler") || nr,
-            "scaling_mode" => !on("upscaler") && !nr,
-            "frame_generator" => on("frame_generation"),
-            "gamma" => !on("hdr"),
-            "motion_blur_limit" | "motion_blur_scale" => f10::value(chosen, "motion_blur") != "off",
-            // RenoDX's HDR has rows of its own, in F10.
-            k if k.starts_with("hdr_") => f10::value(chosen, "hdr") == "on",
-            k if k.starts_with("neural_rendering_") || k.starts_with("nr_") => nr,
-            _ => true,
-        }
-    }
-
-    /// Whether an option is for this maker's cards.
-    fn fits_card(&self, key: &str) -> bool {
-        match key {
-            "anti_lag" => self.s.gpu == Gpu::Amd,
-            "reflex" | "ray_reconstruction" | "beer_rr" | "frame_warp" => self.s.gpu != Gpu::Amd,
-            k => self.s.gpu != Gpu::Amd || !(k.starts_with("neural_rendering") || k.starts_with("nr_")),
-        }
-    }
-
-    /// An option on its page: left out while it does nothing.
-    fn f10_row(&mut self, ui: &mut egui::Ui, item: &'static f10::Item) {
-        if self.f10_applies(item.key) {
-            self.f10_option(ui, item, false);
-        }
-    }
-
-    /// One option of the engine's menu: its name, and its choices on the far side.
-    fn f10_option(&mut self, ui: &mut egui::Ui, item: &'static f10::Item, found: bool) {
-        let l = self.s.lang.clone();
-        let now = f10::value(&self.s.engine_game, item.key).to_owned();
-        let (en, ar) = f10::brief(item.key, item.desc_en, item.desc_ar);
-        let mut meaning = tr_wrap(&l, en, ar, 60);
-        // What the card allows: NVIDIA stops RTX 40 at 2x by DLSS; more goes through MFG Unlocker (on by itself).
-        if item.key == "frame_generation" && gpu_found().flatten().is_some_and(|(_, c)| c.contains("RTX 40")) {
-            meaning = format!("{meaning}\n{}", tr(&l, "2x also turns on inside the game. 3x and 4x: choose them here before Play.", "يمكن تشغيل 2x من داخل اللعبة. أما 3x و4x فاخترهما هنا قبل التشغيل."));
-        }
-        // Found by the search, a name that leans on its section is said with it.
-        let page = GRAPHICS_PAGES[graphics_page(item)];
-        let (mut en, mut ar) = (item.en.to_owned(), item.ar.to_owned());
-        if found && matches!(graphics_page(item), 2 | 3 | 9) && !item.ar.contains(GRAPHICS_PAGES[graphics_page(item)].2) && item.key != "neural_rendering" && item.key != "hdr" {
-            (en, ar) = (format!("{}: {en}", page.1), format!("{}: {ar}", page.2));
-        }
-        // Only what works on this card, and with what is beside the engine; what is chosen now stays seen.
-        let amd = self.s.gpu == Gpu::Amd;
-        let fsr = amd || f10::value(&self.s.engine_game, "frame_generator") == "fsr";
-        let values: Vec<_> = item.values.iter().copied().filter(|(v, ..)| *v == now || match (item.key, *v) {
-            ("upscaler" | "frame_generator", "dlss") => !amd,
-            // FSR makes one frame for each of the game's.
-            ("frame_generation", "3x" | "4x") => !fsr,
-            ("upscaler", "xess") => self.s.engine_has(&["xess/libxess.dll"]),
-            ("frame_generator", "xess") => self.s.engine_has(&["xess/libxess_fg.dll", "xess/libxell.dll"]),
-            _ => true,
-        }).collect();
-        if let Some(v) = choice_row(ui, &l, item.key, (&en, &ar), meaning, &values, &now) {
-            self.s.engine_game.insert(item.key.into(), v.into());
-            if (item.key, v) == ("frame_generator", "fsr") && matches!(f10::value(&self.s.engine_game, "frame_generation"), "3x" | "4x") {
-                self.s.engine_game.insert("frame_generation".into(), "2x".into());
-            }
-        }
-    }
-
-    /// Ray tracing, as a row among the engine's options.
-    fn rtx_row(&mut self, ui: &mut egui::Ui) {
-        let l = self.s.lang.clone();
-        let mut on = self.s.rtx;
-        let about = tr_wrap(&l, "More lifelike light, shadows and reflections, at fewer frames.", "إضاءة وظلال وانعكاسات أقرب للواقع، لكن بإطارات أقل.", 60);
-        opt_row(ui, &l, opt_name(&l, "Ray tracing", "تتبع الأشعة (Ray Tracing)", false), about, |ui| {
-            toggle(ui, &mut on);
-        });
-        if on != self.s.rtx {
-            self.s.rtx = on;
-            self.s.apply_rtx();
-            // The switch is part of the preset, not a change of the player's own.
-            if self.s.preset.is_some() {
-                self.s.preset_values = Some(self.s.current_values());
-            }
-        }
-    }
-
-    /// VSync, as a row among the engine's options.
-    fn vsync_row(&mut self, ui: &mut egui::Ui) {
-        let l = self.s.lang.clone();
-        let about = tr_wrap(&l, "Shows whole frames in step with the screen: no tearing, a little more input delay.", "تعرض الإطارات كاملة مع تحديث الشاشة: بلا تقطّع في الصورة، مع تأخير بسيط في الاستجابة.", 46);
-        opt_row(ui, &l, opt_name(&l, "VSync", "المزامنة الرأسية (VSync)", false), about, |ui| {
-            toggle(ui, &mut self.s.vsync);
-        });
-    }
-
-    /// The ready sets as tiles, from the lightest to the heaviest, the one for this PC marked; then the PC's line,
-    /// and the way back to the player's own choices.
-    fn preset_tiles(&mut self, ui: &mut egui::Ui) {
-        let l = self.s.lang.clone();
-        let best = Preset::for_this_pc_ready();
-        let mut chosen = None;
-        let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
-        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
-            let width = (ui.available_width() - 30.0) / 4.0;
-            for p in Preset::ALL {
-                let (en, ar, den, dar) = p.text();
-                let (sen, sar) = p.short();
-                if preset_tile(ui, &l, width, tr(&l, en, ar), tr(&l, sen, sar), self.s.preset == Some(p), best == Some(p)).on_hover_ui(|ui| tip(ui, &l, tr_wrap(&l, den, dar, 70))).clicked() {
-                    chosen = Some(p);
-                }
-            }
-        });
-        row(ui, &l, |ui| {
-            if self.s.preset.is_none() {
-                ui.label(bold(tr(&l, "Now: your own choices", "الآن: إعداداتك الخاصة"), 14.5).color(SUNSET_PEACH));
-                ui.label(RichText::new("·").color(QUIET));
-            } else if self.s.custom.is_some() {
-                if ui.button(tr(&l, "Back to my own choices", "ارجع إلى إعداداتي الخاصة")).clicked() {
-                    if let Some(own) = self.s.custom.clone() {
-                        self.s.use_profile(own);
-                    }
-                }
-                ui.label(RichText::new("·").color(QUIET));
-            }
-            ui.label(RichText::new(hardware_line(&l)).size(13.5).color(QUIET));
-        });
-        if let Some(p) = chosen {
-            self.s.apply_preset(p);
-        }
-        ui.add_space(6.0);
     }
 
     /// Save the graphics choices under a name, and load or delete them.
@@ -3248,8 +2838,9 @@ impl App {
     /// put back after. The window is closed when the last one is saved.
     fn take_shots(&mut self, ctx: &egui::Context) {
         let Some(mut shots) = self.shots.take() else { return };
-        const PAGES: [(&str, Page, bool, usize); 14] = [
+        const PAGES: [(&str, Page, bool, usize); 16] = [
             ("home", Page::Home, false, 0), ("graphics-quick", Page::Game, false, 0), ("graphics-all", Page::Game, true, 0),
+            ("graphics-levels", Page::Game, true, 3), ("graphics-changed", Page::Game, true, 7),
             ("arabic", Page::Arabic, false, 0), ("settings-files", Page::Advanced, false, 3), ("settings-engine", Page::Advanced, false, 0),
             ("settings-graphics", Page::Advanced, false, 2), ("settings-fixes", Page::Advanced, false, 1), ("diagnostics", Page::Diagnostics, false, 0),
             ("setup", Page::Setup, false, 0), ("saves", Page::Saves, false, 0),
@@ -3284,8 +2875,8 @@ impl App {
         let (_, page, all, tab) = PAGES[shots.step % PAGES.len()];
         self.s.lang = if shots.step < PAGES.len() { "ar".into() } else { "en".into() };
         self.page = page;
-        self.all_graphics = all;
-        self.tab = tab;
+        self.view.all = all;
+        (self.view.tab, self.tab) = (tab, tab);
         shots.wait += 1;
         // A few frames for the page to settle, then one picture.
         if shots.wait == 8 {
@@ -3482,6 +3073,15 @@ fn nr_risk(chosen: &BTreeMap<String, String>, card: &str) -> bool {
         && !card.contains("RTX 50")
 }
 
+/// What to know before Native is used with an engine.
+fn native_note(engine4: bool) -> (&'static str, &'static str) {
+    if engine4 {
+        ("Its first start prepares shaders of its own for several minutes. On some NVIDIA cards the game stops after 20 to 50 minutes, and some mods may not work with it: turn it off then. Online always uses the usual way.", "يجهّز أول تشغيل لها شيدرز خاصة بها لعدة دقائق. قد تتوقف اللعبة على بعض كروت NVIDIA بعد 20 إلى 50 دقيقة، وقد لا تعمل معها بعض المودات: أطفئها عندئذ. الأونلاين يعمل دائمًا بالطريقة العادية.")
+    } else {
+        ("Its first start converts the game's shaders: about 10 minutes, then up to half an hour that can be left for later. It needs 10 GB free on the drive of Sunline. Some mods and the two dialects may not work with it: turn it off then. Online always uses the usual way.", "يحوّل أول تشغيل لها شيدرز اللعبة: نحو 10 دقائق، ثم حتى نصف ساعة يمكن تأجيلها. تحتاج 10 غيغابايت خالية في قرص Sunline. قد لا تعمل معها بعض المودات واللهجتان: أطفئها عندئذ. الأونلاين يعمل دائمًا بالطريقة العادية.")
+    }
+}
+
 /// The card, if it has been found yet: never waits (the window's thread must not).
 fn gpu_found() -> Option<Option<(Gpu, String)>> {
     GPU_FOUND.get().cloned()
@@ -3517,15 +3117,19 @@ fn hardware_line(l: &str) -> String {
     let card = card.map(|(_, n)| n).unwrap_or_else(|| tr(l, "Card not known", "الكرت غير معروف"));
     let mut parts = vec![card];
     if let Some(v) = hw.vram_gb {
-        parts.push(tr(l, &format!("{v} GB card memory"), &format!("ذاكرة الكرت {v} غيغابايت")));
+        parts.push(tr(l, &format!("{v} GB"), &format!("ذاكرة {v}GB")));
     }
     if let Some(r) = hw.ram_gb {
-        parts.push(tr(l, &format!("{r} GB RAM"), &format!("الذاكرة {r} غيغابايت")));
+        parts.push(tr(l, &format!("RAM {r} GB"), &format!("رام {r}GB")));
     }
     if let Some((w, h)) = hw.screen {
         parts.push(tr(l, &format!("screen {w}x{h}"), &format!("الشاشة {w}x{h}")));
     }
-    // Each part is laid out already: from the right, the card comes first.
+    joined(l, parts)
+}
+
+/// Parts laid out already, in one line: from the right in Arabic.
+fn joined(l: &str, mut parts: Vec<String>) -> String {
     if l == "ar" {
         parts.reverse();
     }
@@ -3601,16 +3205,16 @@ enum Icon {
     Gauge,
     Camera,
     Screen,
-    Sun,
     Contrast,
     Bulb,
     Drop,
-    Keyboard,
     Save,
     Bottle,
     Cactus,
     Sunset,
     Link,
+    Undo,
+    Search,
 }
 
 /// A picture that is in Sunline itself, read once.
@@ -3734,13 +3338,6 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
             line(&[(0.0, 4.0), (0.0, 7.2)], false);
             line(&[(-4.0, 7.4), (4.0, 7.4)], false);
         }
-        Icon::Sun => {
-            p.circle_stroke(c, 3.6, s);
-            for i in 0..8 {
-                let (y, x) = (i as f32 * 45.0).to_radians().sin_cos();
-                line(&[(x * 6.0, y * 6.0), (x * 8.4, y * 8.4)], false);
-            }
-        }
         Icon::Contrast => {
             p.circle_stroke(c, 7.4, s);
             for y in [-4.5_f32, -1.5, 1.5, 4.5] {
@@ -3756,13 +3353,6 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
         Icon::Drop => {
             arc(0.0, 2.2, 5.4, -20.0, 200.0);
             line(&[(-5.1, 0.4), (0.0, -8.0), (5.1, 0.4)], false);
-        }
-        Icon::Keyboard => {
-            p.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(17.0, 11.0)), 2.0, s);
-            for x in [-5.0, -1.7, 1.7, 5.0] {
-                p.circle_filled(at(x, -2.0), 0.9, color);
-            }
-            line(&[(-4.0, 2.4), (4.0, 2.4)], false);
         }
         Icon::Save => {
             line(&[(-7.5, -7.5), (4.5, -7.5), (7.5, -4.5), (7.5, 7.5), (-7.5, 7.5)], true);
@@ -3789,6 +3379,15 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, kind: Icon, color: Color32) {
             for (a, b) in [((0.0, -8.6), (0.0, -6.0)), ((-7.6, -5.4), (-5.9, -3.6)), ((7.6, -5.4), (5.9, -3.6))] {
                 line(&[a, b], false);
             }
+        }
+        Icon::Search => {
+            p.circle_stroke(at(-1.2, -1.2), 5.2, s);
+            line(&[(2.6, 2.6), (6.6, 6.6)], false);
+        }
+        Icon::Undo => {
+            arc(0.0, 0.0, 5.8, 175.0, -135.0);
+            line(&[(-4.1, -4.1), (-5.8, -2.4)], false);
+            line(&[(-5.8, -6.0), (-5.8, -2.4), (-2.2, -2.4)], false);
         }
         Icon::Link => {
             line(&[(-2.4, 2.4), (2.4, -2.4)], false);
@@ -4253,143 +3852,6 @@ fn resize_edges(ctx: &egui::Context) {
     }
 }
 
-/// The game's own options that nothing in the game reads: not offered.
-const DEAD_OPTIONS: [&str; 4] = ["desired_fps", "graphics_quality_preset", "texture_quality", "sharpen_intensity"];
-
-/// The sections of All settings.
-const GRAPHICS_PAGES: [(Icon, &str, &str); 13] = [
-    (Icon::Screen, "Picture", "الصورة"),
-    (Icon::Gauge, "Smoothness", "السلاسة"),
-    (Icon::Bolt, "DLSS 5", "DLSS 5"),
-    (Icon::Sun, "HDR", "HDR"),
-    (Icon::Sliders, "Colours and effects", "الألوان والمؤثرات"),
-    (Icon::Contrast, "Shadows", "الظلال"),
-    (Icon::Bulb, "Lighting", "الإضاءة والانعكاسات"),
-    (Icon::Puzzle, "Textures", "الخامات"),
-    (Icon::Target, "View distance", "مسافة الرؤية"),
-    (Icon::Drop, "Water", "الماء"),
-    (Icon::People, "World and people", "العالم والناس"),
-    (Icon::Camera, "Controls and menus", "التحكم والقوائم"),
-    (Icon::Gear, "Advanced", "متقدم"),
-];
-const CONTROLS_PAGE: usize = 11;
-const ADVANCED_PAGE: usize = 12;
-
-/// The section of an option.
-fn graphics_page(i: &f10::Item) -> usize {
-    match i.key {
-        "frame_rate" | "reflex" | "anti_lag" | "sync_interval" => 1,
-        "first_person" | "first_person_fov" => 11,
-        "scaling_mode" | "taa" => 0,
-        "texture_detail" => 7,
-        "draw_scale" | "lod_scale" | "grass_lod" | "small_cull_threshold" | "imposter_quality" | "vehicle_lod_bias" | "vehicle_hd_count" => 8,
-        k if k.starts_with("water_") => 9,
-        _ => match i.section {
-            0 => 0,
-            1 => 1,
-            8 => 2,
-            9 => 3,
-            2 => 4,
-            3 => 5,
-            4 => 6,
-            5 => 7,
-            6 => 10,
-            10 => 11,
-            _ => ADVANCED_PAGE,
-        },
-    }
-}
-
-/// A ready set as a tile: its name, a few words on it, and whether it is the one for this PC.
-fn preset_tile(ui: &mut egui::Ui, l: &str, width: f32, title: String, line: String, on: bool, best: bool) -> egui::Response {
-    let rtl = l == "ar";
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 88.0), egui::Sense::click());
-    let fill = if on { Color32::from_rgb(92, 50, 84) } else if response.hovered() && ui.is_enabled() { Color32::from_rgb(44, 31, 62) } else { SUNSET_PANEL };
-    ui.painter().rect(rect, 14.0, fill, if on { Stroke::new(1.0_f32, SUNSET_ACTION) } else { Stroke::NONE });
-    let (x, side) = if rtl { (rect.right() - 16.0, egui::Align2::RIGHT_CENTER) } else { (rect.left() + 16.0, egui::Align2::LEFT_CENTER) };
-    let clip = ui.painter().with_clip_rect(rect.shrink(6.0));
-    clip.text(egui::pos2(x, rect.top() + 22.0), side, title, egui::FontId::new(16.0, egui::FontFamily::Name("bold".into())), TEXT);
-    fitted(&clip, egui::pos2(x, rect.top() + 45.0), side, line, egui::FontId::proportional(13.0), QUIET, width - 26.0);
-    if best {
-        clip.text(egui::pos2(x, rect.top() + 68.0), side, tr(l, "★ For this PC", "★ مناسب لجهازك"), egui::FontId::proportional(13.0), SUNSET_PEACH);
-    }
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
-}
-
-/// A key of the keyboard, as it looks.
-fn keycap(ui: &mut egui::Ui, key: &str) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(38.0, 26.0), egui::Sense::hover());
-    ui.painter().rect(rect, 6.0, Color32::from_rgb(52, 37, 72), Stroke::new(1.0_f32, Color32::from_rgb(112, 92, 134)));
-    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, key, egui::FontId::new(13.5, egui::FontFamily::Name("bold".into())), TEXT);
-}
-
-/// An option's row. Its control follows its choices: a switch for on and off, buttons side by side when they fit, else a
-/// list. Returns the value picked.
-fn choice_row(ui: &mut egui::Ui, l: &str, id: &str, name: (&str, &str), meaning: String, values: &[(&'static str, &'static str, &'static str)], now: &str) -> Option<&'static str> {
-    let job = opt_name(l, name.0, name.1, false);
-    let room = ui.available_width() - ui.fonts(|f| f.layout_job(job.clone())).size().x - 24.0;
-    let at = values.iter().position(|v| v.0 == now);
-    let mut picked = None;
-    opt_row(ui, l, job, meaning, |ui| {
-        if values.iter().all(|v| matches!(v.1, "On" | "Off")) {
-            let was = at.is_some_and(|i| values[i].1 == "On");
-            let mut on = was;
-            toggle(ui, &mut on);
-            if on != was {
-                picked = values.iter().find(|v| (v.1 == "On") == on).map(|v| v.0);
-            }
-            return;
-        }
-        let names: Vec<String> = values.iter().map(|v| tr(l, v.1, v.2)).collect();
-        if names.len() <= 6 {
-            if let Some(i) = segments(ui, l, id, &names, at, room) {
-                picked = i.map(|i| values[i].0);
-                return;
-            }
-        }
-        let shown = at.map(|i| names[i].clone()).unwrap_or_else(|| now.to_owned());
-        egui::ComboBox::from_id_salt(id).width(190.0).selected_text(shown).show_ui(ui, |ui| {
-            for (v, name) in values.iter().zip(&names) {
-                if ui.selectable_label(v.0 == now, name.as_str()).clicked() && v.0 != now {
-                    picked = Some(v.0);
-                }
-            }
-        });
-    });
-    picked
-}
-
-/// Choices side by side in one bar, the chosen one lit. `None` when they do not fit in `room`; else the one pressed.
-fn segments(ui: &mut egui::Ui, l: &str, id: &str, names: &[String], now: Option<usize>, room: f32) -> Option<Option<usize>> {
-    let font = egui::FontId::proportional(14.0);
-    let wide: Vec<f32> = names.iter().map(|n| ui.fonts(|f| f.layout_no_wrap(n.clone(), font.clone(), TEXT)).size().x + 24.0).collect();
-    let total = wide.iter().sum::<f32>() + 6.0;
-    if total > room {
-        return None;
-    }
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(total, 32.0), egui::Sense::hover());
-    ui.painter().rect_filled(rect, 9.0, Color32::from_rgb(20, 14, 30));
-    let mut pressed = None;
-    let mut x = 3.0;
-    for (i, name) in names.iter().enumerate() {
-        let left = if l == "ar" { rect.right() - x - wide[i] } else { rect.left() + x };
-        let part = egui::Rect::from_min_size(egui::pos2(left, rect.top() + 3.0), egui::vec2(wide[i], 26.0));
-        x += wide[i];
-        let response = ui.interact(part, ui.id().with((id, i)), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-        let on = now == Some(i);
-        if on {
-            ui.painter().rect(part, 7.0, Color32::from_rgb(92, 50, 84), Stroke::new(1.0_f32, SUNSET_ACTION));
-        } else if response.hovered() && ui.is_enabled() {
-            ui.painter().rect_filled(part, 7.0, Color32::from_rgb(44, 31, 62));
-        }
-        ui.painter().text(part.center(), egui::Align2::CENTER_CENTER, name, font.clone(), if on { TEXT } else { QUIET });
-        if response.clicked() && !on {
-            pressed = Some(i);
-        }
-    }
-    Some(pressed)
-}
-
 /// An on/off switch that slides.
 fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     let size = egui::vec2(46.0, 24.0);
@@ -4463,7 +3925,7 @@ fn typed_text(t: &str) -> String {
     if t.chars().any(|c| ('\u{600}'..='\u{6FF}').contains(&c)) { tr("ar", "", t) } else { t.to_owned() }
 }
 
-/// A box to write in: its name above it, a hint while it is empty, a lit edge while it is written in, and
+/// A box to write in: its name above it (or a glass inside it: a box to search), a hint while it is empty, a lit edge while it is written in, and
 /// a button inside its far end. Gives the text's response, and whether the button was pressed.
 fn field(ui: &mut egui::Ui, l: &str, name: &str, text: &mut String, hint: &str, secret: bool, button: Option<String>) -> (egui::Response, bool) {
     if !name.is_empty() {
@@ -4472,7 +3934,7 @@ fn field(ui: &mut egui::Ui, l: &str, name: &str, text: &mut String, hint: &str, 
     }
     let rtl = l == "ar";
     let id = egui::Id::new(("field", name));
-    let (rect, back) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 42.0), egui::Sense::click());
+    let (rect, back) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ui.available_height().clamp(36.0, 42.0)), egui::Sense::click());
     let edge = if ui.memory(|m| m.has_focus(id)) {
         Stroke::new(1.6_f32, SUNSET_ACTION)
     } else if back.hovered() && ui.is_enabled() {
@@ -4482,7 +3944,13 @@ fn field(ui: &mut egui::Ui, l: &str, name: &str, text: &mut String, hint: &str, 
     };
     ui.painter().rect(rect, 10.0, Color32::from_rgb(18, 12, 27), edge);
     let dir = if rtl { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
-    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(6.0, 5.0))).layout(dir));
+    let mut room = rect.shrink2(egui::vec2(6.0, (rect.height() - 32.0) / 2.0));
+    if name.is_empty() {
+        let glass = if rtl { rect.right() - 20.0 } else { rect.left() + 20.0 };
+        draw_icon(ui.painter(), egui::pos2(glass, rect.center().y), Icon::Search, Color32::from_rgb(138, 118, 166));
+        if rtl { room.max.x -= 22.0 } else { room.min.x += 22.0 }
+    }
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(room).layout(dir));
     let pressed = button.is_some_and(|b| inside.add(egui::Button::new(RichText::new(b).size(13.0)).rounding(7.0).min_size(egui::vec2(0.0, 30.0))).clicked());
     // Typed Arabic is shown joined and right to left (egui draws it letter by letter).
     let mut joined = |ui: &egui::Ui, t: &str, _wrap: f32| {
@@ -4856,6 +4324,9 @@ impl eframe::App for App {
                 if failed && ui.button(tr(&l, "View problem", "عرض سبب التعثّر")).clicked() {
                     self.page = Page::Diagnostics;
                 }
+                if self.page == Page::Game && !running {
+                    self.graphics_bar(ui, !said);
+                }
             });
         });
         self.navigation(ctx, running);
@@ -5208,7 +4679,8 @@ mod hint_tests {
                 let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
                     egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
-                        picked = picked.or(choice_row(ui, l, "id", ("Name", "Name"), String::new(), values, "default"));
+                        let mut row = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 36.0))));
+                        picked = picked.or(graphics_page::control(&mut row, l, "id", values, "default", false));
                     });
                 });
             }

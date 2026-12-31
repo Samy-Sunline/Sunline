@@ -31,7 +31,7 @@ in Arabic and English, on **Sunline Engine 5.0**
 
 | | What you get |
 |---|---|
-| **Graphics** | Presets for Performance, Series S, Series X and High quality. DLSS, FSR, frame generation, ray tracing and DLSS 5, and every engine setting with a search |
+| **Graphics** | Presets for Performance, Series S, Series X and High, and your own choices. DLSS, FSR, frame generation, ray tracing and DLSS 5, and every engine setting with a search |
 | **In the game** | The settings menu and the performance panel, in Arabic or English |
 | **Arabic** | The full Arabic translation. Saudi or Egyptian dialect if you like (adults only) |
 | **Online** | Host, join a friend, or enter a public server. A Steam code needs no open port |
@@ -159,7 +159,7 @@ endorsed by NVIDIA, AMD, Microsoft or the game's publisher.
 
 | القسم | ما يقدّمه |
 |---|---|
-| **الرسوم والأداء** | أوضاع جاهزة: أداء، وSeries S، وSeries X، وجودة عالية. وDLSS وFSR وتوليد الإطارات وتتبع الأشعة وDLSS 5، وكل إعدادات المحرك مع بحث |
+| **الرسوم والأداء** | أوضاع جاهزة: أداء، وSeries S، وSeries X، وجودة عالية، و«إعداداتي». وDLSS وFSR وتوليد الإطارات وتتبع الأشعة وDLSS 5، وكل إعدادات المحرك مع بحث |
 | **داخل اللعبة** | قائمة الإعدادات ولوحة الأداء بالعربية أو الإنجليزية |
 | **التعريب** | التعريب الكامل بالفصحى، أو اللهجة السعودية أو المصرية (للكبار فقط) |
 | **الأونلاين** | استضف، أو انضم إلى صديقك، أو ادخل سيرفرًا عامًا. كود Steam لا يحتاج إلى فتح منفذ |
