@@ -1162,6 +1162,13 @@ fn chevron(ui: &egui::Ui, at: egui::Pos2, r: f32, up: bool) {
     ui.painter().add(egui::Shape::line(vec![at + vec2(-r, -y), at + vec2(0.0, y), at + vec2(r, -y)], Stroke::new(1.4_f32, Color32::from_rgb(168, 148, 196))));
 }
 
+/// An on/off switch over its response: the sun lit on the plum when on, dusk in the dark when off.
+pub(crate) fn switch(ui: &egui::Ui, response: &egui::Response, on: bool) {
+    let (place, t) = (response.rect, ui.ctx().animate_bool_responsive(response.id, on));
+    ui.painter().rect(place, 12.0, WELL.lerp_to_gamma(EMBER, t), Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102).lerp_to_gamma(EMBER, t)));
+    ui.painter().circle_filled(pos2(egui::lerp(place.left() + 12.0..=place.right() - 12.0, t), place.center().y), 8.0, Color32::from_rgb(138, 118, 166).lerp_to_gamma(SUN, t));
+}
+
 /// An option's choices in the ui's own rectangle: a switch for on and off, a slider for many numbers, buttons side by
 /// side when they fit, else a list. `lit`: what is chosen is a change. Returns the value picked.
 pub(crate) fn control(ui: &mut egui::Ui, l: &str, id: &str, values: &[Choice], now: &str, lit: bool) -> Option<&'static str> {
@@ -1171,9 +1178,7 @@ pub(crate) fn control(ui: &mut egui::Ui, l: &str, id: &str, values: &[Choice], n
         let on = at.is_some_and(|i| values[i].1 == "On");
         let place = part(l, rect, rect.width() - 44.0, rect.width()).shrink2(vec2(0.0, 3.0));
         let response = ui.interact(place, Id::new((id, "switch")), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-        let t = ui.ctx().animate_bool_responsive(response.id, on);
-        ui.painter().rect(place, 12.0, WELL.lerp_to_gamma(EMBER, t), Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102).lerp_to_gamma(EMBER, t)));
-        ui.painter().circle_filled(pos2(egui::lerp(place.left() + 12.0..=place.right() - 12.0, t), place.center().y), 8.0, Color32::from_rgb(138, 118, 166).lerp_to_gamma(SUN, t));
+        switch(ui, &response, on);
         return response.clicked().then(|| values.iter().find(|v| (v.1 == "On") != on).map(|v| v.0)).flatten();
     }
     if let Some(steps) = steps(id, values) {

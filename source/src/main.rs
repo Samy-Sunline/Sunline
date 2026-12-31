@@ -3854,18 +3854,12 @@ fn resize_edges(ctx: &egui::Context) {
 
 /// An on/off switch that slides.
 fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
-    let size = egui::vec2(46.0, 24.0);
-    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let (_, mut response) = ui.allocate_exact_size(egui::vec2(44.0, 24.0), egui::Sense::click());
     if response.clicked() {
         *on = !*on;
         response.mark_changed();
     }
-    let t = ui.ctx().animate_bool_responsive(response.id, *on);
-    let radius = rect.height() / 2.0;
-    let fill = if *on { SUNSET_ACTION } else { Color32::from_rgb(60, 48, 80) };
-    ui.painter().rect(rect, radius, fill, Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102)));
-    let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), t);
-    ui.painter().circle_filled(egui::pos2(x, rect.center().y), radius - 3.0, Color32::WHITE);
+    graphics_page::switch(ui, &response, *on);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
