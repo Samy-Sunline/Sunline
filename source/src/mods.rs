@@ -1,7 +1,6 @@
 //! Mods: each one is a folder in Sunline's `mods` folder with its files (a `.dll` or `.asi`, and
 //! any settings file beside it). The Mods page turns each on or off; at Play, Sunline copies the
-//! ones that are on into the engine's own mods folder (beside vodka.exe or larp.exe, or Darner's
-//! in its data folder), which the engine loads before the game starts, and takes away the ones it
+//! ones that are on into the engines' own mods folder (beside their EXEs), which they load before the game starts, and takes away the ones it
 //! put there before. Files Sunline did not put there are left alone. After the game, a mod's
 //! settings files come back to its folder, so a change made in its own menu is kept.
 //!
@@ -44,6 +43,18 @@ pub const SPEEDO: &str = "better-speedometer";
 /// Local Achievements (Kindeeer, GPL-3.0-or-later): achievements, the 100% checklist and a map, on F7.
 /// What it keeps is in the engine's mods folder, in `Local-interactives`.
 pub const GOALS: &str = "local-achievements";
+
+/// What the mods that come with Sunline are called, in English and Arabic; the player's own keep their folder's name.
+pub fn title(id: &str) -> (&str, &str) {
+    match id {
+        SWAP => ("Protagonist Swap", "تبديل الشخصية"),
+        GOALS => ("Achievements, 100% and map", "الإنجازات وقائمة 100% والخريطة"),
+        SPEEDO => ("Speedometer", "عدّاد السرعة"),
+        TPFOV => ("Third-person FOV", "اتساع الكاميرا (FOV)"),
+        CHEATS => ("Cheats (F4 / L1+R1+L3+R3)", "الغش (F4 / L1+R1+L3+R3)"),
+        id => (id, id),
+    }
+}
 
 /// The list of the files Sunline put into an engine's mods folder.
 const PLACED: &str = "sunline-mods.txt";
@@ -209,13 +220,17 @@ pub fn set_cheat_amount(target: &Path, bank: bool, i: usize) {
 /// its own files (settings, saved outfits...) left alone; and no update check (Sunline downloads only its
 /// own things).
 fn place_cheats_data(target: &Path) {
+    // (A copy keeps the file's time: one that was updated has another, also when its size is the same.)
+    fn state(p: &Path) -> Option<(u64, std::time::SystemTime)> {
+        p.metadata().ok().and_then(|m| Some((m.len(), m.modified().ok()?)))
+    }
     fn copy_tree(from: &Path, to: &Path) {
         let _ = std::fs::create_dir_all(to);
         for e in std::fs::read_dir(from).into_iter().flatten().flatten() {
             let (f, t) = (e.path(), to.join(e.file_name()));
             if f.is_dir() {
                 copy_tree(&f, &t);
-            } else if t.metadata().map(|m| m.len()).ok() != f.metadata().map(|m| m.len()).ok() {
+            } else if state(&t) != state(&f) {
                 let _ = std::fs::copy(&f, &t);
             }
         }
@@ -275,17 +290,25 @@ pub fn list() -> Vec<Mod> {
     mods
 }
 
-/// Adds a mod the player picked: its file is copied into a folder of its own, named after it.
-/// A file with the same name as one already there replaces it. Returns the mod's folder name.
-pub fn add(file: &Path) -> std::io::Result<String> {
-    if !is_code(file) {
-        return Err(std::io::Error::other("not a .dll or .asi file"));
-    }
-    let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "mod".into());
+/// Adds a mod the player picked: its files, and the settings file of the same name beside it, are copied into a folder
+/// of its own, named after its .dll or .asi. One already there is replaced. Returns the mod's folder name.
+pub fn add(files: &[PathBuf]) -> std::io::Result<String> {
+    add_to(&home(), files)
+}
+
+fn add_to(home: &Path, files: &[PathBuf]) -> std::io::Result<String> {
+    let Some(code) = files.iter().find(|f| is_code(f)) else {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "no .dll or .asi file"));
+    };
+    let stem = code.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "mod".into());
     let id: String = stem.chars().map(|c| if c.is_alphanumeric() || "-_ .".contains(c) { c } else { '_' }).collect();
-    let dir = home().join(&id);
+    let beside = std::fs::read_dir(code.parent().unwrap_or(Path::new("."))).into_iter().flatten().flatten().map(|e| e.path());
+    let own = beside.filter(|p| is_setting(p) && p.file_stem() == code.file_stem());
+    let dir = home.join(&id);
     std::fs::create_dir_all(&dir)?;
-    std::fs::copy(file, dir.join(file.file_name().unwrap_or_default()))?;
+    for f in files.iter().cloned().chain(own) {
+        std::fs::copy(&f, dir.join(f.file_name().unwrap_or_default()))?;
+    }
     Ok(id)
 }
 
@@ -318,9 +341,8 @@ fn loaded(id: &str, on: &BTreeMap<String, bool>) -> bool {
 }
 
 /// Before Play: takes out of the engine's mods folder what Sunline put there before, then puts in
-/// the mods that load this time. Darner loads `.dll` files only: an `.asi` goes in as `.dll`.
-/// Returns the names of the mods put in.
-pub fn place(target: &Path, on: &BTreeMap<String, bool>, darner: bool) -> Vec<String> {
+/// the mods that load this time. Returns the names of the mods put in.
+pub fn place(target: &Path, on: &BTreeMap<String, bool>) -> Vec<String> {
     let listed = target.join(PLACED);
     for name in std::fs::read_to_string(&listed).unwrap_or_default().lines().map(str::trim).filter(|n| !n.is_empty()) {
         let _ = std::fs::remove_file(target.join(name));
@@ -342,7 +364,6 @@ pub fn place(target: &Path, on: &BTreeMap<String, bool>, darner: bool) -> Vec<St
         let mut any = false;
         for f in &m.files {
             let Some(name) = f.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
-            let name = if darner && f.extension().is_some_and(|e| e.eq_ignore_ascii_case("asi")) { format!("{}.dll", name.trim_end_matches(".asi").trim_end_matches(".ASI")) } else { name };
             if std::fs::copy(f, target.join(&name)).is_ok() {
                 any |= is_code(Path::new(&name));
                 placed.push(name);
@@ -436,10 +457,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn darner_takes_an_asi_as_a_dll() {
-        let name = "mandy-love.asi";
-        let out = format!("{}.dll", name.trim_end_matches(".asi"));
-        assert_eq!(out, "mandy-love.dll");
+    fn a_mod_of_the_players_comes_with_its_files() {
+        let root = std::env::temp_dir().join(format!("sunline-add-mod-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (from, home) = (root.join("from"), root.join("mods"));
+        std::fs::create_dir_all(&from).unwrap();
+        for f in ["cool.asi", "cool.ini", "names.json", "other.ini"] {
+            std::fs::write(from.join(f), f).unwrap();
+        }
+        assert_eq!(add_to(&home, &[from.join("names.json"), from.join("cool.asi")]).unwrap(), "cool");
+        let mut got: Vec<String> = std::fs::read_dir(home.join("cool")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        got.sort();
+        assert_eq!(got, ["cool.asi", "cool.ini", "names.json"]);
+        assert_eq!(add_to(&home, &[from.join("cool.ini")]).unwrap_err().kind(), std::io::ErrorKind::InvalidInput);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -15,6 +15,16 @@
 - **الأونلاين VI:MP 0.3.9:** القتال والسقوط وركوب السيارات أقرب إلى ما يفعله اللاعب الآخر فعلًا، والقطارات والغمازات والأبواب يراها الجميع، وزر M يفتح الخريطة الكاملة في التجول الحر، وفي قائمة الإيقاف خيار للخروج من السيرفر. **يجب أن يكون هذا التحديث عند كل من يلعب معك.**
 - **خيارات جديدة للمستضيف:** عدد الناس، وعدد السيارات، وهل يراها الجميع نفسها أم لكل لاعب ناسه وسياراته، والخريطة مكشوفة كاملة.
 - **قائمة الغش الجديدة (F4):** من 0.13 إلى 0.15.5، وتعمل مع المحرك الجديد ومع Native. الجديد فيها: محلات اللعبة وأنت في مكانك (الملابس والحلاق والوشوم وتعديل السيارات)، وضبط التحكم لكل سيارة مع التفحيط، ولوحة سيارتك وصفّارة الشرطة، وأغانيك محطة في الراديو، وتصوير الشاشة. وكلها بالعربية وبألوان Sunline.
+- **إصلاحات في Sunline كله:**
+  - ما تغيّره من F10 داخل اللعبة يبقى دائمًا، في الأونلاين أيضًا.
+  - «إعادة كل الإعدادات إلى الأصلي» ترجع للأصلي فعلًا، وبجانبها زر تراجع. وملفات الرسوم المحفوظة ترجع معها تتبع الأشعة وVSync.
+  - كروت AMD تلعب Series X فعلًا عند اختيارها، ولا تظهر لها خيارات NVIDIA.
+  - إذا لم تبدأ اللعبة يظهر السبب، وصفحة التشخيص تعرف متى انتهت بخطأ.
+  - يمكنك التشغيل والتبديل بين ملفات الحفظ بينما يكمل Native تجهيزه بعد إغلاق اللعبة.
+  - تنزيل DLSS 5 يظهر تقدّمه ويمكن إيقافه، ثم يكمل من مكانه. وأي تنزيل يعلق يُعاد وحده.
+  - إضافة مود من عدة ملفات مرة واحدة، ومعه ملف إعداداته.
+  - ظهور أوضح في النافذة الصغيرة، وأسباب الأخطاء بالعربية.
+- **وضع «أداء» أخف:** تتبع الأشعة فيه مطفأ، ومسافة الرسم 80%.
 
 ### جديد البناء 30
 - **صفحة «التخزين» الجديدة (تحت الأونلاين):** العب في Sunline بحفظك من مشغّل آخر في جهازك بضغطة واحدة، وأكمل منه في أي البرنامجين: يأخذ Sunline آخر تقدّمك قبل اللعب، ويعيده إلى البرنامج الآخر بعده. حفظ Sunline يبقى مستقلًا.
@@ -67,6 +77,16 @@
 - **Online is VI:MP 0.3.9:** fights, falls and driving look closer to what the other player really does; trains, indicators and doors are seen by everyone; M opens the full map in free roam, and the pause menu can leave the server. **Everyone who plays with you needs this update.**
 - **New choices for the host:** how many people, how many cars, whether everyone sees the same ones or each player has their own, and the whole map open.
 - **The new cheats menu (F4):** from 0.13 to 0.15.5, and it works with the new engine and with Native. New in it: the game's shops where you stand (clothes, barber, tattoos, mod shop), handling for each car with a drift setup, your own number plate and a police siren, your songs as a radio station, and screenshots. All of it in Arabic too, in Sunline's colours.
+- **Fixes all over Sunline:**
+  - What you change in F10 inside the game always stays, online too.
+  - "Put every setting back to the original" really does so, with Undo beside it. Saved graphics profiles bring ray tracing and VSync back too.
+  - AMD cards really play Series X when it is chosen, and are not shown NVIDIA's options.
+  - When the game does not start, Sunline says why, and Diagnostics knows when a session ended with an error.
+  - You can play and change saves while Native finishes its work after the game has closed.
+  - The DLSS 5 download shows how far it is and can be stopped; it goes on from there later. Any download that hangs is tried again by itself.
+  - Add a mod of several files at once, with its settings file.
+  - Clearer in a small window, and the reasons of errors in Arabic.
+- **Performance is lighter:** ray tracing off and a draw distance of 80%.
 
 ### New in build 30
 - **A new Saves page (under Online):** play in Sunline with your saves from another launcher on your PC with one press, and go on in either program: Sunline takes your latest progress before the game and gives it back to the other program after it. Sunline's own saves stay apart.

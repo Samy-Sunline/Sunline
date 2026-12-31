@@ -15,7 +15,7 @@ rem What Sunline looks for in sunline-build.txt: this very source with this patc
 set "MARK=vodka-continued-1.1.4 v3b"
 set "SRCZIP=%~2"
 if "%SRCZIP%"=="" for %%d in ("%ROOT%\Engine Source" "%ROOT%\..\Engine Source") do if exist "%%~d\%NAME%.zip" set "SRCZIP=%%~d\%NAME%.zip"
-set "SHA=2110fe9ff1ac583420b377f8df5a3b2e3234903e40a8aca3a444e682c3b76a67"
+set "SHA=f040d9cd6e6ff795236e1b20ee29d661a9120c7a88fb3240214c0be6f90a4404"
 set "PATCH=%ROOT%\patches\sunline-engine.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"

@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use crate::arabic::{curl_file, hidden, sha256};
+use crate::arabic::{curl_file_until, hidden, sha256};
 
 const URL: &str = "https://github.com/ShyVortex/dlss-unlocked/releases/download/NR-v0.10.11/dlss-unlocked-standalone-NR-v0.10.11.zip";
 const ZIP_SHA: &str = "ccdaeed76f8a1cf4247909b11635b79aa23a727012a7baf867c8b4796f7488e4";
@@ -25,12 +25,12 @@ pub fn ready(exe_dir: &Path) -> bool {
 }
 
 /// Downloads the package (resumed if stopped), checks it, and puts both files in place.
-/// `tick` gets the bytes downloaded so far.
-pub fn install(exe_dir: &Path, tick: &dyn Fn(u64)) -> Result<(), String> {
+/// `tick` gets the bytes downloaded so far; `stop` ends it (what came stays, for the next time).
+pub fn install(exe_dir: &Path, tick: &dyn Fn(u64), stop: &dyn Fn() -> bool) -> Result<(), String> {
     let work = exe_dir.join("dlss5-download");
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let zip = work.join("dlss5.zip");
-    curl_file(URL, &zip, tick)?;
+    curl_file_until(URL, &zip, tick, stop)?;
     if sha256(&zip)? != ZIP_SHA {
         let _ = std::fs::remove_file(&zip);
         return Err("the downloaded DLSS 5 package is not the expected one (its check failed): try again".into());

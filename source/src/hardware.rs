@@ -25,18 +25,10 @@ pub fn get() -> &'static Hardware {
     FOUND.get_or_init(|| Hardware { vram_gb: vram_gb(), ram_gb: ram_gb(), screen: screen() })
 }
 
-/// The display adapters' `HardwareInformation.qwMemorySize` (the full size; WMI's AdapterRAM
-/// stops at 4 GB). Never longer than 4 s.
-fn vram_gb() -> Option<u32> {
-    let script = "(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' -ErrorAction SilentlyContinue | ForEach-Object { $_.'HardwareInformation.qwMemorySize' }) -join ' '";
+/// What a line of PowerShell says; none when it fails or takes longer than 4 s.
+pub fn powershell(script: &str) -> Option<String> {
     let mut cmd = Command::new("powershell");
-    cmd.args(["-NoProfile", "-Command", script]).stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
-    let mut child = cmd.spawn().ok()?;
+    let mut child = crate::arabic::hidden(cmd.args(["-NoProfile", "-Command", script])).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
     let mut out = child.stdout.take()?;
     let reader = std::thread::spawn(move || {
         let mut text = String::new();
@@ -46,15 +38,21 @@ fn vram_gb() -> Option<u32> {
     let began = std::time::Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(_)) => return reader.join().ok(),
             Ok(None) if began.elapsed() < std::time::Duration::from_secs(4) => std::thread::sleep(std::time::Duration::from_millis(50)),
             _ => {
                 let _ = child.kill();
+                let _ = child.wait();
                 return None;
             }
         }
     }
-    let text = reader.join().ok()?;
+}
+
+/// The display adapters' `HardwareInformation.qwMemorySize` (the full size; WMI's AdapterRAM
+/// stops at 4 GB).
+fn vram_gb() -> Option<u32> {
+    let text = powershell("(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' -ErrorAction SilentlyContinue | ForEach-Object { $_.'HardwareInformation.qwMemorySize' }) -join ' '")?;
     let bytes = text.split_whitespace().filter_map(|n| n.parse::<u64>().ok()).max()?;
     (bytes > 0).then(|| ((bytes + (1 << 29)) >> 30) as u32)
 }
@@ -133,26 +131,8 @@ fn screen() -> Option<(u32, u32)> {
     None
 }
 
-/// CNF's output size for this screen: its own size when CNF lists it, else the largest that fits.
-pub fn cnf_resolution(screen: Option<(u32, u32)>) -> &'static str {
-    const SIZES: [(&str, u32, u32); 7] = [
-        ("3840x2160", 3840, 2160),
-        ("5120x1440", 5120, 1440),
-        ("3440x1440", 3440, 1440),
-        ("2560x1440", 2560, 1440),
-        ("1920x1080", 1920, 1080),
-        ("1664x936", 1664, 936),
-        ("1280x720", 1280, 720),
-    ];
-    let Some((w, h)) = screen else { return "2560x1440" };
-    if let Some(s) = SIZES.iter().find(|s| s.1 == w && s.2 == h) {
-        return s.0;
-    }
-    SIZES.iter().filter(|s| s.1 <= w && s.2 <= h).max_by_key(|s| s.1 * s.2).map_or("1280x720", |s| s.0)
-}
-
 /// The engine's output size for this screen: its list has 16:10 sizes too.
-pub fn engine_resolution(screen: Option<(u32, u32)>) -> &'static str {
+pub fn resolution(screen: Option<(u32, u32)>) -> &'static str {
     const SIZES: [(&str, u32, u32); 10] = [
         ("3840x2400", 3840, 2400),
         ("3840x2160", 3840, 2160),

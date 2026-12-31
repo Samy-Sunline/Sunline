@@ -676,7 +676,8 @@ pub fn game_running() -> bool {
         let (mut more, mut yes) = (windows::Process32FirstW(s, &mut e), false);
         while more != 0 && !yes {
             let n = e.exe.iter().position(|c| *c == 0).unwrap_or(260);
-            yes = ENGINES.contains(&String::from_utf16_lossy(&e.exe[..n]).to_lowercase().as_str());
+            // (What 5.0's Native makes ready behind a game that has closed runs at the lowest priority: that is no game.)
+            yes = e.priority > 4 && ENGINES.contains(&String::from_utf16_lossy(&e.exe[..n]).to_lowercase().as_str());
             more = windows::Process32NextW(s, &mut e);
         }
         windows::CloseHandle(s);

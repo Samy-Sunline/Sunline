@@ -1,16 +1,16 @@
 //! What Sunline Engine 5.0's own menu (F10) has beside the list of 4.0 ([`ENGINE_ITEMS`]): options it does not
 //! have, options with other values, and its new ones. The values are generated from its source.
 
-use crate::cnf_settings::CnfItem;
+use crate::f10::Item;
 use crate::engine_settings::ENGINE_ITEMS;
 use std::sync::LazyLock;
 
 /// The options of Sunline Engine 5.0.
-pub static ENGINE5_ITEMS: LazyLock<Vec<CnfItem>> = LazyLock::new(|| {
-    let mut all: Vec<CnfItem> = Vec::new();
+pub static ENGINE5_ITEMS: LazyLock<Vec<Item>> = LazyLock::new(|| {
+    let mut all: Vec<Item> = Vec::new();
     for item in ENGINE_ITEMS.iter().filter(|i| !GONE.contains(&i.key)) {
         let values = VALUES.iter().find(|v| v.0 == item.key).map_or(item.values, |v| v.1);
-        all.push(CnfItem { values, ..*item });
+        all.push(Item { values, ..*item });
         // Its DLSS 5 rows where 4.0 has its own: under the resolution.
         if item.key == "neural_rendering_scale" {
             all.extend(NEW.iter().filter(|n| n.section == 8).copied());
@@ -72,38 +72,38 @@ const VALUES: &[(&str, Values)] = &[
     ("hdr_black_level", &[("default", "50", "50"), ("0", "0", "0"), ("5", "5", "5"), ("10", "10", "10"), ("15", "15", "15"), ("20", "20", "20"), ("25", "25", "25"), ("30", "30", "30"), ("35", "35", "35"), ("40", "40", "40"), ("45", "45", "45"), ("55", "55", "55"), ("60", "60", "60"), ("65", "65", "65"), ("70", "70", "70"), ("75", "75", "75"), ("80", "80", "80"), ("85", "85", "85"), ("90", "90", "90"), ("95", "95", "95"), ("100", "100", "100")]),
 ];
 
-const NEW: &[CnfItem] = &[
-    CnfItem { key: "nr_intensity", section: 8, en: "Strength", ar: "القوة",
+const NEW: &[Item] = &[
+    Item { key: "nr_intensity", section: 8, en: "Strength", ar: "القوة",
         desc_en: "How strongly DLSS 5 changes the picture. Lower keeps more of the original light. Applies at once.", desc_ar: "مقدار ما يغيّره DLSS 5 في الصورة. الأقل يُبقي إضاءة اللعبة الأصلية أكثر. يُطبَّق فورًا.",
         values: &[("default", "100%", "100%"), ("0%", "0%", "0%"), ("5%", "5%", "5%"), ("10%", "10%", "10%"), ("15%", "15%", "15%"), ("20%", "20%", "20%"), ("25%", "25%", "25%"), ("30%", "30%", "30%"), ("35%", "35%", "35%"), ("40%", "40%", "40%"), ("45%", "45%", "45%"), ("50%", "50%", "50%"), ("55%", "55%", "55%"), ("60%", "60%", "60%"), ("65%", "65%", "65%"), ("70%", "70%", "70%"), ("75%", "75%", "75%"), ("80%", "80%", "80%"), ("85%", "85%", "85%"), ("90%", "90%", "90%"), ("95%", "95%", "95%")] },
-    CnfItem { key: "nr_style", section: 8, en: "Style", ar: "الأسلوب",
+    Item { key: "nr_style", section: 8, en: "Style", ar: "الأسلوب",
         desc_en: "The look DLSS 5 gives the picture. Applies at once.", desc_ar: "المظهر الذي يعطيه DLSS 5 للصورة. يُطبَّق فورًا.",
         values: &[("default", "Standard", "قياسي"), ("natural", "Natural", "طبيعي"), ("cinematic", "Cinematic", "سينمائي"), ("3", "Style 3", "الأسلوب 3")] },
-    CnfItem { key: "nr_structure", section: 8, en: "Detail", ar: "التفاصيل",
+    Item { key: "nr_structure", section: 8, en: "Detail", ar: "التفاصيل",
         desc_en: "How much DLSS 5 works on fine detail: textures, edges and hair. Lower is softer. Applies at once.", desc_ar: "عمل DLSS 5 على التفاصيل الدقيقة: الخامات والحواف والشعر. الأقل أنعم. يُطبَّق فورًا.",
         values: &[("default", "100%", "100%"), ("0%", "0%", "0%"), ("5%", "5%", "5%"), ("10%", "10%", "10%"), ("15%", "15%", "15%"), ("20%", "20%", "20%"), ("25%", "25%", "25%"), ("30%", "30%", "30%"), ("35%", "35%", "35%"), ("40%", "40%", "40%"), ("45%", "45%", "45%"), ("50%", "50%", "50%"), ("55%", "55%", "55%"), ("60%", "60%", "60%"), ("65%", "65%", "65%"), ("70%", "70%", "70%"), ("75%", "75%", "75%"), ("80%", "80%", "80%"), ("85%", "85%", "85%"), ("90%", "90%", "90%"), ("95%", "95%", "95%")] },
-    CnfItem { key: "nr_skin", section: 8, en: "Skin detail", ar: "تفاصيل البشرة",
+    Item { key: "nr_skin", section: 8, en: "Skin detail", ar: "تفاصيل البشرة",
         desc_en: "Detail on characters' skin. Auto follows the model. Applies at once.", desc_ar: "تفاصيل بشرة الشخصيات. التلقائي يتبع النموذج. يُطبَّق فورًا.",
         values: &[("default", "Auto", "تلقائي"), ("0%", "0%", "0%"), ("5%", "5%", "5%"), ("10%", "10%", "10%"), ("15%", "15%", "15%"), ("20%", "20%", "20%"), ("25%", "25%", "25%"), ("30%", "30%", "30%"), ("35%", "35%", "35%"), ("40%", "40%", "40%"), ("45%", "45%", "45%"), ("50%", "50%", "50%"), ("55%", "55%", "55%"), ("60%", "60%", "60%"), ("65%", "65%", "65%"), ("70%", "70%", "70%"), ("75%", "75%", "75%"), ("80%", "80%", "80%"), ("85%", "85%", "85%"), ("90%", "90%", "90%"), ("95%", "95%", "95%"), ("100%", "100%", "100%")] },
-    CnfItem { key: "nr_tone", section: 8, en: "Local contrast", ar: "التباين الموضعي",
+    Item { key: "nr_tone", section: 8, en: "Local contrast", ar: "التباين الموضعي",
         desc_en: "How much DLSS 5 lightens and darkens parts of the picture. Applies at once.", desc_ar: "مقدار ما يفتّحه DLSS 5 ويغمّقه من أجزاء الصورة. يُطبَّق فورًا.",
         values: &[("default", "0%", "0%"), ("5%", "5%", "5%"), ("10%", "10%", "10%"), ("15%", "15%", "15%"), ("20%", "20%", "20%"), ("25%", "25%", "25%"), ("30%", "30%", "30%"), ("35%", "35%", "35%"), ("40%", "40%", "40%"), ("45%", "45%", "45%"), ("50%", "50%", "50%"), ("55%", "55%", "55%"), ("60%", "60%", "60%"), ("65%", "65%", "65%"), ("70%", "70%", "70%"), ("75%", "75%", "75%"), ("80%", "80%", "80%"), ("85%", "85%", "85%"), ("90%", "90%", "90%"), ("95%", "95%", "95%"), ("100%", "100%", "100%")] },
-    CnfItem { key: "nr_preset", section: 8, en: "Model", ar: "النموذج",
+    Item { key: "nr_preset", section: 8, en: "Model", ar: "النموذج",
         desc_en: "Which of the DLSS 5 models works. Loads the model again.", desc_ar: "أي نماذج DLSS 5 يعمل. يُحمَّل النموذج من جديد.",
         values: &[("default", "Original", "الأصلي"), ("1", "1", "1"), ("2", "2", "2"), ("3", "3", "3")] },
-    CnfItem { key: "beer_rr", section: 4, en: "Max ray tracing", ar: "أقصى تتبع للأشعة",
+    Item { key: "beer_rr", section: 4, en: "Max ray tracing", ar: "أقصى تتبع للأشعة",
         desc_en: "Sharper reflections on water, wet roads, glass and cars. Needs an RTX card, DLSS and Ray Reconstruction. Applies at the next start.", desc_ar: "انعكاسات أوضح على الماء والطرق المبتلة والزجاج والسيارات. يحتاج كرت RTX وDLSS وRay Reconstruction. يُطبَّق في التشغيل التالي.",
         values: &[("default", "Off", "إيقاف"), ("on", "On", "تشغيل")] },
-    CnfItem { key: "frame_warp", section: 1, en: "Reflex 2 Frame Warp", ar: "Reflex 2 Frame Warp",
+    Item { key: "frame_warp", section: 1, en: "Reflex 2 Frame Warp", ar: "Reflex 2 Frame Warp",
         desc_en: "Experimental: turns the finished picture to your aim. NVIDIA RTX cards, with upscaling on. Applies at once.", desc_ar: "تجريبي: يدير الصورة الجاهزة مع حركة التصويب. لكروت NVIDIA RTX ومع تشغيل رفع الدقة. يُطبَّق فورًا.",
         values: &[("default", "Off", "إيقاف"), ("on", "On", "تشغيل")] },
-    CnfItem { key: "yellow_filter", section: 2, en: "Yellow tint", ar: "ميل الصورة إلى الأصفر",
+    Item { key: "yellow_filter", section: 2, en: "Yellow tint", ar: "ميل الصورة إلى الأصفر",
         desc_en: "How much of the game's own yellow tint stays. 0% has none. Applies at once.", desc_ar: "ما يبقى من ميل ألوان اللعبة إلى الأصفر. 0% يزيله كله. يُطبَّق فورًا.",
         values: &[("default", "100%", "100%"), ("0%", "0%", "0%"), ("5%", "5%", "5%"), ("10%", "10%", "10%"), ("15%", "15%", "15%"), ("20%", "20%", "20%"), ("25%", "25%", "25%"), ("30%", "30%", "30%"), ("35%", "35%", "35%"), ("40%", "40%", "40%"), ("45%", "45%", "45%"), ("50%", "50%", "50%"), ("55%", "55%", "55%"), ("60%", "60%", "60%"), ("65%", "65%", "65%"), ("70%", "70%", "70%"), ("75%", "75%", "75%"), ("80%", "80%", "80%"), ("85%", "85%", "85%"), ("90%", "90%", "90%"), ("95%", "95%", "95%")] },
-    CnfItem { key: "hud_placement", section: 0, en: "HUD on wide screens", ar: "مكان الواجهة في الشاشات العريضة",
+    Item { key: "hud_placement", section: 0, en: "HUD on wide screens", ar: "مكان الواجهة في الشاشات العريضة",
         desc_en: "On a picture wider than 16:9: the HUD and the menus in the middle, or at the screen's edges. Applies at the next start.", desc_ar: "في الصورة الأعرض من 16:9: الواجهة والقوائم في الوسط أو عند حواف الشاشة. يُطبَّق في التشغيل التالي.",
         values: &[("default", "In the middle", "في الوسط"), ("screen edges", "At the screen's edges", "عند حواف الشاشة")] },
-    CnfItem { key: "panel_opacity", section: 10, en: "F9 panel opacity", ar: "عتامة لوحة F9",
+    Item { key: "panel_opacity", section: 10, en: "F9 panel opacity", ar: "عتامة لوحة F9",
         desc_en: "Lower shows more of the game behind the F9 panel. Applies at once.", desc_ar: "الأقل يُظهر اللعبة أكثر خلف لوحة F9. يُطبَّق فورًا.",
         values: &[("default", "80%", "80%"), ("30%", "30%", "30%"), ("50%", "50%", "50%"), ("65%", "65%", "65%"), ("90%", "90%", "90%"), ("100%", "100%", "100%")] },
 ];
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn each_option_is_once_and_starts_at_the_original() {
-        let items: &[CnfItem] = &ENGINE5_ITEMS;
+        let items: &[Item] = &ENGINE5_ITEMS;
         assert_eq!(items.len(), ENGINE_ITEMS.len() - GONE.len() + NEW.len());
         for (n, i) in items.iter().enumerate() {
             assert!(!items[..n].iter().any(|b| b.key == i.key), "{} twice", i.key);

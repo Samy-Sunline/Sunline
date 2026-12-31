@@ -108,8 +108,14 @@ pub(crate) fn curl_text(url: &str) -> Result<String, String> {
 
 /// Downloads `url` to `to`, resumed where it stopped; `tick` gets the file's size as it grows.
 pub(crate) fn curl_file(url: &str, to: &Path, tick: &dyn Fn(u64)) -> Result<(), String> {
+    curl_file_until(url, to, tick, &|| false)
+}
+
+/// The same, given up when `stop` says so. A connection that brings nothing for a minute counts as broken, and is
+/// tried again.
+pub(crate) fn curl_file_until(url: &str, to: &Path, tick: &dyn Fn(u64), stop: &dyn Fn() -> bool) -> Result<(), String> {
     let mut child = hidden(&mut Command::new(CURL))
-        .args(["-sSfL", "--retry", "5", "-C", "-", "-o"])
+        .args(["-sSfL", "--retry", "5", "--connect-timeout", "30", "--speed-limit", "100", "--speed-time", "60", "-C", "-", "-o"])
         .arg(to)
         .arg(url)
         .stdout(Stdio::null())
@@ -119,6 +125,11 @@ pub(crate) fn curl_file(url: &str, to: &Path, tick: &dyn Fn(u64)) -> Result<(), 
     let status = loop {
         if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
             break s;
+        }
+        if stop() {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("stopped".into());
         }
         tick(to.metadata().map_or(0, |m| m.len()));
         std::thread::sleep(std::time::Duration::from_millis(400));
@@ -162,26 +173,14 @@ fn cmd_line(installer: &Path, args: &[String]) -> String {
     format!("/d /s /c \"chcp 65001>nul & {}\"", words.join(" "))
 }
 
+/// A file's SHA-256, in small letters.
 pub(crate) fn sha256(path: &Path) -> Result<String, String> {
-    // certutil prints a line naming the file, the hash, and a line that it is done.
-    let out = if cfg!(windows) {
-        hidden(&mut Command::new("certutil")).arg("-hashfile").arg(path).arg("SHA256").output()
-    } else {
-        hidden(&mut Command::new("sha256sum")).arg(path).output()
-    }
-    .map_err(|e| e.to_string())?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    // sha256sum: the hash, then the file's name on the same line.
-    let text = if cfg!(windows) { text.into_owned() } else { text.split_whitespace().next().unwrap_or_default().to_owned() };
-    hash_in(&text).ok_or_else(|| format!("certutil: {}", text.trim()))
+    use sha2::{Digest, Sha256};
+    let mut sum = Sha256::new();
+    std::fs::File::open(path).and_then(|f| std::io::copy(&mut std::io::BufReader::with_capacity(1 << 20, f), &mut sum)).map_err(|e| e.to_string())?;
+    Ok(format!("{:x}", sum.finalize()))
 }
 
-/// The 64-digit hex line of certutil's answer (older Windows put spaces between the bytes).
-fn hash_in(text: &str) -> Option<String> {
-    text.lines().map(|l| l.replace(' ', "")).find(|l| l.len() == 64 && l.bytes().all(|b| b.is_ascii_hexdigit())).map(|l| l.to_ascii_lowercase())
-}
-
-/// A release's assets: (name, size, link).
 /// A release file's address. On the translation's forge (Forgejo: its files have a `uuid`) the
 /// file itself, `<host>/attachments/<uuid>`: its download address now sends to another host
 /// (lucia.best) that does not exist, so every download failed with "Could not resolve host".
@@ -197,6 +196,7 @@ fn download_url(x: &serde_json::Value) -> Option<String> {
     Some(given.to_owned())
 }
 
+/// A release's assets: (name, size, link).
 pub(crate) fn assets(json: &str) -> Vec<(String, u64, String)> {
     let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     v["assets"]
@@ -517,11 +517,11 @@ mod tests {
     }
 
     #[test]
-    fn certutil_hash_is_read() {
-        let t = "SHA256 hash of C:\\x.exe:\r\n32dba1d16e2d6f63d3c9e9c6e2318ad60872fa5141db251c644fa035d911f324\r\nCertUtil: -hashfile command completed successfully.\r\n";
-        assert_eq!(hash_in(t).as_deref(), Some("32dba1d16e2d6f63d3c9e9c6e2318ad60872fa5141db251c644fa035d911f324"));
-        assert_eq!(hash_in("32 db a1 d1 6e 2d 6f 63 d3 c9 e9 c6 e2 31 8a d6 08 72 fa 51 41 db 25 1c 64 4f a0 35 d9 11 f3 24").as_deref().map(|h| &h[..4]), Some("32db"));
-        assert_eq!(hash_in("error"), None);
+    fn a_files_sum_is_the_known_one() {
+        let f = std::env::temp_dir().join(format!("sunline-sum-{}", std::process::id()));
+        std::fs::write(&f, "abc").unwrap();
+        assert_eq!(sha256(&f).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        std::fs::remove_file(f).unwrap();
     }
 
     #[test]

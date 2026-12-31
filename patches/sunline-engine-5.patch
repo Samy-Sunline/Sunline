@@ -7939,10 +7939,32 @@ index 0000000..3673fa7
 +    }
 +}
 diff --git a/crates/larp-hle/src/modules/gameinput.rs b/crates/larp-hle/src/modules/gameinput.rs
-index 5a8a6d4..00ed8a9 100644
+index 5a8a6d4..d501fe5 100644
 --- a/crates/larp-hle/src/modules/gameinput.rs
 +++ b/crates/larp-hle/src/modules/gameinput.rs
-@@ -1186,6 +1186,11 @@ fn menu_input(
+@@ -928,6 +928,12 @@ fn solo_view_replays_but_never_crosses_a_disconnect() {
+     assert_eq!(sample(4, 950_000, MENU), (false, MENU));
+ }
+ 
++/// Sunline: F7 is left to a mod whose own menu it opens (`SUNLINE_F7_FREE=1`).
++fn f7_is_ours() -> bool {
++    static OURS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *OURS.get_or_init(|| std::env::var_os("SUNLINE_F7_FREE").is_none())
++}
++
+ /// Menu inputs held on the host's pads (joined) and keyboard.
+ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
+     use crate::settings as menu;
+@@ -956,7 +962,7 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
+     ];
+     let mut held = KEYS
+         .iter()
+-        .filter(|(vk, _)| keys.iter().any(|k| k.virtual_key == *vk))
++        .filter(|(vk, _)| (*vk != 0x76 || f7_is_ours()) && keys.iter().any(|k| k.virtual_key == *vk))
+         .fold(0, |all, (_, action)| all | action);
+     held |= BUTTONS.iter().filter(|(bit, _)| pad.buttons & bit != 0).fold(0, |all, (_, action)| all | action);
+     // The left stick as a d-pad.
+@@ -1186,6 +1192,11 @@ fn menu_input(
                  larp_gpu::framewarp::set_vehicle(!matches!(crate::vehicle::seat(), crate::vehicle::Seat::None));
              }
              larp_gpu::framewarp::record_stick(pad.right_x, pad.right_y);

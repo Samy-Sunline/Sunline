@@ -18,9 +18,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-use sha2::{Digest, Sha256};
 
-use crate::arabic::hidden;
+use crate::arabic::{hidden, sha256};
 
 /// The mod's repository at the commit Sunline takes (2026-12-15).
 const RAW: &str = "https://raw.githubusercontent.com/JoJohanse/mandy-total-replace/afe5953b47b27f98fe01b43fbdb20d5b021283db";
@@ -95,11 +94,6 @@ fn verified() -> HashSet<String> {
     std::fs::read_to_string(home().join("verified.txt")).unwrap_or_default().lines().map(str::to_owned).collect()
 }
 
-fn sha256(path: &Path) -> Option<String> {
-    let bytes = std::fs::read(path).ok()?;
-    Some(format!("{:x}", Sha256::digest(&bytes)))
-}
-
 /// The voice files and their SHA-256, from the mod's checksums.sha256 (downloaded once).
 fn list() -> Result<Vec<(String, String)>, String> {
     let file = home().join("checksums.sha256");
@@ -107,7 +101,7 @@ fn list() -> Result<Vec<(String, String)>, String> {
         std::fs::create_dir_all(home()).map_err(|e| e.to_string())?;
         crate::arabic::curl_file(&format!("{RAW}/checksums.sha256"), &file, &|_| {})?;
     }
-    if !CHECKSUMS_SHA256.is_empty() && sha256(&file).as_deref() != Some(CHECKSUMS_SHA256) {
+    if sha256(&file)? != CHECKSUMS_SHA256 {
         let _ = std::fs::remove_file(&file);
         return Err("checksums.sha256 is not the expected one".into());
     }
@@ -217,7 +211,7 @@ pub fn download(job: Arc<Mutex<Job>>, game_exe: String, ctx: eframe::egui::Conte
                 let mut got = 0u64;
                 for (path, hash) in chunk {
                     let out = audio().join(path.trim_start_matches("audio/").replace('/', "\\"));
-                    if sha256(&out).as_deref() == Some(hash.as_str()) {
+                    if sha256(&out).is_ok_and(|sum| sum == *hash) {
                         got += out.metadata().map_or(0, |m| m.len());
                         seen.insert(path.clone());
                         let _ = writeln!(log, "{path}");

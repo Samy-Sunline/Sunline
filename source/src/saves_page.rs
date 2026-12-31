@@ -126,7 +126,8 @@ pub(crate) fn before_play(shared: &Shared, l: &str) -> Result<bool, String> {
         Ok(_) => Ok(true),
         // Sunline's copy is whole: the game goes on with it, and both sides are looked at again after.
         Err(e) => {
-            s.said = Err(tr(l, &format!("{}'s saves could not be read: {e}", slot.name()), &format!("تعذّرت قراءة حفظ {}: {e}", slot.name())));
+            let (en, ar) = error_words(&e);
+            s.said = Err(tr(l, &format!("{}'s saves could not be read: {en}", slot.name()), &format!("تعذّرت قراءة حفظ {}: {ar}", slot.name())));
             Ok(true)
         }
     }
@@ -206,7 +207,10 @@ fn work(shared: &Shared, press: Press, l: String, ctx: egui::Context) {
         let mut s = shared.lock().unwrap();
         s.refresh();
         (s.busy, s.ask, s.play, s.said_at) = (None, ask, play, Instant::now());
-        s.said = done.map_err(|e| if e == close_the_game(&l) { e } else { tr(&l, &format!("It could not be done: {e}"), &format!("تعذّر ذلك: {e}")) });
+        s.said = done.map_err(|e| {
+            let (en, ar) = error_words(&e);
+            if e == close_the_game(&l) { e } else { tr(&l, &format!("It could not be done: {en}"), &format!("تعذّر ذلك: {ar}")) }
+        });
         ctx.request_repaint();
     });
 }
@@ -275,7 +279,7 @@ impl App {
             let mut s = shared.lock().unwrap();
             if std::mem::take(&mut s.play) {
                 drop(s);
-                return self.start("play", ctx.clone());
+                return self.start(ctx.clone());
             }
             let Some(ask) = s.ask.clone() else { return };
             (ask, s.busy.is_some(), s.said.clone().err())
@@ -293,7 +297,7 @@ impl App {
             let ui = &mut inside;
             let name = ask.slot.name();
             ui.label(bold(tr(&l, "Where do you go on from?", "من أين تكمل؟"), 22.0));
-            ui.label(RichText::new(tr(&l, &format!("You played in Sunline and in {name} apart from each other. Choose one: the other stays in \"Go back to an earlier time\"."), &format!("لعبت في Sunline وفي {name} كلٌّ على حدة. اختر واحدًا، والآخر يبقى في «ارجع إلى وقت سابق»."))).size(14.5).color(QUIET));
+            ui.label(RichText::new(tr_wrap(&l, &format!("You played in Sunline and in {name} apart from each other. Choose one: the other stays in \"Go back to an earlier time\"."), &format!("لعبت في Sunline وفي {name} كلٌّ على حدة. اختر واحدًا، والآخر يبقى في «ارجع إلى وقت سابق»."), 70)).size(14.5).color(QUIET));
             ui.add_space(8.0);
             let dir = if l == "ar" { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
             ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), dir, |ui| {
@@ -463,7 +467,7 @@ fn past_card(ui: &mut egui::Ui, l: &str, s: &Saves) -> Option<Press> {
         ui.painter().with_clip_rect(head).text(egui::pos2(x, head.top() + 44.0), side, about, egui::FontId::proportional(13.5), QUIET);
         let place = |row: egui::Rect, from: f32, wide: f32| egui::Rect::from_center_size(egui::pos2(if rtl { far + from + wide / 2.0 } else { far - from - wide / 2.0 }, row.center().y), egui::vec2(wide, 36.0));
         let mut over = ui.new_child(egui::UiBuilder::new().max_rect(head));
-        if over.put(place(egui::Rect::from_min_size(head.min, egui::vec2(head.width(), 32.0)), 0.0, 150.0).shrink2(egui::vec2(0.0, 2.0)), egui::Button::new(RichText::new(tr(l, "Keep my progress now", "احفظ تقدّمي الآن")).size(14.0)).rounding(12.0)).clicked() {
+        if over.put(place(egui::Rect::from_min_size(head.min, egui::vec2(head.width(), 32.0)), 0.0, 150.0).shrink2(egui::vec2(0.0, 2.0)), egui::Button::new(RichText::new(tr(l, "Keep it now", "احفظ تقدّمي الآن")).size(14.0)).rounding(12.0)).clicked() {
             press = Some(Press::Keep);
         }
         ui.add_space(4.0);
@@ -497,7 +501,7 @@ fn past_card(ui: &mut egui::Ui, l: &str, s: &Saves) -> Option<Press> {
             ui.painter().text(egui::pos2(step(32.0), rect.center().y), side, if rtl { tr(l, "", &when_ar(&p.when)) } else { when(l, &p.when) }, heavy(14.5), TEXT);
             let (en, ar) = why(p);
             ui.painter().with_clip_rect(rect).text(egui::pos2(step(176.0), rect.center().y), side, tr(l, &format!("{name}, {en}"), &format!("{name}، {ar}")), egui::FontId::proportional(14.0), QUIET);
-            let button = egui::Button::new(RichText::new(tr(l, "Go back to this", "ارجع إلى هنا")).size(14.0)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, Color32::from_rgb(91, 72, 120))).rounding(17.0);
+            let button = egui::Button::new(RichText::new(tr(l, "Go back", "ارجع إلى هنا")).size(14.0)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, Color32::from_rgb(91, 72, 120))).rounding(17.0);
             if over.put(place(rect, 0.0, 116.0).shrink2(egui::vec2(0.0, 2.0)), button).clicked() {
                 ui.data_mut(|d| d.insert_temp(asked, id));
             }

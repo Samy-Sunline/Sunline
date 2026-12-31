@@ -8,7 +8,7 @@
 //! replaces is kept aside, and put back if any copy fails. Nothing of the player's own is in the
 //! zip (settings, logs, backups, the translation), so nothing of it is touched.
 
-use crate::arabic::{assets, curl_file, curl_text, hidden, sha256};
+use crate::arabic::{assets, checksum_for, curl_file, curl_text, hidden, sha256};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -70,15 +70,6 @@ fn pick(list: &[(String, u64, String)]) -> Option<Found> {
     Some(Found { build: build_of(name)?, name: name.clone(), size: *size, url: url.clone(), sums })
 }
 
-/// The hash `sha256.txt` gives for `name` (lines of "hash  name").
-fn sum_for(text: &str, name: &str) -> Option<String> {
-    text.lines().find_map(|l| {
-        let mut w = l.split_whitespace();
-        let (hash, file) = (w.next()?, w.next()?);
-        (file.trim_start_matches('*') == name && hash.len() == 64).then(|| hash.to_ascii_lowercase())
-    })
-}
-
 fn check(mine: u32) -> Result<State, String> {
     let json = curl_text(&api())?;
     let found = pick(&assets(&json)).ok_or("the release has no numbered Sunline zip with sha256.txt")?;
@@ -118,7 +109,7 @@ fn install(dir: &Path, f: &Found, tick: &dyn Fn(u64), installing: &dyn Fn()) -> 
 }
 
 fn get_and_put(dir: &Path, work: &Path, f: &Found, tick: &dyn Fn(u64), installing: &dyn Fn()) -> Result<(), String> {
-    let want = sum_for(&curl_text(&f.sums)?, &f.name).ok_or("sha256.txt does not name the zip")?;
+    let want = checksum_for(&curl_text(&f.sums)?, &f.name).ok_or("sha256.txt does not name the zip")?;
     let zip = work.join(&f.name);
     curl_file(&f.url, &zip, tick)?;
     if sha256(&zip)? != want {
@@ -248,8 +239,8 @@ mod tests {
     fn the_sum_is_read_for_the_right_file() {
         let h = "ab".repeat(32);
         let text = format!("{h}  Sunline-v3.0-b12.zip\r\n");
-        assert_eq!(sum_for(&text, "Sunline-v3.0-b12.zip"), Some(h));
-        assert_eq!(sum_for(&text, "Sunline-v3.0-b11.zip"), None);
+        assert_eq!(checksum_for(&text, "Sunline-v3.0-b12.zip"), Some(h));
+        assert_eq!(checksum_for(&text, "Sunline-v3.0-b11.zip"), None);
     }
 
     #[test]
@@ -257,18 +248,18 @@ mod tests {
         let t = std::env::temp_dir().join(format!("sunline-put-{}", std::process::id()));
         let (dir, root, old) = (t.join("dir"), t.join("root"), t.join("old"));
         let _ = std::fs::remove_dir_all(&t);
-        std::fs::create_dir_all(dir.join("CNF")).unwrap();
-        std::fs::create_dir_all(root.join("CNF")).unwrap();
-        std::fs::write(dir.join("CNF/a.txt"), "old").unwrap();
-        std::fs::write(root.join("CNF/a.txt"), "new").unwrap();
+        std::fs::create_dir_all(dir.join("docs")).unwrap();
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(dir.join("docs/a.txt"), "old").unwrap();
+        std::fs::write(root.join("docs/a.txt"), "new").unwrap();
         std::fs::write(root.join("b.txt"), "new").unwrap();
         // The third file is not in the release folder: its copy fails.
-        let files = [PathBuf::from("CNF/a.txt"), PathBuf::from("b.txt"), PathBuf::from("missing.txt")];
+        let files = [PathBuf::from("docs/a.txt"), PathBuf::from("b.txt"), PathBuf::from("missing.txt")];
         assert!(put(&dir, &root, &old, &files).is_err());
-        assert_eq!(std::fs::read_to_string(dir.join("CNF/a.txt")).unwrap(), "old");
+        assert_eq!(std::fs::read_to_string(dir.join("docs/a.txt")).unwrap(), "old");
         assert!(!dir.join("b.txt").exists());
         assert!(put(&dir, &root, &old, &files[..2]).is_ok());
-        assert_eq!(std::fs::read_to_string(dir.join("CNF/a.txt")).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(dir.join("docs/a.txt")).unwrap(), "new");
         let _ = std::fs::remove_dir_all(&t);
     }
 

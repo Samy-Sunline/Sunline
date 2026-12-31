@@ -244,7 +244,7 @@ mod tests {
         }
         assert!(std::fs::read_to_string(target.join("gta6_arabic_fr.ini")).unwrap().contains("subtitles_only = true"));
         // The next Play without a dialect: neither DLL is left to load.
-        crate::mods::place(&target, &Default::default(), false);
+        crate::mods::place(&target, &Default::default());
         assert!(!target.join("dvr_arabic.dll").exists() && !target.join("gta6_arabic_fr.dll").exists());
         std::fs::remove_dir_all(&root).unwrap();
     }

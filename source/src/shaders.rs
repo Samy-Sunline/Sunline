@@ -1,14 +1,12 @@
-//! Every engine's shader cache, where the engine itself keeps it (%LOCALAPPDATA%), with
+//! Each engine's shader cache, where the engine itself keeps it (%LOCALAPPDATA%), with
 //! Sunline's buttons to see its size, open it and delete it. Saves are not in it.
 
 use std::path::{Path, PathBuf};
 
-/// The engine's own cache folder: `darner`, `cnf`, `vodka`, or `native` for its other renderer.
+/// An engine's own cache folder: `sunline5` and `vodka` (5.0 and 4.0), `native5` and `native` for their other renderer.
 pub fn dir(engine: &str) -> PathBuf {
     let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
     match engine {
-        "darner" => local.join("darner").join("cache-sunline"),
-        "cnf" => local.join("larp").join("cache"),
         "native" => local.join("vodka").join("native"),
         // 5.0's Native keeps its converted shaders beside itself, and what it builds of them in the cache of 5.0.
         "native5" => PathBuf::from(super::here("Vodka2")).join("target").join("release").join("native"),
@@ -35,7 +33,7 @@ pub fn adopt(engine: &str) -> Option<bool> {
         std::fs::create_dir_all(parent).ok()?;
     }
     if std::fs::rename(&old, &new).is_err() {
-        copy(&old, &new).ok()?;
+        super::run::copy_tree(&old, &new).ok()?;
         let _ = std::fs::remove_dir_all(&old);
     }
     // The shaders folder beside Sunline goes once it is empty.
@@ -43,20 +41,6 @@ pub fn adopt(engine: &str) -> Option<bool> {
         let _ = std::fs::remove_dir(parent);
     }
     Some(true)
-}
-
-fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for e in std::fs::read_dir(from)? {
-        let e = e?;
-        let target = to.join(e.file_name());
-        if e.file_type()?.is_dir() {
-            copy(&e.path(), &target)?;
-        } else {
-            std::fs::copy(e.path(), target)?;
-        }
-    }
-    Ok(())
 }
 
 /// What an engine's shaders take, in MB.

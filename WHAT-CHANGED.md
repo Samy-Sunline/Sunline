@@ -22,6 +22,7 @@ Up to build 31, 31 December 2026. What each update brings to the player is in [R
 | تشغيل اللعبة المعرّبة | يقبل المحرك ملف التشغيل الذي عدّله التعريب، ومعه Native. وتعمل معه حمايات المحرك من الأعطال كما تعمل مع الملف الأصلي | `prepare.rs` ‏`native.rs` |
 | قوائم المحرك بالعربية | F10 وF9 والتنبيهات ونوافذ Native بالعربية ومن اليمين إلى اليسار، بنحو 2000 نص وخط عربي مدمج | `overlay/lang.rs` ‏`overlay/canvas.rs` ‏`panels/paint.rs` |
 | تفريغ الرام | عند انخفاض الرام يعيد إلى ويندوز ما لا تستخدمه اللعبة، بالتدريج ودون حذف محتواه. له مفتاح إيقاف | `sunline_ram.rs` |
+| زر F7 | يُترك لقائمة الإنجازات وهي مفعّلة، فلا يقلب منظور الشخصية معها | `gameinput.rs` |
 | الشكل والاسم | شعار Sunline وأيقونته واسم المحرك في كل قوائمه ورسائله | `tequila_ui.rs` ‏`exe_icon.rs` |
 
 ويشغّله Sunline كما يشغّل 4.0: طابور الحسابات الثاني متوقف، والدقة تُرسل عند التشغيل، وMFG Unlocker يعمل عند الحاجة، وإصلاح البحر لكروت AMD. ويُختار Native بمفتاحه، وإن تعذّر تشغيله أكمل المحرك بالطريقة العادية وحده.
@@ -186,6 +187,7 @@ New in build 31. It is built from its open source (release 1.0.0 of its makers),
 | The translated game | The engine, and its Native, take the EXE the Arabic translation changed, and the engine's guards against crashes work with it as with the original | `prepare.rs` `native.rs` |
 | The engine's panels in Arabic | F10, F9, the notices and Native's windows in Arabic, right to left: about 2,000 texts and an Arabic font inside | `overlay/lang.rs` `overlay/canvas.rs` `panels/paint.rs` |
 | RAM drain | When RAM runs low, what the game does not use goes back to Windows, a little at a time. It has an off switch | `sunline_ram.rs` |
+| The F7 key | Left to the achievements menu while that mod is on, so it does not turn first person on as well | `gameinput.rs` |
 | Name and look | Sunline's logo, its icon and the engine's name in all its panels and messages | `tequila_ui.rs` `exe_icon.rs` |
 
 Sunline starts it as it starts 4.0: the second compute queue off, the resolution given at the start, MFG Unlocker when it is needed, and the sea fix on AMD cards. Native has its switch, and where it cannot start the engine goes on the usual way by itself.
