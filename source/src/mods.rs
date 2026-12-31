@@ -62,99 +62,200 @@ const PLACED: &str = "sunline-mods.txt";
 /// The cheats (the Cheats page): Kerosene (ACDevkit, MIT) on ViceHook 0.38.0, both built from source, in
 /// `mods\cheats` with Kerosene's data in `mods\cheats\Kerosene`. Not on the Mods page.
 pub const CHEATS: &str = "cheats";
-/// Kerosene's switches the Cheats page sets: its "Remember Options" keys in its settings.ini, which it
-/// turns back on by itself 5 s after the player is in control.
+/// A cheat of the Cheats page: a row of Kerosene's menu, kept by its "Remember Options" in its settings.ini, which it puts
+/// back by itself 5 s after the player is in control.
 pub struct Cheat {
+    /// The row in Kerosene: its page and its name.
     pub key: &'static str,
+    /// Its names, as the menu in the game writes it.
     pub en: &'static str,
     pub ar: &'static str,
-    /// What its name does not say, shown when the mouse rests on it.
+    /// What it does.
     pub about: (&'static str, &'static str),
-    /// In the "Easy story" set: comfort, with the danger left in.
-    pub story: bool,
+    /// More than on and off: what Kerosene writes for each value, and its names. The first is off.
+    pub values: &'static [(&'static str, &'static str, &'static str)],
+    /// Its value in the "Easy story" set (comfort, with the danger left in) and in Chaos.
+    story: usize,
+    chaos: usize,
 }
 
-const fn cheat(key: &'static str, en: &'static str, ar: &'static str, about: (&'static str, &'static str), story: bool) -> Cheat {
-    Cheat { key, en, ar, about, story }
+const fn cheat(key: &'static str, en: &'static str, ar: &'static str, about: (&'static str, &'static str), story: usize, chaos: usize) -> Cheat {
+    Cheat { key, en, ar, about, values: &[("0", "Off", ""), ("1", "On", "")], story, chaos }
 }
 
-pub const CHEATS_PLAYER: [Cheat; 6] = [
-    cheat("remember.player.God Mode", "Never dies", "لا يموت", ("", ""), false),
-    cheat("remember.player.Unlimited Stamina", "Never tires", "ركض بلا تعب", ("", ""), true),
-    cheat("remember.player.Unlimited Focus", "Endless Focus", "تركيز لا ينتهي", ("Works once the story has given it to you.", "يعمل بعد أن تمنحك القصة هذه القدرة."), false),
-    cheat("remember.player.Fast Health Regeneration", "Fast healing", "تعافٍ سريع", ("", ""), false),
-    cheat("remember.player.No Ragdoll", "Never falls over", "لا يسقط أرضًا", ("", ""), false),
-    cheat("remember.player.Super Jump", "Super jump", "قفزة عالية", ("Its height is in F4, under Movement.", "يُضبط ارتفاعها من F4 في صفحة الحركة."), false),
+pub const GOD: &str = "player.God Mode";
+pub const HEAL: &str = "player.Fast Health Regeneration";
+pub const POLICE: &str = "player.Police Ignore You";
+pub const EVERYONE: &str = "player.Everyone Ignores You";
+/// The jump is two rows of the menu: its switch, and how high.
+const JUMP: &str = "player.Super Jump";
+const JUMP_HEIGHT: &str = "player.Jump Height";
+
+pub const CHEATS_PLAYER: [Cheat; 10] = [
+    cheat(GOD, "God Mode", "God Mode", ("Nothing hurts you, and you never die.", "لا يؤذيك شيء، ولا تموت."), 0, 1),
+    cheat(HEAL, "Fast healing", "تعافٍ سريع", ("Your health fills up in about 13 seconds after the last hit.", "تمتلئ صحتك في نحو 13 ثانية إذا لم تُصب من جديد."), 0, 0),
+    cheat("player.Unlimited Stamina", "Unlimited stamina", "ركض بلا تعب", ("You sprint and never stop to breathe.", "تركض ولا تقف لتلتقط أنفاسك."), 1, 1),
+    cheat("player.Unlimited Focus", "Unlimited Focus", "تركيز لا ينتهي", ("Slow motion while aiming never runs out, once the story has given it to you.", "بطء الوقت عند التصويب لا ينفد. يعمل بعد أن تمنحك القصة هذه القدرة."), 0, 1),
+    cheat("player.No Ragdoll", "No Ragdoll", "لا يسقط أرضًا", ("You stay on your feet when hit, explosions included.", "تبقى واقفًا عند الإصابة، حتى من الانفجارات."), 0, 1),
+    cheat("player.Never Hungry", "Never hungry", "لا يجوع", ("You stay fed, and eating does not add weight.", "تبقى شبعان، ولا يزيد وزنك من الأكل."), 1, 1),
+    cheat("player.Infinite Consumables", "Endless consumables", "مستهلكات لا تنتهي", ("Adrenaline, cigarettes and the like come back as you use them.", "ما تستخدمه من الأدرينالين والسجائر وأمثالها يعود إليك."), 0, 1),
+    cheat("sandbox.Super Punch", "Super Punch", "لكمة خارقة", ("Your punches send people and cars flying.", "لكمتك تطيّر الناس والسيارات."), 0, 1),
+    Cheat {
+        key: "player.Run Speed",
+        en: "Run speed",
+        ar: "سرعة الجري",
+        about: ("×2 is a fast sprint, ×5 keeps up with traffic.", "\u{200E}×2 ركض سريع، و\u{200E}×5 يلحق بالسيارات."),
+        values: &[("1.0000", "Normal", "عادية"), ("1.5000", "×1.5", "\u{200E}×1.5"), ("2.0000", "×2", "\u{200E}×2"), ("3.0000", "×3", "\u{200E}×3"), ("5.0000", "×5", "\u{200E}×5")],
+        story: 0,
+        chaos: 2,
+    },
+    Cheat {
+        key: JUMP,
+        en: "Super Jump",
+        ar: "قفزة عالية",
+        about: ("Pick a height: 10 m clears a house. Neither the jump nor the landing hurts.", "اختر الارتفاع: 10 أمتار تتجاوز بيتًا. لا تؤذيك القفزة ولا الهبوط."),
+        values: &[("", "Off", "بدون"), ("5.0000", "5 m", "5 م"), ("10.0000", "10 m", "10 م"), ("20.0000", "20 m", "20 م"), ("50.0000", "50 m", "50 م")],
+        story: 0,
+        chaos: 2,
+    },
 ];
-pub const CHEATS_VEHICLE: [Cheat; 5] = [
-    cheat("remember.vehicle_options.Infinite Fuel", "Infinite fuel", "بنزين لا ينتهي", ("", ""), true),
-    cheat("remember.vehicle_options.Indestructible", "Cannot be damaged", "لا تتضرر", ("", ""), false),
-    cheat("remember.vehicle_options.Auto Repair", "Repairs itself", "تصليح تلقائي", ("", ""), false),
-    cheat(NITROUS, "Endless nitrous", "نيترو لا ينتهي", ("", ""), false),
-    cheat("remember.player.No Vehicle Ejection", "Stays on the bike", "لا يسقط من الدراجة", ("", ""), false),
+pub const CHEATS_VEHICLE: [Cheat; 6] = [
+    cheat("vehicle_options.Infinite Fuel", "Infinite fuel", "بنزين لا ينتهي", ("The tank stays full in anything you drive.", "الخزان ممتلئ في أي مركبة تركبها."), 1, 1),
+    cheat("vehicle_options.Indestructible", "Indestructible", "لا تتضرر", ("Your vehicle takes no damage and its tyres never burst.", "لا تتضرر مركبتك، ولا تنفجر إطاراتها."), 0, 1),
+    cheat("vehicle_options.Auto Repair", "Auto Repair", "تصليح تلقائي", ("It is repaired as soon as it is hit. With Indestructible, dents go too.", "تُصلَّح فور تضررها. ومع «لا تتضرر» تختفي الانبعاجات أيضًا."), 0, 1),
+    cheat(NITROUS, "Unlimited nitrous", "نيترو لا ينتهي", ("Cars without nitrous get it too.", "يُضاف النيترو حتى إلى سيارة ليس فيها."), 0, 1),
+    cheat("player.No Vehicle Ejection", "Stay on the bike", "لا يسقط من الدراجة", ("You stay on in a crash, and get off when you like.", "تبقى على الدراجة في الحوادث، وتنزل منها متى شئت."), 0, 1),
+    Cheat {
+        key: "vehicle_options.Engine Power",
+        en: "Engine power",
+        ar: "قوة المحرك",
+        about: ("More power for anything you drive. Above ×3 it is hard to steer.", "تزيد قوة أي مركبة تقودها. ما فوق \u{200E}×3 صعب التحكم."),
+        values: &[("0|x1 (stock)", "Normal", "عادية"), ("1|x1.5", "×1.5", "\u{200E}×1.5"), ("2|x2", "×2", "\u{200E}×2"), ("3|x3", "×3", "\u{200E}×3"), ("4|x5", "×5", "\u{200E}×5"), ("5|x10", "×10", "\u{200E}×10")],
+        story: 0,
+        chaos: 2,
+    },
 ];
 pub const CHEATS_POLICE: [Cheat; 3] = [
-    cheat("remember.wanted.Never Wanted", "No wanted stars", "لا مطلوبية", ("", ""), false),
-    cheat("remember.player.Police Ignore You", "Police ignore you", "الشرطة تتجاهلك", ("", ""), false),
-    cheat("remember.player.Everyone Ignores You", "Everyone ignores you", "الكل يتجاهلك", ("Some missions may not go on with it.", "قد تتعطل به بعض المهام."), false),
+    cheat("wanted.Never Wanted", "Never Wanted", "لا مطلوبية", ("Your stars stay at zero, whatever you do.", "تبقى نجومك صفرًا مهما فعلت."), 0, 0),
+    cheat(POLICE, "Police ignore you", "الشرطة تتجاهلك", ("The police do not chase you or fight back.", "لا تلاحقك الشرطة ولا ترد عليك."), 0, 0),
+    cheat(EVERYONE, "Everyone ignores you", "الكل يتجاهلك", ("Nobody reacts to you. Turn it off if a mission stops moving.", "لا يرد عليك أحد. أطفئه إن توقفت مهمة عن التقدم."), 0, 0),
 ];
-pub const CHEATS_WEAPONS: [Cheat; 2] = [
-    cheat("remember.ammo.Infinite Ammo", "Infinite ammo", "ذخيرة لا تنتهي", ("", ""), true),
-    cheat("remember.ammo.No Reload", "No reloading", "بلا إعادة تعبئة", ("", ""), false),
+pub const CHEATS_WEAPONS: [Cheat; 6] = [
+    cheat("ammo.Infinite Ammo", "Infinite ammo", "ذخيرة لا تنتهي", ("The weapon in your hands stays full.", "السلاح الذي بيدك ممتلئ دائمًا."), 1, 1),
+    cheat("ammo.No Reload", "No reload", "بلا إعادة تعبئة", ("You fire without a pause: the magazine never empties.", "تطلق دون توقف، فالمخزن لا يفرغ."), 0, 1),
+    cheat("gun_modes.No Recoil", "No Recoil", "بلا ارتداد", ("Your aim does not climb. Others with the same gun get it too.", "لا يرتفع التصويب وأنت تطلق. ويسري على من يحمل السلاح نفسه."), 0, 1),
+    cheat("gun_modes.No Spread", "No Spread", "بلا تشتت", ("Bullets go where you aim. Others with the same gun get it too.", "تصيب الطلقات مكان التصويب. ويسري على من يحمل السلاح نفسه."), 0, 1),
+    cheat("gun_modes.One-Hit Kills", "One-hit kills", "قتل بطلقة واحدة", ("Anyone you shoot dies at once.", "يموت من تصيبه بأول طلقة."), 0, 1),
+    Cheat {
+        key: "gun_modes.Impact Effect",
+        en: "Bullets",
+        ar: "الطلقات",
+        about: ("What happens where they land: Teleport takes you there, Force throws, Delete removes.", "ما يحدث حيث تصيب: «تنقلك» إلى هناك، و«تدفع» ما أصابته، و«تخفي» تحذفه."),
+        values: &[("0|Off", "Normal", "عادية"), ("1|Explosive", "Explosive", "متفجرة"), ("2|Incendiary", "Incendiary", "حارقة"), ("3|Teleport Gun", "Teleport", "تنقلك"), ("5|Force Gun", "Force", "تدفع"), ("4|Delete Gun", "Delete", "تخفي")],
+        story: 0,
+        chaos: 0,
+    },
 ];
-/// The money that stays: cash, then the bank.
-pub const CHEATS_MONEY: [Cheat; 2] = [
-    cheat("remember.Cash & Bank.Lock Cash", "Never goes down", "لا ينقص", ("Money you pick up is not added either.", "ولا يُضاف إليه ما تكسبه أيضًا."), false),
-    cheat("remember.Cash & Bank.Lock BuckMe", "Never goes down", "لا ينقص", ("", ""), false),
+/// The ready sets leave these as they are.
+pub const CHEATS_MONEY: [Cheat; 3] = [
+    cheat("Cash & Bank.Lock Cash", "Lock Cash", "الكاش لا ينقص", ("It stays as it is: what you spend comes back, what you earn is not added.", "يبقى كما هو: ما تصرفه يعود، وما تكسبه لا يُضاف."), 0, 0),
+    cheat("Cash & Bank.Lock BuckMe", "Lock BuckMe", "البنك لا ينقص", ("What you spend comes back, and what you earn is added.", "ما تصرفه يعود، وما تكسبه يُضاف."), 0, 0),
+    cheat("sandbox.Money Gun", "Money Gun", "مسدس المال", ("Every shot drops cash where it lands: pick it up.", "كل طلقة تُسقط كاشًا حيث تصيب، فالتقطه."), 0, 0),
 ];
-const NITROUS: &str = "remember.vehicle_mods.Unlimited Nitrous";
+const NITROUS: &str = "vehicle_mods.Unlimited Nitrous";
 
-/// The sets on the page. Easy story and Chaos leave the money as it is.
+pub fn all_cheats() -> impl Iterator<Item = &'static Cheat> {
+    CHEATS_PLAYER.iter().chain(&CHEATS_VEHICLE).chain(&CHEATS_POLICE).chain(&CHEATS_WEAPONS).chain(&CHEATS_MONEY)
+}
+
+/// The sets on the page.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum CheatSet {
+    Off,
     Story,
     Chaos,
-    Off,
 }
 
-/// What a set makes of every switch it touches. Chaos: all but the police and the people, who still come for you.
-fn cheat_set(set: CheatSet) -> Vec<(&'static str, bool)> {
-    let mut out: Vec<(&'static str, bool)> = Vec::new();
-    for c in CHEATS_PLAYER.iter().chain(&CHEATS_VEHICLE).chain(&CHEATS_WEAPONS) {
-        out.push((c.key, set == CheatSet::Chaos || set == CheatSet::Story && c.story));
-    }
-    out.extend(CHEATS_POLICE.iter().map(|c| (c.key, false)));
-    if set == CheatSet::Off {
-        out.extend(CHEATS_MONEY.iter().map(|c| (c.key, false)));
-    }
-    out
+/// What a set makes of the cheats it touches. Chaos: every power, with the police and the people as they are.
+fn cheat_set(set: CheatSet) -> impl Iterator<Item = (&'static Cheat, usize)> {
+    all_cheats().filter(move |c| set == CheatSet::Off || !CHEATS_MONEY.iter().any(|m| m.key == c.key)).map(move |c| (c, match set {
+        CheatSet::Off => 0,
+        CheatSet::Story => c.story,
+        CheatSet::Chaos => c.chaos,
+    }))
 }
 
-/// Whether the switches are as `set` makes them.
-pub fn cheat_set_on(set: CheatSet, on: impl Fn(&str) -> bool) -> bool {
-    cheat_set(set).into_iter().all(|(k, v)| on(k) == v)
+/// The cheats as Kerosene's settings of an engine's mods folder have them.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct Cheats(BTreeMap<String, String>);
+
+impl Cheats {
+    pub fn read(target: &Path) -> Cheats {
+        Cheats(ini_read(&cheats_ini(target)).into_iter().filter_map(|(k, v)| Some((k.strip_prefix("remember.")?.to_owned(), v))).collect())
+    }
+
+    /// What a cheat is at: its value's place, or (chosen inside the game) one that is not among the page's.
+    pub fn at(&self, c: &Cheat) -> Result<usize, String> {
+        // A list is written as "place|name", a number as "1.5000".
+        let number = |v: &str| v.split('|').next().and_then(|n| n.parse::<f32>().ok());
+        let of = |key: &str| self.0.get(key).map(String::as_str);
+        let now = if c.key == JUMP {
+            if of(JUMP) != Some("1") {
+                return Ok(0);
+            }
+            of(JUMP_HEIGHT).unwrap_or(c.values[1].0)
+        } else {
+            of(c.key).unwrap_or(c.values[0].0)
+        };
+        let Some(n) = number(now) else { return Ok(0) };
+        c.values.iter().position(|v| number(v.0) == Some(n)).ok_or_else(|| match now.split_once('|') {
+            Some((_, name)) => name.replace('x', "×"),
+            None if c.key == JUMP => format!("{n} m"),
+            None => format!("×{n}"),
+        })
+    }
+
+    pub fn on(&self, c: &Cheat) -> bool {
+        self.at(c) != Ok(0)
+    }
+
+    /// Whether the cheats are as `set` makes them.
+    pub fn is(&self, set: CheatSet) -> bool {
+        cheat_set(set).all(|(c, v)| self.at(c) == Ok(v))
+    }
+}
+
+/// Sets cheats to one of their values. (The game is closed: Kerosene writes the file while it runs.)
+pub fn set_cheats(target: &Path, cheats: impl IntoIterator<Item = (&'static Cheat, usize)>) {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (c, at) in cheats {
+        let Some(v) = c.values.get(at) else { continue };
+        if c.key == JUMP {
+            out.push((format!("remember.{JUMP}"), if at > 0 { "1" } else { "0" }.to_owned()));
+            if at > 0 {
+                out.push((format!("remember.{JUMP_HEIGHT}"), v.0.to_owned()));
+            }
+            continue;
+        }
+        out.push((format!("remember.{}", c.key), v.0.to_owned()));
+        // The money and nitrous rows are Kerosene's "experimental" ones: put back only with Experimental Options on.
+        if at > 0 && (c.key.starts_with("Cash & Bank") || c.key == NITROUS) {
+            out.push(("experimental".to_owned(), "1".to_owned()));
+        }
+    }
+    ini_set(&cheats_ini(target), &out.iter().map(|(k, v)| (k.as_str(), v.clone())).collect::<Vec<_>>());
 }
 
 pub fn choose_cheat_set(target: &Path, set: CheatSet) {
-    set_cheats(target, &cheat_set(set));
+    set_cheats(target, cheat_set(set));
 }
-/// Kerosene's amounts (its Cash Amount and BuckMe Amount lists): pocket cash stops at $20,000.
-pub const CASH_STEPS: [i64; 6] = [1000, 2500, 5000, 10000, 15000, 20000];
-pub const BANK_STEPS: [i64; 10] = [1000, 5000, 15000, 50000, 100000, 500000, 1000000, 10000000, 100000000, 999999999];
-const CASH_KEY: &str = "remember.Cash & Bank.Cash Amount";
-const BANK_KEY: &str = "remember.Cash & Bank.BuckMe Amount";
 
-/// Kerosene's way of writing an amount: $20,000.
-pub fn money(v: i64) -> String {
-    let d = v.to_string();
-    let mut out = String::new();
-    for (i, c) in d.chars().enumerate() {
-        if i > 0 && (d.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    format!("${out}")
+/// The cheats as they were, for Undo.
+pub fn cheats_back(target: &Path, was: &Cheats) {
+    set_cheats(target, all_cheats().filter_map(|c| Some((c, was.at(c).ok()?))));
+    // What was chosen inside the game, as it was written.
+    let own: Vec<(String, String)> = all_cheats().filter(|c| was.at(c).is_err()).flat_map(|c| if c.key == JUMP { vec![JUMP, JUMP_HEIGHT] } else { vec![c.key] }).filter_map(|k| Some((format!("remember.{k}"), was.0.get(k)?.clone()))).collect();
+    ini_set(&cheats_ini(target), &own.iter().map(|(k, v)| (k.as_str(), v.clone())).collect::<Vec<_>>());
 }
 
 /// Kerosene's settings in an engine's mods folder (it keeps them beside itself, in Kerosene\).
@@ -188,32 +289,6 @@ fn ini_set(path: &Path, values: &[(&str, String)]) {
         out += &format!("{k}={v}\n");
     }
     let _ = std::fs::write(path, out);
-}
-
-/// The cheats that are on in Kerosene's settings of that mods folder.
-pub fn cheats_on(target: &Path) -> std::collections::BTreeSet<String> {
-    ini_read(&cheats_ini(target)).into_iter().filter(|(k, v)| k.starts_with("remember.") && v == "1").map(|(k, _)| k).collect()
-}
-
-pub fn set_cheats(target: &Path, cheats: &[(&str, bool)]) {
-    let mut v: Vec<(&str, String)> = cheats.iter().map(|(k, on)| (*k, if *on { "1" } else { "0" }.to_owned())).collect();
-    // The money and nitrous rows are Kerosene's "experimental" ones: restored only with Experimental Options on.
-    if cheats.iter().any(|(k, on)| *on && (k.contains("Cash & Bank") || *k == NITROUS)) {
-        v.push(("experimental", "1".to_owned()));
-    }
-    ini_set(&cheats_ini(target), &v);
-}
-
-/// The amount picked in Kerosene's Cash Amount (`bank` false) or BuckMe Amount list: its index.
-pub fn cheat_amount(target: &Path, bank: bool) -> usize {
-    let key = if bank { BANK_KEY } else { CASH_KEY };
-    ini_read(&cheats_ini(target)).iter().find(|(k, _)| k == key).and_then(|(_, v)| v.split('|').next()?.parse().ok()).unwrap_or(0)
-}
-
-pub fn set_cheat_amount(target: &Path, bank: bool, i: usize) {
-    let (key, steps): (&str, &[i64]) = if bank { (BANK_KEY, &BANK_STEPS) } else { (CASH_KEY, &CASH_STEPS) };
-    let Some(&a) = steps.get(i) else { return };
-    ini_set(&cheats_ini(target), &[(key, format!("{i}|{}", money(a))), ("experimental", "1".to_owned())]);
 }
 
 /// Kerosene's data beside it in the engine's mods folder (catalogues, pictures): Sunline's copy over it,
@@ -477,20 +552,46 @@ mod tests {
     fn a_set_of_cheats_is_written_and_seen() {
         let dir = std::env::temp_dir().join(format!("sunline-cheats-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let is = |set| {
-            let on = cheats_on(&dir);
-            cheat_set_on(set, |k| on.contains(k))
-        };
-        assert!(is(CheatSet::Off));
-        set_cheats(&dir, &[(CHEATS_MONEY[0].key, true)]);
+        let now = || Cheats::read(&dir);
+        let on = || all_cheats().filter(|c| now().on(c)).map(|c| c.key).collect::<Vec<_>>();
+        assert!(now().is(CheatSet::Off) && !now().is(CheatSet::Story));
+        set_cheats(&dir, [(&CHEATS_MONEY[0], 1)]);
         choose_cheat_set(&dir, CheatSet::Story);
-        assert!(is(CheatSet::Story) && !is(CheatSet::Chaos) && !is(CheatSet::Off));
-        assert_eq!(cheats_on(&dir).len(), 4, "stamina, fuel, ammo, and the cash lock left as it was");
+        assert!(now().is(CheatSet::Story) && !now().is(CheatSet::Chaos) && !now().is(CheatSet::Off));
+        assert_eq!(on().len(), 5, "stamina, hunger, fuel, ammo, and the cash lock left as it was");
+        let before = now();
         choose_cheat_set(&dir, CheatSet::Chaos);
-        assert!(is(CheatSet::Chaos) && !cheats_on(&dir).contains(CHEATS_POLICE[0].key));
+        assert!(now().is(CheatSet::Chaos) && !on().contains(&POLICE) && on().contains(&CHEATS_MONEY[0].key));
+        cheats_back(&dir, &before);
+        assert!(now().is(CheatSet::Story) && on().len() == 5);
         choose_cheat_set(&dir, CheatSet::Off);
-        assert!(is(CheatSet::Off) && cheats_on(&dir).is_empty());
+        assert!(now().is(CheatSet::Off) && on().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Values other than on and off, those written before this page had them, and those chosen in the game's own menu.
+    #[test]
+    fn a_cheats_value_is_read_as_the_game_wrote_it() {
+        let of = |key: &str| all_cheats().find(|c| c.key == key).unwrap();
+        let kv = |pairs: &[(&str, &str)]| Cheats(pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect());
+        let (jump, power, speed) = (of(JUMP), of("vehicle_options.Engine Power"), of("player.Run Speed"));
+        assert_eq!(kv(&[(JUMP, "1")]).at(jump), Ok(1));
+        assert_eq!(kv(&[(JUMP, "1"), (JUMP_HEIGHT, "20.0000")]).at(jump), Ok(3));
+        assert_eq!(kv(&[(JUMP, "0"), (JUMP_HEIGHT, "20.0000")]).at(jump), Ok(0));
+        assert_eq!(kv(&[(JUMP, "1"), (JUMP_HEIGHT, "12.0000")]).at(jump), Err("12 m".to_owned()));
+        assert_eq!(kv(&[(power.key, "2|x2")]).at(power), Ok(2));
+        assert_eq!(kv(&[(power.key, "6|x25")]).at(power), Err("×25".to_owned()));
+        assert_eq!((kv(&[(speed.key, "1.5000")]).at(speed), kv(&[(speed.key, "1.2500")]).at(speed)), (Ok(1), Err("×1.25".to_owned())));
+        // Undone, a value of the game's own menu is there again.
+        let dir = std::env::temp_dir().join(format!("sunline-cheats-own-{}", std::process::id()));
+        let own = kv(&[(JUMP, "1"), (JUMP_HEIGHT, "12.0000"), (power.key, "6|x25")]);
+        choose_cheat_set(&dir, CheatSet::Chaos);
+        cheats_back(&dir, &own);
+        assert!(all_cheats().all(|c| Cheats::read(&dir).at(c) == own.at(c)));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Every key once, and every value written another way.
+        let keys: std::collections::BTreeSet<&str> = all_cheats().map(|c| c.key).collect();
+        assert_eq!(keys.len(), all_cheats().count());
     }
 
     #[test]
