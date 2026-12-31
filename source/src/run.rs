@@ -379,6 +379,10 @@ pub(crate) fn run_game(s: &Settings, progress: &Arc<Mutex<Progress>>, slot: &Arc
         // The videos before the menu are left out (one of them could stay open and hold the game).
         set("LARP_SKIP_BINK", "1".into());
         set("LARP_SKIP_INTRO", "1".into());
+        // It no longer frees textures early when the card's memory runs short, as its makers' launcher has it: players saw stutter from that.
+        if !s.extra.contains("LARP_MEMORY_GOVERNOR=") {
+            set("LARP_MEMORY_GOVERNOR", "watch".into());
+        }
         // What it prepares is told here, with no window of its own; "play" in the file there leaves the rest for later.
         let state = native_state();
         let _ = std::fs::create_dir_all(&state);
@@ -664,9 +668,9 @@ fn dlss_frames_ready(card: &str, generator: &str) -> bool {
 }
 
 /// Sunline Engine 4.0: its source with our patch, for NVIDIA and AMD (setup-engine.bat).
-pub(crate) const ENGINE_BUILD: &str = "vodka-continued-1.1.4 v3b";
+pub(crate) const ENGINE_BUILD: &str = "vodka-continued-1.1.6-beta.1 v3b";
 /// Sunline Engine 5.0: its source with our patch (setup-engine5.bat).
-pub(crate) const ENGINE5_BUILD: &str = "tequila-1.0.0 s1";
+pub(crate) const ENGINE5_BUILD: &str = "tequila-1.1.0 s1";
 /// Where 5.0's Native says how far it is, and hears what the player wants of it.
 fn native_state() -> PathBuf {
     std::env::temp_dir().join("sunline-native")

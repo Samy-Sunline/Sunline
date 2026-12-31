@@ -12,10 +12,10 @@ set "REPO=%ROOT%\Vodka2"
 if not "%~1"=="" set "REPO=%~1"
 set "NAME=Sunline-Engine-4.0-source"
 rem What Sunline looks for in sunline-build.txt: this very source with this patch.
-set "MARK=vodka-continued-1.1.4 v3b"
+set "MARK=vodka-continued-1.1.6-beta.1 v3b"
 set "SRCZIP=%~2"
 if "%SRCZIP%"=="" for %%d in ("%ROOT%\Engine Source" "%ROOT%\..\Engine Source") do if exist "%%~d\%NAME%.zip" set "SRCZIP=%%~d\%NAME%.zip"
-set "SHA=f040d9cd6e6ff795236e1b20ee29d661a9120c7a88fb3240214c0be6f90a4404"
+set "SHA=7ca92a023a9426d54b02662dd0f221bc9bde7acd4cc60d6921fbdb16ab14b5ce"
 set "PATCH=%ROOT%\patches\sunline-engine.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
@@ -40,7 +40,7 @@ git config core.autocrlf false
 git apply --whitespace=nowarn "%PATCH%" 2>> "%OUT%" || (echo Patch failed& echo patch failed>> "%OUT%"& popd& pause& exit /b 1)
 rem AMD's 13 shader files the frame generation fixes are built from, each checked by its hash.
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\fetch-ffx.ps1 >> "%OUT%" 2>&1 || (echo AMD's files could not be downloaded& echo ffx failed>> "%OUT%"& popd& pause& exit /b 1)
-set "VODKA_BUILD_ID=1.1.4-sunline-v3b"
+set "VODKA_BUILD_ID=1.1.6-sunline-v3b"
 set "RUSTFLAGS=-C target-cpu=x86-64-v3"
 echo === Building Sunline Engine 4.0 - about 20-40 minutes the first time ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\setup\build-progress.ps1" -Repo "%SRC%" -Log "%LOGS%\engine-build.log" -Package larp || (echo Build failed - see logs\engine-build.log& echo build failed>> "%OUT%"& popd& pause& exit /b 1)

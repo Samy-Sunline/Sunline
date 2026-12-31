@@ -111,7 +111,7 @@ const OWN: [Own; 9] = [
 fn section(i: &f10::Item) -> usize {
     match i.key {
         "frame_rate" | "reflex" | "anti_lag" | "sync_interval" => 1,
-        "first_person" | "first_person_fov" => 11,
+        "first_person" | "first_person_fov" | "third_person_fov" => 11,
         "scaling_mode" | "taa" => 0,
         "texture_detail" => 7,
         "draw_scale" | "lod_scale" | "grass_lod" | "small_cull_threshold" | "imposter_quality" | "vehicle_lod_bias" | "vehicle_hd_count" => 8,

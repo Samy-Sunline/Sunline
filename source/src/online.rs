@@ -373,7 +373,7 @@ pub fn place(target: &Path) -> bool {
     if std::fs::create_dir_all(target).is_err() {
         return false;
     }
-    // With the cheats in, their ViceHook (0.38.0) stays: it has every function vimp.asi calls,
+    // With the cheats in, their ViceHook (0.38.1) stays: it has every function vimp.asi calls,
     // with the same signatures, and Kerosene needs the newer ones VI:MP's lacks.
     let cheats = target.join("Kerosene.asi").is_file() && target.join("ViceHook.dll").is_file();
     let files: Vec<&str> = CLIENT.iter().copied().filter(|f| !(cheats && *f == "ViceHook.dll")).collect();

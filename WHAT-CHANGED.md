@@ -14,7 +14,7 @@ Up to build 31, 31 December 2026. What each update brings to the player is in [R
 
 ## المحرك الرئيسي: Sunline Engine 5.0
 
-جديد البناء 31. يُبنى من مصدره المفتوح (الإصدار 1.0.0 من مطوّريه)، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine-5.patch](patches/sunline-engine-5.patch). المحركان في مجلد واحد، ولهما الحفظ والإعدادات والمودات نفسها، ولكل منهما شيدرز خاصة به.
+جديد البناء 31. يُبنى من مصدره المفتوح (الإصدار 1.1.0 من مطوّريه)، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine-5.patch](patches/sunline-engine-5.patch). المحركان في مجلد واحد، ولهما الحفظ والإعدادات والمودات نفسها، ولكل منهما شيدرز خاصة به.
 
 | التعديل | ماذا يفعل | أين |
 |---|---|---|
@@ -26,6 +26,22 @@ Up to build 31, 31 December 2026. What each update brings to the player is in [R
 | الشكل والاسم | شعار Sunline وأيقونته واسم المحرك في كل قوائمه ورسائله | `tequila_ui.rs` ‏`exe_icon.rs` |
 
 ويشغّله Sunline كما يشغّل 4.0: طابور الحسابات الثاني متوقف، والدقة تُرسل عند التشغيل، وMFG Unlocker يعمل عند الحاجة، وإصلاح البحر لكروت AMD. ويُختار Native بمفتاحه، وإن تعذّر تشغيله أكمل المحرك بالطريقة العادية وحده.
+
+### ما جاء مع 1.1.0
+
+إصلاحات مطوّري المحرك، والأرقام من أجهزتهم.
+
+| | قبل | الآن |
+|---|---|---|
+| الحفظ فوق 30 إطارًا | قد يستسلم قبل أن يجد مكانًا في الذاكرة | ينتظر المدة نفسها عند أي عدد إطارات |
+| النقاط في الشجر والشعر والظلال | ثمانية أشكال تتكرر فتبقى في الصورة | 64 شكلًا، فتختفي مع DLSS |
+| إنارة الشوارع ليلًا | تضيء الأرض حتى 60 مترًا | حتى 850 مترًا |
+| أمواج الماء الضحل | أسرع من اللازم فوق 30 إطارًا | بسرعتها الصحيحة |
+| حلقة قد لا ينهيها الكرت | ممكنة | لها حارس |
+| الكاميرا من خلف اللاعب | زاوية اللعبة فقط | من 70 إلى 120 درجة، من Sunline أو F10 |
+| مفاتيح F3 وF5 وF6 وF7 وF8 | ثابتة | تُغيَّر أو تُلغى من F10 |
+| Native: القيادة السريعة | تقطيع بسبب انتظار الخامات | لا تنتظر أكثر من 0.1 ثانية |
+| Native: كروت 12 غيغابايت | تُفرغ الخامات مبكرًا | تبقى جاهزة أكثر |
 
 ## 1. المحرك السابق: Sunline Engine 4.0
 
@@ -57,7 +73,7 @@ Up to build 31, 31 December 2026. What each update brings to the player is in [R
 
 ### ما جاء مع المحرك الأحدث (البناء 31)
 
-انتقلنا من النسخة التجريبية إلى إصدار مستقر من مطوّري المحرك. هذه إصلاحاتهم، والأرقام من أجهزتهم.
+انتقلنا إلى أحدث نسخة من مطوّري المحرك (1.1.6 التجريبية الأولى). هذه إصلاحاتهم، والأرقام من أجهزتهم.
 
 | | قبل | الآن |
 |---|---|---|
@@ -163,7 +179,7 @@ Up to build 31, 31 December 2026. What each update brings to the player is in [R
 | | تعديلاتنا |
 |---|---|
 | تبديل الشخصية (Alpha 2.5.1) | يعمل مع اللعبة المعرّبة، وقائمة F5 بألوان Sunline |
-| قائمة الغش (F4، من Kerosene 0.15.5) | عربية كاملة بأكثر من 7,000 نص، وتُفتح من اليد بـL1+R1+L3+R3، وأوامر الفلوس تعمل مع التعريب |
+| قائمة الغش (F4، من Kerosene 0.15.6) | عربية كاملة بأكثر من 7,000 نص، وتُفتح من اليد بـL1+R1+L3+R3، وأوامر الفلوس تعمل مع التعريب |
 | الأونلاين (VI:MP 0.3.9) | غرفة انتظار تعرض من دخل، وإعدادات للمستضيف (عدد الناس والسيارات، وهل هي مشتركة، والخريطة المكشوفة)، ولا تُرسل السجلات إلى السيرفر |
 | صوت ماندي | تجهيزه يعمل على اللعبة المعرّبة، ومجلد اللعبة لا يتغير |
 | عدّاد السرعة | خيار الدفع (N2O) متوقف في البداية |
@@ -179,7 +195,7 @@ Up to build 31, 31 December 2026.
 
 ## The main engine: Sunline Engine 5.0
 
-New in build 31. It is built from its open source (release 1.0.0 of its makers), and our changes go on top in one file: [sunline-engine-5.patch](patches/sunline-engine-5.patch). Both engines are in one folder with the same saves, settings and mods, and each has its own shaders.
+New in build 31. It is built from its open source (release 1.1.0 of its makers), and our changes go on top in one file: [sunline-engine-5.patch](patches/sunline-engine-5.patch). Both engines are in one folder with the same saves, settings and mods, and each has its own shaders.
 
 | Change | What it does | Where |
 |---|---|---|
@@ -191,6 +207,22 @@ New in build 31. It is built from its open source (release 1.0.0 of its makers),
 | Name and look | Sunline's logo, its icon and the engine's name in all its panels and messages | `tequila_ui.rs` `exe_icon.rs` |
 
 Sunline starts it as it starts 4.0: the second compute queue off, the resolution given at the start, MFG Unlocker when it is needed, and the sea fix on AMD cards. Native has its switch, and where it cannot start the engine goes on the usual way by itself.
+
+### What came with 1.1.0
+
+Fixes of the engine's makers, and the numbers are from their PCs.
+
+| | Before | Now |
+|---|---|---|
+| Saving above 30 FPS | Could give up before it found room in memory | Waits as long at any frame rate |
+| Dots in leaves, hair and shadows | Eight patterns over and over, so they stayed in the picture | 64 patterns, so DLSS smooths them out |
+| Street lamps at night | Lit the ground up to 60 m away | Up to 850 m |
+| Waves in shallow water | Too fast above 30 FPS | At their right speed |
+| A loop the card might never finish | Possible | Guarded |
+| The camera behind the player | The game's own angle only | 70 to 120 degrees, in Sunline or F10 |
+| The keys F3, F5, F6, F7 and F8 | Fixed | Changed or turned off in F10 |
+| Native: driving fast | Stutter from waiting for textures | No wait longer than 0.1 s |
+| Native: 12 GB cards | Textures dropped early | More of them stay ready |
 
 ## 1. The engine before it: Sunline Engine 4.0
 
@@ -222,7 +254,7 @@ The engine is built from its open source with our changes in one file: [sunline-
 
 ### What came with the newer engine (build 31)
 
-From the test release to a stable one of the engine's makers. These are their fixes, and the numbers are from their PCs.
+The newest one of the engine's makers (1.1.6, their first beta of it). These are their fixes, and the numbers are from their PCs.
 
 | | Before | Now |
 |---|---|---|
@@ -328,7 +360,7 @@ They are built from their sources, and our changes to each are in its folder in 
 | | Our changes |
 |---|---|
 | Protagonist Swap (Alpha 2.5.1) | Works with the translated game, with its F5 menu in Sunline's colours |
-| The cheats menu (F4, from Kerosene 0.15.5) | All in Arabic, more than 7,000 texts; opens on a controller with L1+R1+L3+R3; the money cheats work with the translation |
+| The cheats menu (F4, from Kerosene 0.15.6) | All in Arabic, more than 7,000 texts; opens on a controller with L1+R1+L3+R3; the money cheats work with the translation |
 | Online (VI:MP 0.3.9) | A lobby that shows who is in, settings for the host (how many people and cars, whether they are shared, the whole map open), and no logs sent to the server |
 | Mandy's voice | Prepared on the translated game too, and the game folder is not changed |
 | The speedometer | Its push (N2O) is off at first |

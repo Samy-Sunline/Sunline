@@ -1,5 +1,5 @@
 diff --git a/apps/larp/build.rs b/apps/larp/build.rs
-index 7c679d1..2cdd44e 100644
+index 7c679d13..2cdd44e4 100644
 --- a/apps/larp/build.rs
 +++ b/apps/larp/build.rs
 @@ -57,13 +57,13 @@ fn icon() {
@@ -22,7 +22,7 @@ index 7c679d1..2cdd44e 100644
      ];
      let res = exe_icon::with_version(res, version, &strings).unwrap_or_else(|| panic!("no version in {version}"));
 diff --git a/crates/larp-game/src/settings.rs b/crates/larp-game/src/settings.rs
-index 1a2c5f4..258a26b 100644
+index 1a2c5f42..258a26b6 100644
 --- a/crates/larp-game/src/settings.rs
 +++ b/crates/larp-game/src/settings.rs
 @@ -1317,7 +1317,7 @@ pub const SETTINGS: &[Setting] = &[
@@ -35,7 +35,7 @@ index 1a2c5f4..258a26b 100644
          choices: &[c("dlss", 1.0), c("fsr", 2.0), c("xess", 3.0)],
          when: When::Now,
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
-index 0a4760a..4d87ff6 100644
+index 0a4760a9..4d87ff66 100644
 --- a/crates/larp-gpu/src/host.rs
 +++ b/crates/larp-gpu/src/host.rs
 @@ -3918,7 +3918,7 @@ fn removal_text(mut text: String, data: &str, notes: &str, reason: &str) -> (Str
@@ -177,7 +177,7 @@ index 0a4760a..4d87ff6 100644
              y,
              w,
 diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
-index 5f6c62b..4f6c7e2 100644
+index 5f6c62b9..4f6c7e2f 100644
 --- a/crates/larp-gpu/src/lib.rs
 +++ b/crates/larp-gpu/src/lib.rs
 @@ -17,6 +17,17 @@
@@ -216,7 +216,7 @@ index 5f6c62b..4f6c7e2 100644
  pub mod query;
  pub mod queue;
 diff --git a/crates/larp-gpu/src/nvprofile.rs b/crates/larp-gpu/src/nvprofile.rs
-index f3176c9..1f5b7f3 100644
+index f3176c98..1f5b7f39 100644
 --- a/crates/larp-gpu/src/nvprofile.rs
 +++ b/crates/larp-gpu/src/nvprofile.rs
 @@ -26,7 +26,7 @@
@@ -247,7 +247,7 @@ index f3176c9..1f5b7f3 100644
  /// write needs administrator rights, 3 nothing to do here (no NVIDIA
  /// driver settings).
 diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
-index 4e188cb..1a3dd50 100644
+index 4e188cb5..1a3dd500 100644
 --- a/crates/larp-gpu/src/pipeline.rs
 +++ b/crates/larp-gpu/src/pipeline.rs
 @@ -2482,6 +2482,17 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
@@ -277,7 +277,7 @@ index 4e188cb..1a3dd50 100644
  
  pub use host::compiler_guard::with_offline_shader;
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index a7b46dc..7ce8975 100644
+index a7b46dc2..7ce89750 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
 @@ -1998,6 +1998,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
@@ -337,7 +337,7 @@ index a7b46dc..7ce8975 100644
              }
 diff --git a/crates/larp-gpu/src/ramtrim.rs b/crates/larp-gpu/src/ramtrim.rs
 new file mode 100644
-index 0000000..cb65f06
+index 00000000..cb65f067
 --- /dev/null
 +++ b/crates/larp-gpu/src/ramtrim.rs
 @@ -0,0 +1,1272 @@
@@ -1614,7 +1614,7 @@ index 0000000..cb65f06
 +    }
 +}
 diff --git a/crates/larp-gpu/src/shader_replace.rs b/crates/larp-gpu/src/shader_replace.rs
-index 82c9ae2..b3d74fe 100644
+index 82c9ae29..b3d74fef 100644
 --- a/crates/larp-gpu/src/shader_replace.rs
 +++ b/crates/larp-gpu/src/shader_replace.rs
 @@ -934,9 +934,9 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
@@ -1649,7 +1649,7 @@ index 82c9ae2..b3d74fe 100644
              assert!(error.contains(super::SHADOW_OD_PATH));
              assert_eq!(error.matches(".compute.dxil").count(), 17, "{error}");
 diff --git a/crates/larp-gpu/src/xess.rs b/crates/larp-gpu/src/xess.rs
-index ca3cdba..0cbe4af 100644
+index ca3cdba5..0cbe4afd 100644
 --- a/crates/larp-gpu/src/xess.rs
 +++ b/crates/larp-gpu/src/xess.rs
 @@ -184,7 +184,7 @@ fn library_path() -> Result<String, String> {
@@ -1662,7 +1662,7 @@ index ca3cdba..0cbe4af 100644
  
  fn wide(s: &str) -> Vec<u16> {
 diff --git a/crates/larp-hle/src/modules/gameinput.rs b/crates/larp-hle/src/modules/gameinput.rs
-index e23d6d4..1180edc 100644
+index e23d6d4f..1180edcf 100644
 --- a/crates/larp-hle/src/modules/gameinput.rs
 +++ b/crates/larp-hle/src/modules/gameinput.rs
 @@ -1081,16 +1081,16 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
@@ -1706,7 +1706,7 @@ index e23d6d4..1180edc 100644
  
  #[test]
 diff --git a/crates/larp-hle/src/modules/lifecycle.rs b/crates/larp-hle/src/modules/lifecycle.rs
-index e859ed1..b7d3f6c 100644
+index e859ed18..b7d3f6c0 100644
 --- a/crates/larp-hle/src/modules/lifecycle.rs
 +++ b/crates/larp-hle/src/modules/lifecycle.rs
 @@ -76,6 +76,9 @@ pub extern "system" fn CreateWindowExW(
@@ -1813,7 +1813,7 @@ index e859ed1..b7d3f6c 100644
      }
  }
 diff --git a/crates/larp-loader/src/prepare.rs b/crates/larp-loader/src/prepare.rs
-index 6fd452f..0390c6b 100644
+index 6fd452fa..0390c6bd 100644
 --- a/crates/larp-loader/src/prepare.rs
 +++ b/crates/larp-loader/src/prepare.rs
 @@ -20,14 +20,17 @@ pub struct PreparedImage {
@@ -2184,7 +2184,7 @@ HcmV?d00001
 
 diff --git a/crates/larp-overlay/assets/OFL-Arabic.txt b/crates/larp-overlay/assets/OFL-Arabic.txt
 new file mode 100644
-index 0000000..01497cc
+index 00000000..01497cc6
 --- /dev/null
 +++ b/crates/larp-overlay/assets/OFL-Arabic.txt
 @@ -0,0 +1,93 @@
@@ -2283,7 +2283,7 @@ index 0000000..01497cc
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/crates/larp-overlay/assets/make-arabic.py b/crates/larp-overlay/assets/make-arabic.py
 new file mode 100644
-index 0000000..7faa394
+index 00000000..7faa394d
 --- /dev/null
 +++ b/crates/larp-overlay/assets/make-arabic.py
 @@ -0,0 +1,25 @@
@@ -2313,10 +2313,10 @@ index 0000000..7faa394
 +    assert font["head"].unitsPerEm == 1000
 +    font.save(HERE / f"{name}.ttf")
 diff --git a/crates/larp-overlay/src/canvas.rs b/crates/larp-overlay/src/canvas.rs
-index e099675..3c3a7b7 100644
+index 368bb8dd..ad0c6873 100644
 --- a/crates/larp-overlay/src/canvas.rs
 +++ b/crates/larp-overlay/src/canvas.rs
-@@ -34,9 +34,19 @@ impl Picture {
+@@ -177,9 +177,19 @@ impl Pixels for Bgra {
      }
  }
  
@@ -2331,20 +2331,20 @@ index e099675..3c3a7b7 100644
 +
  /// Draws in design units onto pixels `scale` times as fine. Edges are
  /// smoothed by how much of a pixel they cover.
- pub struct Canvas {
+ pub struct Canvas<P = Planes> {
 +    side: Side,
      scale: f32,
      width: u32,
      height: u32,
-@@ -105,6 +115,7 @@ impl Canvas {
-             pixels: vec![premultiply(background, opacity); width as usize * height as usize],
-             alpha: vec![opacity; width as usize * height as usize],
+@@ -252,6 +262,7 @@ impl<P: Pixels> Canvas<P> {
+             height,
+             pixels: P::new(width as usize * height as usize, premultiply(background, opacity), opacity),
              opacity,
 +            side: if crate::lang::on() { Side::Mirrored(size.width) } else { Side::Plain },
              columns: 0..if valid { width as i32 } else { 0 },
              rows: 0..if valid { height as i32 } else { 0 },
          }
-@@ -173,12 +184,33 @@ impl Canvas {
+@@ -319,12 +330,33 @@ impl<P: Pixels> Canvas<P> {
              let edge = |v: f32| (v * self.scale - 0.5).ceil() as i32;
              range.start.max(edge(a))..range.end.min(edge(b))
          };
@@ -2378,7 +2378,7 @@ index e099675..3c3a7b7 100644
      pub fn fill(&mut self, rect: Rect, colour: Rgb) {
          self.rounded(rect, 0.0, colour);
      }
-@@ -205,12 +237,15 @@ impl Canvas {
+@@ -351,12 +383,15 @@ impl<P: Pixels> Canvas<P> {
          if !(rect.width > 0.0 && rect.x.is_finite() && rect.width.is_finite()) {
              return;
          }
@@ -2397,7 +2397,7 @@ index e099675..3c3a7b7 100644
              self.rounded(rect, radius, left.mix(right, t.clamp(0.0, 1.0)));
          }
          self.columns = columns;
-@@ -222,7 +257,13 @@ impl Canvas {
+@@ -368,7 +403,13 @@ impl<P: Pixels> Canvas<P> {
          self.draw_rect(rect, 0.0, 0.0, top, bottom, self.opacity);
      }
  
@@ -2411,7 +2411,7 @@ index e099675..3c3a7b7 100644
          let s = self.scale;
          let (l, r) = (rect.x * s, rect.right() * s);
          let (t, b) = (rect.y * s, rect.bottom() * s);
-@@ -389,7 +430,7 @@ impl Canvas {
+@@ -532,7 +573,7 @@ impl<P: Pixels> Canvas<P> {
          let mut bottom = self.rows.start;
          let mut path = Vec::with_capacity(points.len());
          for p in points {
@@ -2420,7 +2420,7 @@ index e099675..3c3a7b7 100644
              if !x.is_finite() || !y.is_finite() {
                  return;
              }
-@@ -421,7 +462,13 @@ impl Canvas {
+@@ -563,7 +604,13 @@ impl<P: Pixels> Canvas<P> {
  
      /// Draws `text` with its baseline's left end at `at`; its width.
      pub fn text(&mut self, at: Point, text: &str, style: TextStyle, colour: Rgb) -> f32 {
@@ -2437,7 +2437,7 @@ index e099675..3c3a7b7 100644
      fn corner(&self, radius: f32) -> u32 {
 diff --git a/crates/larp-overlay/src/lang.rs b/crates/larp-overlay/src/lang.rs
 new file mode 100644
-index 0000000..f43461b
+index 00000000..f43461bf
 --- /dev/null
 +++ b/crates/larp-overlay/src/lang.rs
 @@ -0,0 +1,286 @@
@@ -2728,7 +2728,7 @@ index 0000000..f43461b
 +    }
 +}
 diff --git a/crates/larp-overlay/src/lib.rs b/crates/larp-overlay/src/lib.rs
-index 7e5607e..50dbf0b 100644
+index 7e5607e3..50dbf0b2 100644
 --- a/crates/larp-overlay/src/lib.rs
 +++ b/crates/larp-overlay/src/lib.rs
 @@ -13,6 +13,7 @@
@@ -2740,7 +2740,7 @@ index 7e5607e..50dbf0b 100644
  pub mod pad;
  pub mod pathtracing;
 diff --git a/crates/larp-overlay/src/notice.rs b/crates/larp-overlay/src/notice.rs
-index afd1fa6..28c69ec 100644
+index afd1fa6e..28c69ecc 100644
 --- a/crates/larp-overlay/src/notice.rs
 +++ b/crates/larp-overlay/src/notice.rs
 @@ -156,7 +156,8 @@ fn limiter(limit: &Limiter, most: f32) -> Layout<'_> {
@@ -2754,10 +2754,10 @@ index afd1fa6..28c69ec 100644
              x += 11.0;
          }
 diff --git a/crates/larp-overlay/src/perf/draw.rs b/crates/larp-overlay/src/perf/draw.rs
-index 1de54dc..9d31682 100644
+index 13eb34ee..a8f173da 100644
 --- a/crates/larp-overlay/src/perf/draw.rs
 +++ b/crates/larp-overlay/src/perf/draw.rs
-@@ -14,7 +14,7 @@ impl Layout<'_> {
+@@ -24,7 +24,7 @@ impl Layout<'_> {
                  Block::Header(version) => {
                      widgets::logo(&mut canvas, Point::new(r.x, r.y), ROW);
                      let brand = TextStyle::new(Face::Heading, 14.5);
@@ -2767,7 +2767,7 @@ index 1de54dc..9d31682 100644
                      let start = right(&mut canvas, r.right(), y, &version, VALUE, t.day);
                      if native {
 diff --git a/crates/larp-overlay/src/perf/layout.rs b/crates/larp-overlay/src/perf/layout.rs
-index 4e1b81d..609ff65 100644
+index 4e1b81d5..609ff658 100644
 --- a/crates/larp-overlay/src/perf/layout.rs
 +++ b/crates/larp-overlay/src/perf/layout.rs
 @@ -54,7 +54,7 @@ impl<'a> Layout<'a> {
@@ -2788,10 +2788,10 @@ index 4e1b81d..609ff65 100644
      if lines.len() != 2 {
          return lines;
 diff --git a/crates/larp-overlay/src/settings.rs b/crates/larp-overlay/src/settings.rs
-index e3cae1c..b86044c 100644
+index 88069f0c..9178b6db 100644
 --- a/crates/larp-overlay/src/settings.rs
 +++ b/crates/larp-overlay/src/settings.rs
-@@ -145,7 +145,8 @@ impl SettingsView {
+@@ -150,7 +150,8 @@ impl SettingsView {
      pub fn slider_fraction(&self, row: usize, at: Point) -> f32 {
          match self.rows.get(row) {
              Some(Row::Setting(setting)) if matches!(setting.control, Control::Slider { .. }) => {
@@ -2802,10 +2802,10 @@ index e3cae1c..b86044c 100644
              _ => 0.0,
          }
 diff --git a/crates/larp-overlay/src/settings/draw.rs b/crates/larp-overlay/src/settings/draw.rs
-index 7461b58..48bc308 100644
+index b6405bfa..2e49d422 100644
 --- a/crates/larp-overlay/src/settings/draw.rs
 +++ b/crates/larp-overlay/src/settings/draw.rs
-@@ -160,19 +160,19 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
+@@ -170,19 +170,19 @@ fn row<P: Pixels>(c: &mut Canvas<P>, t: &Theme, view: &SettingsView, i: usize, r
                  value, pips: (*index, *count), previous: *index > 0, next: *index < count.saturating_sub(1),
                  hover, selected,
              };
@@ -2828,7 +2828,7 @@ index 7461b58..48bc308 100644
              let bounds = slider_value(control);
              let s = fit(value, VALUE, bounds.width);
              text(c, bounds.right() - measure(&s, VALUE), y, &s, VALUE, t.fg);
-@@ -188,7 +188,8 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
+@@ -198,7 +198,8 @@ fn row<P: Pixels>(c: &mut Canvas<P>, t: &Theme, view: &SettingsView, i: usize, r
              if text.is_empty() {
                  let wide = crate::pad::row_width(buttons, *look, PAD_ICON, PAD_GAP);
                  let x = control.center().x - wide / 2.0;
@@ -2838,7 +2838,7 @@ index 7461b58..48bc308 100644
              }
          }
          Control::Button(text) => widgets::button(c, t, control, text, ButtonLook::Plain, pressed, selected),
-@@ -277,7 +278,7 @@ fn footer(c: &mut Canvas, t: &Theme, view: &SettingsView, native: bool) {
+@@ -287,7 +288,7 @@ fn footer<P: Pixels>(c: &mut Canvas<P>, t: &Theme, view: &SettingsView, native:
      c.fill(rule(FOOT.x, FOOT.y, FOOT.right()), t.line);
      let style = TextStyle::new(Face::SemiBold, 14.0);
      let y = FOOT.center().y;
@@ -2848,7 +2848,7 @@ index 7461b58..48bc308 100644
      if native {
          text(c, EDGE, y + 15.0, "Native", TextStyle::new(Face::SemiBold, 12.0), t.muted);
 diff --git a/crates/larp-overlay/src/settings/layout.rs b/crates/larp-overlay/src/settings/layout.rs
-index 73581c5..8a4af32 100644
+index 73581c54..8a4af32f 100644
 --- a/crates/larp-overlay/src/settings/layout.rs
 +++ b/crates/larp-overlay/src/settings/layout.rs
 @@ -250,7 +250,17 @@ pub(super) fn highlight(rect: Rect) -> Rect {
@@ -2878,10 +2878,10 @@ index 73581c5..8a4af32 100644
              Control::Stepper { index, count, .. } => {
                  let parts = widgets::stepper_parts(rect);
 diff --git a/crates/larp-overlay/src/settings/tests.rs b/crates/larp-overlay/src/settings/tests.rs
-index 220b8a9..1bc50c2 100644
+index 25cd2bda..339a3e4e 100644
 --- a/crates/larp-overlay/src/settings/tests.rs
 +++ b/crates/larp-overlay/src/settings/tests.rs
-@@ -314,3 +314,35 @@ fn renderer_name_changes_only_the_space_below_the_version() {
+@@ -334,3 +334,35 @@ fn renderer_name_changes_only_the_space_below_the_version() {
          assert!(changed > 40);
      }
  }
@@ -2918,12 +2918,12 @@ index 220b8a9..1bc50c2 100644
 +    assert!(seen >= 2);
 +}
 diff --git a/crates/larp-overlay/src/text.rs b/crates/larp-overlay/src/text.rs
-index 5511fd6..8f1c927 100644
+index bc8cf906..bfecbf12 100644
 --- a/crates/larp-overlay/src/text.rs
 +++ b/crates/larp-overlay/src/text.rs
 @@ -2,6 +2,7 @@
  
- use crate::canvas::Canvas;
+ use crate::canvas::{Canvas, Pixels};
  use crate::geometry::Point;
 +use crate::lang;
  use crate::theme::Rgb;
@@ -3029,7 +3029,7 @@ index 5511fd6..8f1c927 100644
          // ab_glyph's scale is ascent minus descent, not the em size.
          let scale = f32::from_bits(key.size_bits) * font.height_unscaled() / EM;
          let glyph = key.glyph.with_scale_and_position(scale, point(f32::from(key.quarter) * 0.25, 0.0));
-@@ -341,14 +366,17 @@ pub(crate) fn draw(canvas: &mut Canvas, at: Point, text: &str, style: TextStyle,
+@@ -341,14 +366,17 @@ pub(crate) fn draw<P: Pixels>(canvas: &mut Canvas<P>, at: Point, text: &str, sty
      if !(pixels > 0.0 && pixels <= 1024.0 && at.x.is_finite() && at.y.is_finite()) {
          return measure(text, style);
      }
@@ -3049,10 +3049,10 @@ index 5511fd6..8f1c927 100644
                  glyph,
                  quarter: quarters.rem_euclid(4) as u8,
 diff --git a/crates/larp-overlay/src/widgets.rs b/crates/larp-overlay/src/widgets.rs
-index 1b462d6..5cb0526 100644
+index f877f6ba..3bba3133 100644
 --- a/crates/larp-overlay/src/widgets.rs
 +++ b/crates/larp-overlay/src/widgets.rs
-@@ -19,69 +19,22 @@ fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colo
+@@ -19,69 +19,22 @@ fn centered<P: Pixels>(canvas: &mut Canvas<P>, rect: Rect, label: &str, style: T
      canvas.text(Point::new(x, y), &label, style, colour);
  }
  
@@ -3060,7 +3060,7 @@ index 1b462d6..5cb0526 100644
 -/// It keeps its own colours in every theme.
 +/// The Sunline mark: its app icon's sunset, a rounded square `size` wide. It keeps its own colours in
 +/// every theme.
- pub fn logo(canvas: &mut Canvas, at: Point, size: f32) {
+ pub fn logo<P: Pixels>(canvas: &mut Canvas<P>, at: Point, size: f32) {
 -    // `launcher/public/brand/icon.svg`. The logo keeps its own coordinates there.
 -    enum Edge {
 -        Line(i16, i16),
@@ -3133,10 +3133,10 @@ index 1b462d6..5cb0526 100644
  }
  
  /// `theme` for what lies on the pills of the evening sky.
-@@ -143,10 +96,14 @@ pub fn key_cap(canvas: &mut Canvas, theme: &Theme, at: Point, key: &str) -> f32
+@@ -143,10 +96,14 @@ pub fn key_cap<P: Pixels>(canvas: &mut Canvas<P>, theme: &Theme, at: Point, key:
  
  /// The caps of `hint` and what they do, from `at` (left, middle); the width.
- pub fn key_hint(canvas: &mut Canvas, theme: &Theme, at: Point, hint: &KeyHint) -> f32 {
+ pub fn key_hint<P: Pixels>(canvas: &mut Canvas<P>, theme: &Theme, at: Point, hint: &KeyHint) -> f32 {
 -    let mut width = 0.0;
 -    for key in &hint.keys {
 -        width += key_cap(canvas, theme, Point::new(at.x + width, at.y), key) + HINT_GAP;
@@ -3153,7 +3153,7 @@ index 1b462d6..5cb0526 100644
      let baseline = Point::new(at.x + width, text::baseline(at.y, HINT_STYLE));
      width + canvas.text(baseline, &action, HINT_STYLE, theme.muted)
 diff --git a/native/apps/game/src/main.rs b/native/apps/game/src/main.rs
-index aada90f..d379643 100644
+index aada90f9..d379643d 100644
 --- a/native/apps/game/src/main.rs
 +++ b/native/apps/game/src/main.rs
 @@ -33,7 +33,13 @@ fn main() -> ExitCode {
@@ -3172,7 +3172,7 @@ index aada90f..d379643 100644
          return Err(format!("{} is not the build of the game this is for (its BLAKE3 is {hash}, not {})", exe.display(), title::BUILD));
      }
 diff --git a/native/apps/launcher/src/main.rs b/native/apps/launcher/src/main.rs
-index e5b7a52..c22f991 100644
+index e5b7a526..c22f991f 100644
 --- a/native/apps/launcher/src/main.rs
 +++ b/native/apps/launcher/src/main.rs
 @@ -1765,7 +1765,7 @@ fn main() -> ExitCode {
@@ -3185,10 +3185,10 @@ index e5b7a52..c22f991 100644
              #[cfg(windows)]
              if let Some(code) = gpu_exit(e.as_ref()) {
 diff --git a/native/crates/hustler-pc/src/panels/mod.rs b/native/crates/hustler-pc/src/panels/mod.rs
-index e838b10..ea4e0ee 100644
+index 2a95bc28..59bdc707 100644
 --- a/native/crates/hustler-pc/src/panels/mod.rs
 +++ b/native/crates/hustler-pc/src/panels/mod.rs
-@@ -344,8 +344,9 @@ impl Pads {
+@@ -342,8 +342,9 @@ impl Pads {
              (pad::A, Do::Enter),
              (pad::X, Do::Reset),
              (pad::B, Do::Back),
@@ -3201,7 +3201,7 @@ index e838b10..ea4e0ee 100644
          all.iter().find(|(button, _)| what & button != 0).map(|&(_, what)| what)
      }
 diff --git a/native/crates/hustler-pc/src/panels/waiting.rs b/native/crates/hustler-pc/src/panels/waiting.rs
-index faf7359..58cf9b0 100644
+index faf73597..58cf9b0f 100644
 --- a/native/crates/hustler-pc/src/panels/waiting.rs
 +++ b/native/crates/hustler-pc/src/panels/waiting.rs
 @@ -265,7 +265,7 @@ fn draw(prompt: &Prompt, over: Spot, em: f32, theme: &Theme) -> super::Pane {
@@ -3227,7 +3227,7 @@ index faf7359..58cf9b0 100644
      if on(CLOSE) {
          Spot::Close
 diff --git a/native/crates/larp-gpu/src/host.rs b/native/crates/larp-gpu/src/host.rs
-index 2e67d48..24e00bd 100644
+index 2e67d481..24e00bd5 100644
 --- a/native/crates/larp-gpu/src/host.rs
 +++ b/native/crates/larp-gpu/src/host.rs
 @@ -2028,10 +2028,10 @@ impl DeviceFailure {

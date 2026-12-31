@@ -2,8 +2,8 @@
 
 | What | Source | Commit |
 |---|---|---|
-| `mods\cheats\Kerosene.asi` and `mods\cheats\Kerosene\` (its `data` folder) | https://github.com/ACDevkit/Kerosene (MIT), 0.15.5-alpha, with `kerosene-sunline.patch` | `5e18ecb` |
-| `mods\cheats\ViceHook.dll` | https://github.com/0x000NULL/vicehook (MIT), 0.38.0 (the one Kerosene's own zip ships), with `vicehook-sunline.patch`: its save backups know Sunline Engine 5.0 by its program | tag `v0.38.0` |
+| `mods\cheats\Kerosene.asi` and `mods\cheats\Kerosene\` (its `data` folder) | https://github.com/ACDevkit/Kerosene (MIT), 0.15.6-alpha, with `kerosene-sunline.patch` | `6f37b29` |
+| `mods\cheats\ViceHook.dll` | https://github.com/0x000NULL/vicehook (MIT), 0.38.1 (the one Kerosene's own zip ships), with `vicehook-sunline.patch`: its save backups know Sunline Engine 5.0 by its program | tag `v0.38.1` |
 
 Both are built on Linux with clang-cl 20 (clang 18 does not finish some of ViceHook's files) and the MSVC runtime and
 Windows SDK from `xwin splat`:
@@ -24,8 +24,8 @@ At Play, with the Cheats page on, `ViceHook.dll` and `Kerosene.asi` go into the 
 and the `Kerosene` data folder beside them (Kerosene keeps its settings, `Kerosene\settings.ini`, there). Sunline
 sets in that file `update_check=0` (no update check: Sunline downloads only its own things) and the page's switches
 as Kerosene's "Remember Options" keys (`remember.<page>.<row>=1`), which Kerosene turns back on by itself 5 s after
-the player is in control; the money amounts are its Cash Amount and BuckMe Amount lists, set in the game with Set Cash
-or Set BuckMe. Online, the cheats' ViceHook stays in place and VI:MP's client runs on it (it has every function the
+the player is in control; the ones with a value (speed, jump, engine power, bullets) as the menu itself writes it; the amounts for Set Cash and
+Set BuckMe are chosen in the menu. Online, the cheats' ViceHook stays in place and VI:MP's client runs on it (it has every function the
 client calls, with the same signatures).
 
 ## What `kerosene-sunline.patch` changes
@@ -38,7 +38,7 @@ client calls, with the same signatures).
 
 ## Texts and look
 
-- `ar-SA.ini`: all 7,082 menu texts in Arabic (Modern Standard Arabic), long descriptions included. It goes in
+- `ar-SA.ini`: all 7,088 menu texts in Arabic (Modern Standard Arabic), long descriptions included. It goes in
   `Kerosene\locales\`. Game names (clothes, vehicles, people) are still English. Sunline sets `language=ar-SA` in
   Kerosene's settings.ini when Sunline is in Arabic.
 - `sunline-en.ini`: the English texts above, in the same folder.

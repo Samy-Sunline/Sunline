@@ -226,10 +226,10 @@ index 4f8b392..93b9c34 100644
          }
          let image = larp_pe::ImageInfo::parse(&data)?;
 diff --git a/apps/larp/src/native/window.rs b/apps/larp/src/native/window.rs
-index eb333e0..0df7547 100644
+index 72f967b..aab400a 100644
 --- a/apps/larp/src/native/window.rs
 +++ b/apps/larp/src/native/window.rs
-@@ -629,7 +629,7 @@ mod gdi {
+@@ -634,7 +634,7 @@ mod gdi {
              gradient(dc, &RECT { bottom: scaled(3), ..*client }, client.right, theme.stops());
              SetBkMode(dc, TRANSPARENT as i32);
              text(dc, look.title, [MARGIN, 18, right, 48], (22, true), theme.fg, DT_LEFT);
@@ -238,7 +238,7 @@ index eb333e0..0df7547 100644
              text(dc, &step, [MARGIN, 56, right, 78], (15, false), if p.finished { theme.ok } else { theme.fg }, DT_LEFT);
              let bar = rect([MARGIN, 88, right, 98]);
              let radius = (bar.bottom - bar.top) / 2;
-@@ -746,7 +746,7 @@ mod gdi {
+@@ -751,7 +751,7 @@ mod gdi {
              AdjustWindowRect(&mut r, style, 0);
              let (w, h) = (r.right - r.left, r.bottom - r.top);
              let (x, y) = ((GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2);
@@ -309,10 +309,10 @@ index b085f8f..a43c51d 100644
 -    }
 -}
 diff --git a/crates/larp-game/src/settings.rs b/crates/larp-game/src/settings.rs
-index 425636f..f5242d3 100644
+index fd614c5..d20499a 100644
 --- a/crates/larp-game/src/settings.rs
 +++ b/crates/larp-game/src/settings.rs
-@@ -161,7 +161,7 @@ impl Target {
+@@ -163,7 +163,7 @@ impl Target {
              Target::RainFix => Some("launcher"),
              Target::HudPlacement => Some("centered"),
              Target::PerfAlerts => Some("auto"),
@@ -321,7 +321,7 @@ index 425636f..f5242d3 100644
              Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity | Target::ColorFilter | Target::PanelScale => Some("100%"),
              Target::PanelOpacity => Some("80%"),
          }
-@@ -673,7 +673,7 @@ const PANEL_SCALES: &[Choice] = &[
+@@ -693,7 +693,7 @@ const PANEL_SCALES: &[Choice] = &[
  /// `perf_alerts`, in the order the launcher and F10 offer them.
  const PERF_ALERTS: &[Choice] = &[c("auto", 1.0), c("always", 2.0), c("off", 0.0)];
  /// `f10_style`: how the F10 menu looks.
@@ -330,7 +330,7 @@ index 425636f..f5242d3 100644
  
  /// Shares of the whole.
  const PERCENT: &[Choice] = &[
-@@ -1437,7 +1437,7 @@ pub const SETTINGS: &[Setting] = &[
+@@ -1472,7 +1472,7 @@ pub const SETTINGS: &[Setting] = &[
          key: "f10_style",
          page: Page::Picture,
          label: "F10 menu style",
@@ -339,7 +339,7 @@ index 425636f..f5242d3 100644
          target: Target::F10Style,
          choices: TitleChoices::Fixed(F10_STYLES),
          when: When::Now,
-@@ -1792,12 +1792,12 @@ mod tests {
+@@ -1829,12 +1829,12 @@ mod tests {
      fn f10_style_is_live_and_tequilas_glass_unless_asked() {
          let def = SETTINGS.iter().find(|s| s.key == "f10_style").unwrap();
          assert_eq!(def.target, Target::F10Style);
@@ -487,19 +487,19 @@ index dcee984..7c2731e 100644
              CW_USEDEFAULT,
              rect.right - rect.left,
 diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
-index ed1cc34..4f65d00 100644
+index 09dddec..9231036 100644
 --- a/crates/larp-gpu/src/lib.rs
 +++ b/crates/larp-gpu/src/lib.rs
-@@ -55,6 +55,8 @@ pub(crate) mod pacing;
- pub(crate) mod present_queue;
+@@ -56,6 +56,8 @@ pub(crate) mod present_queue;
  #[allow(dead_code)]
  pub(crate) mod ramtrim;
+ mod leaf_shadows;
 +#[cfg(windows)]
 +mod sunline_ram;
  pub(crate) mod raw_shadows;
  #[allow(dead_code)]
  pub(crate) mod rrdecode;
-@@ -324,3 +326,22 @@ fn a_failure_is_said_at_each_doubling_of_its_count() {
+@@ -325,3 +327,22 @@ fn a_failure_is_said_at_each_doubling_of_its_count() {
      let said: Vec<u64> = (0..20).filter_map(|_| nth_said(&times)).collect();
      assert_eq!(said, [1, 2, 4, 8, 16]);
  }
@@ -523,7 +523,7 @@ index ed1cc34..4f65d00 100644
 +    pipeline::sunline_hold_state()
 +}
 diff --git a/crates/larp-gpu/src/overlay.rs b/crates/larp-gpu/src/overlay.rs
-index 012a12e..d5cdcc1 100644
+index 6efa624..d9592d6 100644
 --- a/crates/larp-gpu/src/overlay.rs
 +++ b/crates/larp-gpu/src/overlay.rs
 @@ -20,6 +20,7 @@
@@ -534,7 +534,7 @@ index 012a12e..d5cdcc1 100644
  mod minibar;
  mod pagefile;
  pub mod perf;
-@@ -332,7 +333,7 @@ impl MenuStyle {
+@@ -347,7 +348,7 @@ impl MenuStyle {
  
      pub fn from_env_str(text: &str) -> Option<Self> {
          match text.trim().to_ascii_lowercase().as_str() {
@@ -543,7 +543,7 @@ index 012a12e..d5cdcc1 100644
              "game" => Some(Self::Game),
              _ => None,
          }
-@@ -554,6 +555,14 @@ pub fn menu_slider_column(output: (u32, u32), cursor: [f32; 2], dragging: bool)
+@@ -569,6 +570,14 @@ pub fn menu_slider_column(output: (u32, u32), cursor: [f32; 2], dragging: bool)
      slider_column(panel, output, cursor, dragging)
  }
  
@@ -558,7 +558,7 @@ index 012a12e..d5cdcc1 100644
  /// What a click at `cursor` lands on in the Tequila settings menu.
  #[derive(Debug, Clone, Copy, PartialEq, Eq)]
  pub enum MenuHit {
-@@ -1788,7 +1797,8 @@ mod copy {
+@@ -1807,7 +1816,8 @@ mod copy {
          let use_tequila = place == Place::Middle && !legacy_menu_forced() && tequila_ui::is_settings_menu(&d.source);
          let use_tequila_top =
              place == Place::Top && !legacy_menu_forced() && tequila_perf::is_pipeline_progress_panel(&d.source);
@@ -5614,12 +5614,12 @@ index 0000000..5c2b82c
 +    }
 +}
 diff --git a/crates/larp-gpu/src/overlay/minibar.rs b/crates/larp-gpu/src/overlay/minibar.rs
-index 17a71df..a4fb009 100644
+index 2bb2eda..2b4db72 100644
 --- a/crates/larp-gpu/src/overlay/minibar.rs
 +++ b/crates/larp-gpu/src/overlay/minibar.rs
-@@ -231,7 +231,7 @@ fn paint(items: &[Item], [w, h]: [f32; 2], s: f32, theme: &GlassTheme) -> Canvas
-         put(x + label, FontStyle::Numeric, FONT * s, &item.value, colour);
-         x += label + value;
+@@ -256,7 +256,7 @@ fn paint(items: &[Item], row: &PillRow<'_>, [w, h]: [f32; 2], s: f32, theme: &Gl
+         // (The strip's ground is dark under every theme.)
+         draw_pills(&mut c, x, h * 0.5, s, row, false, VALUE);
      }
 -    c
 +    c.mirrored()
@@ -5627,7 +5627,7 @@ index 17a71df..a4fb009 100644
  
  #[cfg(test)]
 diff --git a/crates/larp-gpu/src/overlay/perf.rs b/crates/larp-gpu/src/overlay/perf.rs
-index e137e47..9dd0358 100644
+index 54da3a9..efc9113 100644
 --- a/crates/larp-gpu/src/overlay/perf.rs
 +++ b/crates/larp-gpu/src/overlay/perf.rs
 @@ -1387,7 +1387,7 @@ mod sampler {
@@ -6327,7 +6327,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/crates/larp-gpu/src/overlay/tequila_perf.rs b/crates/larp-gpu/src/overlay/tequila_perf.rs
-index f263989..788c640 100644
+index dacb4db..92f2f90 100644
 --- a/crates/larp-gpu/src/overlay/tequila_perf.rs
 +++ b/crates/larp-gpu/src/overlay/tequila_perf.rs
 @@ -33,9 +33,9 @@ use crate::hostmem::Pool;
@@ -6343,7 +6343,7 @@ index f263989..788c640 100644
  
  fn tequila_logo_pixels() -> &'static [[u8; 4]] {
      static PIXELS: OnceLock<Vec<[u8; 4]>> = OnceLock::new();
-@@ -474,7 +474,7 @@ impl Default for PerfSnapshot {
+@@ -477,7 +477,7 @@ impl Default for PerfSnapshot {
              hdr_active: false,
              reflex_label: None,
              console_profile: "XSX",
@@ -6352,7 +6352,7 @@ index f263989..788c640 100644
              limiter: None,
              gpu_busy_pct: None,
              gpu_copied_mb: None,
-@@ -1089,7 +1089,7 @@ fn paint_hud(snap: &PerfSnapshot, layout: &HudLayout, theme: &GlassTheme) -> Can
+@@ -1244,7 +1244,7 @@ fn paint_hud(snap: &PerfSnapshot, layout: &HudLayout, theme: &GlassTheme) -> Can
          sections: smallvec::SmallVec::new(),
      };
      flow(&mut pen, snap, theme);
@@ -6361,7 +6361,7 @@ index f263989..788c640 100644
  }
  
  // ============================================================================
-@@ -1129,7 +1129,7 @@ fn paint_header(c: &mut Canvas, r: Rect, s: f32, snap: &PerfSnapshot, theme: &Gl
+@@ -1284,7 +1284,7 @@ fn paint_header(c: &mut Canvas, r: Rect, s: f32, snap: &PerfSnapshot, theme: &Gl
      let stamp = if snap.mode == HudMode::Simple {
          build_compact_config_stamp(snap)
      } else {
@@ -6370,8 +6370,8 @@ index f263989..788c640 100644
      };
      let (tw, _) = Canvas::measure_text(FontStyle::Numeric, font, &stamp);
      let y = text_top(r.center_y(), FontStyle::Numeric, font, &stamp);
-@@ -1168,7 +1168,7 @@ fn build_compact_config_stamp(snap: &PerfSnapshot) -> DrawText {
-         parts.append_part(format_args!("FG {mult:.0}\u{00D7}"));
+@@ -1310,7 +1310,7 @@ fn build_compact_config_stamp(snap: &PerfSnapshot) -> DrawText {
+         }
      }
      if parts.is_empty() {
 -        draw_text!("v{}", snap.build_version)
@@ -6379,7 +6379,7 @@ index f263989..788c640 100644
      } else {
          parts
      }
-@@ -1987,7 +1987,7 @@ pub(crate) fn render_pipeline_progress_for_output(
+@@ -2103,7 +2103,7 @@ pub(crate) fn render_pipeline_progress_for_output(
          );
      }
  
@@ -6388,7 +6388,7 @@ index f263989..788c640 100644
  }
  
  // ============================================================================
-@@ -2127,7 +2127,7 @@ pub(crate) fn render_alert_for_output(
+@@ -2243,7 +2243,7 @@ pub(crate) fn render_alert_for_output(
              );
          }
      }
@@ -6398,7 +6398,7 @@ index f263989..788c640 100644
  
  // ============================================================================
 diff --git a/crates/larp-gpu/src/overlay/tequila_ui.rs b/crates/larp-gpu/src/overlay/tequila_ui.rs
-index 1e03845..a4e5d51 100644
+index 623c60b..4ff209b 100644
 --- a/crates/larp-gpu/src/overlay/tequila_ui.rs
 +++ b/crates/larp-gpu/src/overlay/tequila_ui.rs
 @@ -23,11 +23,10 @@ use super::canvas::{Canvas, FontStyle, Rect, TextAlign};
@@ -6480,7 +6480,7 @@ index 1e03845..a4e5d51 100644
      let (_, sh) = Canvas::measure_text(FontStyle::Numeric, 10.5 * s, &sig);
      canvas.draw_text(foot.x + 22.0 * s, cy - sh * 0.5, FontStyle::Numeric, 10.5 * s, rgba(GAME_SUBTLE, 240), TextAlign::Left, &sig);
  
-@@ -3026,7 +3031,7 @@ fn paint_footer(
+@@ -3028,7 +3033,7 @@ fn paint_footer(
      model: &MenuModel,
      layout: &MenuLayout,
      theme: &GlassTheme,
@@ -6489,7 +6489,7 @@ index 1e03845..a4e5d51 100644
  ) {
      let s = layout.scale;
      let p = &theme.palette;
-@@ -3039,7 +3044,7 @@ fn paint_footer(
+@@ -3041,7 +3046,7 @@ fn paint_footer(
      let cap_h = 22.0 * s;
  
      // Right-aligned Tequila version & theme tag.
@@ -6498,7 +6498,7 @@ index 1e03845..a4e5d51 100644
      let (sig_w, sig_h) = Canvas::measure_text(FontStyle::Numeric, 11.0 * s, &sig);
      let sig_x = foot.right() - 22.0 * s;
      canvas.draw_text(
-@@ -3292,7 +3297,7 @@ fn draw_screenshot(panel: &Panel, s: f32, theme: &GlassTheme) -> Canvas {
+@@ -3294,7 +3299,7 @@ fn draw_screenshot(panel: &Panel, s: f32, theme: &GlassTheme) -> Canvas {
          TextAlign::Center,
          &badge.text,
      );
@@ -6547,22 +6547,22 @@ index dbf9884..31e6b97 100644
      }
  
 diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
-index 46d85b0..3b5145d 100644
+index 59edfb6..9ef6da5 100644
 --- a/crates/larp-gpu/src/pipeline.rs
 +++ b/crates/larp-gpu/src/pipeline.rs
-@@ -1743,6 +1743,7 @@ pub(crate) mod host;
- mod meshtrim;
+@@ -1744,6 +1744,7 @@ mod meshtrim;
  pub(crate) mod samplers;
+ mod kin;
  mod make;
 +pub(crate) use make::sunline_hold_state;
  mod manifest;
  mod repeats;
  #[allow(dead_code)]
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index a73d2e4..f197ae3 100644
+index 07818c2..22b1c89 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
-@@ -2501,6 +2501,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
+@@ -2559,6 +2559,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
          let predict_list = plan.cuts || (plan.siblings && !prior_draws().is_empty());
          if lazy && !replay_drawn && !predict_list {
              set_worker_phase(&HOLD, true);
@@ -6570,7 +6570,7 @@ index a73d2e4..f197ae3 100644
              tracing::info!(drawn = prior_draws().len(), "pipelines: selective startup for lazy compilation");
              progress();
          } else {
-@@ -2600,6 +2601,7 @@ fn select_lazy(
+@@ -2659,6 +2660,7 @@ fn select_lazy(
  fn listed(lazy: bool, replay_drawn: bool, plan: Predictions) {
      let listing = Listing::begin(&LISTING);
      set_worker_phase(&HOLD, true);
@@ -6578,7 +6578,7 @@ index a73d2e4..f197ae3 100644
      let spawned = std::thread::Builder::new().name("larp-pipelines-listed".into()).spawn(move || {
          let _listing = listing;
          let began = Instant::now();
-@@ -2798,6 +2800,7 @@ pub(super) fn startup_active() -> bool {
+@@ -2857,6 +2859,7 @@ pub(super) fn startup_active() -> bool {
  
  fn end_startup() {
      set_worker_phase(&HOLD, false);
@@ -6586,7 +6586,7 @@ index a73d2e4..f197ae3 100644
      prebind::finish();
      // The DXCache pages warming read stay in the system's file cache, not
      // in this process's working set (`LARP_DRIVER_CACHE_TRIM_AFTER_STARTUP`).
-@@ -2806,6 +2809,14 @@ fn end_startup() {
+@@ -2865,6 +2868,14 @@ fn end_startup() {
  
  const HOLD_EMPTY: Duration = Duration::from_secs(3);
  
@@ -6601,7 +6601,7 @@ index a73d2e4..f197ae3 100644
  /// Whether the title stands in [`wait_until_all_made`] (its watchdog is
  /// fed meanwhile, [`feeder`]).
  static AT_PHASES: AtomicBool = AtomicBool::new(false);
-@@ -3283,7 +3294,13 @@ fn progress() {
+@@ -3342,7 +3353,13 @@ fn progress() {
              };
              if visible && shown != Some((made, of, pressure)) {
                  shown = Some((made, of, pressure));
@@ -6617,7 +6617,7 @@ index a73d2e4..f197ae3 100644
                  crate::overlay::hide_top();
              }
 diff --git a/crates/larp-gpu/src/shader_replace.rs b/crates/larp-gpu/src/shader_replace.rs
-index de04c56..b1f1754 100644
+index bcb023d..d185014 100644
 --- a/crates/larp-gpu/src/shader_replace.rs
 +++ b/crates/larp-gpu/src/shader_replace.rs
 @@ -851,7 +851,7 @@ fn bundled_dir(dir: &Path) -> bool {
@@ -7939,10 +7939,10 @@ index 0000000..3673fa7
 +    }
 +}
 diff --git a/crates/larp-hle/src/modules/gameinput.rs b/crates/larp-hle/src/modules/gameinput.rs
-index 5a8a6d4..d501fe5 100644
+index bfbc5a9..494fff7 100644
 --- a/crates/larp-hle/src/modules/gameinput.rs
 +++ b/crates/larp-hle/src/modules/gameinput.rs
-@@ -928,6 +928,12 @@ fn solo_view_replays_but_never_crosses_a_disconnect() {
+@@ -966,9 +966,15 @@ fn solo_view_replays_but_never_crosses_a_disconnect() {
      assert_eq!(sample(4, 950_000, MENU), (false, MENU));
  }
  
@@ -7952,19 +7952,14 @@ index 5a8a6d4..d501fe5 100644
 +    *OURS.get_or_init(|| std::env::var_os("SUNLINE_F7_FREE").is_none())
 +}
 +
+ /// F7, or what the player made it.
+ fn is_first_person(key: &KeyState) -> bool {
+-    mnk::own_key_held(mnk::Own::FirstPerson, &[key.virtual_key])
++    (key.virtual_key != 0x76 || f7_is_ours()) && mnk::own_key_held(mnk::Own::FirstPerson, &[key.virtual_key])
+ }
+ 
  /// Menu inputs held on the host's pads (joined) and keyboard.
- fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
-     use crate::settings as menu;
-@@ -956,7 +962,7 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
-     ];
-     let mut held = KEYS
-         .iter()
--        .filter(|(vk, _)| keys.iter().any(|k| k.virtual_key == *vk))
-+        .filter(|(vk, _)| (*vk != 0x76 || f7_is_ours()) && keys.iter().any(|k| k.virtual_key == *vk))
-         .fold(0, |all, (_, action)| all | action);
-     held |= BUTTONS.iter().filter(|(bit, _)| pad.buttons & bit != 0).fold(0, |all, (_, action)| all | action);
-     // The left stick as a d-pad.
-@@ -1186,6 +1192,11 @@ fn menu_input(
+@@ -1232,6 +1238,11 @@ fn menu_input(
                  larp_gpu::framewarp::set_vehicle(!matches!(crate::vehicle::seat(), crate::vehicle::Seat::None));
              }
              larp_gpu::framewarp::record_stick(pad.right_x, pad.right_y);
@@ -8083,10 +8078,10 @@ index 301eb6b..db7cfdc 100644
      }
  }
 diff --git a/crates/larp-hle/src/settings.rs b/crates/larp-hle/src/settings.rs
-index 810d62f..e7fe1be 100644
+index aa24704..3b10633 100644
 --- a/crates/larp-hle/src/settings.rs
 +++ b/crates/larp-hle/src/settings.rs
-@@ -437,7 +437,7 @@ fn env_value(s: &Setting, text: &str) -> Option<f64> {
+@@ -450,7 +450,7 @@ fn env_value(s: &Setting, text: &str) -> Option<f64> {
          Target::ColorFilter => parse_scale_env(text, 0.0, 1.0),
          Target::PanelOpacity => parse_scale_env(text, 0.20, 1.0),
          Target::F10Style => match text.trim().to_ascii_lowercase().as_str() {
@@ -8096,10 +8091,10 @@ index 810d62f..e7fe1be 100644
              _ => None,
          },
 diff --git a/crates/larp-hle/src/settings/menu.rs b/crates/larp-hle/src/settings/menu.rs
-index 5c90560..42b2775 100644
+index e654a71..22d2022 100644
 --- a/crates/larp-hle/src/settings/menu.rs
 +++ b/crates/larp-hle/src/settings/menu.rs
-@@ -1607,6 +1607,10 @@ fn change(s: &mut State, o: usize, to: Pick) {
+@@ -1603,6 +1603,10 @@ fn change(s: &mut State, o: usize, to: Pick) {
  }
  
  fn wrap(text: &str, width: usize) -> Vec<String> {
@@ -8110,7 +8105,7 @@ index 5c90560..42b2775 100644
      let mut lines = vec![String::new()];
      for word in text.split_whitespace() {
          let line = lines.last_mut().expect("one line at least");
-@@ -2201,6 +2205,29 @@ mod tests {
+@@ -2200,6 +2204,29 @@ mod tests {
          }
      }
  
@@ -11795,10 +11790,10 @@ index b085f8f..a43c51d 100644
 -    }
 -}
 diff --git a/native/crates/larp-game/src/settings.rs b/native/crates/larp-game/src/settings.rs
-index ed83b93..9ab1c13 100644
+index cb2ed1c..873aec5 100644
 --- a/native/crates/larp-game/src/settings.rs
 +++ b/native/crates/larp-game/src/settings.rs
-@@ -305,7 +305,7 @@ impl Target {
+@@ -307,7 +307,7 @@ impl Target {
              Target::Reno4(field) => Some(reno4_default(field)),
              Target::RainFix => Some("launcher"),
              Target::PerfAlerts => Some("auto"),
@@ -11807,7 +11802,7 @@ index ed83b93..9ab1c13 100644
              Target::PanelOpacity => Some("80%"),
              Target::Ours(ours) => Some(ours.usual()),
          }
-@@ -707,7 +707,7 @@ const PANEL_OPACITIES: &[Choice] = &[
+@@ -725,7 +725,7 @@ const PANEL_OPACITIES: &[Choice] = &[
  /// `perf_alerts`, in the order the launcher and F10 offer them.
  const PERF_ALERTS: &[Choice] = &[c("auto", 1.0), c("always", 2.0), c("off", 0.0)];
  /// `f10_style`: how the F10 menu looks.
@@ -11816,7 +11811,7 @@ index ed83b93..9ab1c13 100644
  /// Nits for the title's HDR peak brightness.
  const HDR_PEAKS: &[Choice] = numbers![
      400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000,
-@@ -1232,7 +1232,7 @@ pub const SETTINGS: &[Setting] = &[
+@@ -1250,7 +1250,7 @@ pub const SETTINGS: &[Setting] = &[
          key: "frame_warp",
          page: Page::Picture,
          label: "Reflex 2 Frame Warp",
@@ -11825,7 +11820,7 @@ index ed83b93..9ab1c13 100644
          target: Target::FrameWarp,
          choices: &[c("off", 0.0), c("on", 1.0)],
          when: When::Now,
-@@ -1595,7 +1595,7 @@ pub const SETTINGS: &[Setting] = &[
+@@ -1628,7 +1628,7 @@ pub const SETTINGS: &[Setting] = &[
          key: "f10_style",
          page: Page::Picture,
          label: "F10 menu style",
@@ -11835,7 +11830,7 @@ index ed83b93..9ab1c13 100644
          choices: F10_STYLES,
          when: When::Now,
 diff --git a/native/crates/tequila-overlay/src/overlay.rs b/native/crates/tequila-overlay/src/overlay.rs
-index 7ed7390..7bcf9b7 100644
+index faa8b53..d5731e0 100644
 --- a/native/crates/tequila-overlay/src/overlay.rs
 +++ b/native/crates/tequila-overlay/src/overlay.rs
 @@ -9,6 +9,8 @@ pub mod advisor;
@@ -11847,7 +11842,7 @@ index 7ed7390..7bcf9b7 100644
  #[path = "../../../../crates/larp-gpu/src/overlay/minibar.rs"]
  mod minibar;
  #[path = "../../../../crates/larp-gpu/src/overlay/pagefile.rs"]
-@@ -247,7 +249,7 @@ impl MenuStyle {
+@@ -249,7 +251,7 @@ impl MenuStyle {
  
      pub fn from_env_str(text: &str) -> Option<Self> {
          match text.trim().to_ascii_lowercase().as_str() {
@@ -11857,26 +11852,30 @@ index 7ed7390..7bcf9b7 100644
              _ => None,
          }
 diff --git a/native/crates/tequila-pc/src/panels/leave.rs b/native/crates/tequila-pc/src/panels/leave.rs
-index 4f8cbce..4c1cf21 100644
+index c284cf4..44e7953 100644
 --- a/native/crates/tequila-pc/src/panels/leave.rs
 +++ b/native/crates/tequila-pc/src/panels/leave.rs
-@@ -208,7 +208,7 @@ impl Shown {
-         // (The game has ended or the player stays: either way it goes. Without a picture nobody would see it: it waits.)
-         self.pane = now.filter(|_| picture[0] != 0).and_then(|(on_exit, _)| {
-             let words = ["exit_game.question", "exit_game.warning", "exit_game.cancel", "exit_game.row"].map(|key| crate::achievements::text(key).to_string());
--            match paint::paint(&page(on_exit, words), em(picture)) {
-+            match paint::paint_straight(&page(on_exit, words), em(picture)) {
-                 Ok((size, texels)) => Some(Arc::new(Pane { at: middle(picture, size), size, texels })),
-                 Err(why) => {
-                     tracing::warn!("exit game: {why}");
+@@ -190,7 +190,11 @@ fn prompts(wide: f32, device: Device) -> [Prompt; 2] {
+ 
+ fn button_at(place: [f32; 2], picture: [u32; 2], pane: &Pane, device: Device) -> Option<Go> {
+     let em = scale(picture);
+-    let [x, y] = [0, 1].map(|i| (place[i] * picture[i] as f32 - pane.at[i] as f32) / em);
++    let [mut x, y] = [0, 1].map(|i| (place[i] * picture[i] as f32 - pane.at[i] as f32) / em);
++    // Sunline: in Arabic the banner is drawn from the right.
++    if tequila_overlay::overlay::lang::on() {
++        x = pane.size[0] as f32 / em - x;
++    }
+     if !(PROMPT_Y - PROMPT_HEIGHT / 2.0..PROMPT_Y + PROMPT_HEIGHT / 2.0).contains(&y) {
+         return None;
+     }
 diff --git a/native/crates/tequila-pc/src/panels/paint.rs b/native/crates/tequila-pc/src/panels/paint.rs
-index c243fec..c785f46 100644
+index 4fc43f4..1a10765 100644
 --- a/native/crates/tequila-pc/src/panels/paint.rs
 +++ b/native/crates/tequila-pc/src/panels/paint.rs
 @@ -18,6 +18,8 @@ pub(super) struct Canvas {
      size: [usize; 2],
      /// The letters used so far: their height, whether they are bold.
-     fonts: Vec<(i32, bool, HFONT)>,
+     fonts: Vec<(i32, bool, bool, HFONT)>,
 +    /// Sunline: in Arabic a page lies the other way round, from right to left.
 +    mirror: bool,
  }
@@ -11906,7 +11905,34 @@ index c243fec..c785f46 100644
          let size = self.size;
          let span = |i: usize| {
              let n = size[i];
-@@ -94,6 +102,8 @@ impl Canvas {
+@@ -79,6 +87,7 @@ impl Canvas {
+     }
+ 
+     fn outline(&mut self, from: [f32; 2], to: [f32; 2], radius: f32, weight: f32, colour: Colour) {
++        let (from, to) = self.placed(from, to);
+         let [r, g, b] = colour.map(u32::from);
+         let [left, top] = from.map(|p| p.round() as i32);
+         let [right, bottom] = to.map(|p| p.round() as i32);
+@@ -101,7 +110,7 @@ impl Canvas {
+     /// Paints an antialiased shape around its centre. Negative distance is inside.
+     fn shape(&mut self, centre: [f32; 2], reach: f32, colour: Colour, distance: impl Fn(f32, f32) -> f32) {
+         let [width, height] = self.size;
+-        let [cx, cy] = centre;
++        let ([cx, cy], _) = self.placed(centre, centre);
+         let span = |c: f32, limit: usize| {
+             ((c - reach - 1.0).floor().max(0.0) as usize).min(limit)
+                 ..((c + reach + 1.0).ceil().max(0.0) as usize).min(limit)
+@@ -139,7 +148,8 @@ impl Canvas {
+         if let Some(&(.., font)) = self.fonts.iter().find(|f| (f.0, f.1, f.2) == (height, bold, condensed)) {
+             return font;
+         }
+-        let name: Vec<u16> = if condensed { "Bahnschrift Condensed\0" } else { "Segoe UI\0" }.encode_utf16().collect();
++        // Sunline: the condensed one has no Arabic letters.
++        let name: Vec<u16> = if condensed && !tequila_overlay::overlay::lang::on() { "Bahnschrift Condensed\0" } else { "Segoe UI\0" }.encode_utf16().collect();
+         let weight = if bold { FW_SEMIBOLD } else { FW_NORMAL } as i32;
+         // SAFETY: a plain creation; the name ends with a nought.
+         let font = unsafe {
+@@ -151,6 +161,8 @@ impl Canvas {
      }
  
      fn words(&mut self, from: [f32; 2], to: [f32; 2], text: &str, height: f32, how: &How) {
@@ -11915,8 +11941,8 @@ index c243fec..c785f46 100644
          let wide: Vec<u16> = text.encode_utf16().collect();
          // Windows DrawTextW reads the first UTF-16 unit even when len is 0, and an empty Vec points nowhere.
          if wide.is_empty() {
-@@ -102,10 +112,11 @@ impl Canvas {
-         let font = self.font((height.round() as i32).max(1), how.bold);
+@@ -159,10 +171,11 @@ impl Canvas {
+         let font = self.font((height.round() as i32).max(1), how.bold, how.condensed);
          let mut room = RECT { left: from[0].round() as i32, top: from[1].round() as i32, right: to[0].round() as i32, bottom: to[1].round() as i32 };
          let side = match how.side {
 -            Side::Left => DT_LEFT,
@@ -11929,22 +11955,11 @@ index c243fec..c785f46 100644
          let lines = if how.wrap { DT_WORDBREAK | DT_EDITCONTROL } else { DT_SINGLELINE | DT_VCENTER };
          let [r, g, b] = how.colour.map(u32::from);
          // SAFETY: the canvas's own; the text is as long as is said.
-@@ -142,8 +153,18 @@ fn texel([r, g, b]: Colour) -> u32 {
- 
- /// The page with text `em` texels high: its size, and its texels as [`super::Pane`] has them.
- pub(super) fn paint(page: &Page, em: f32) -> Result<([u32; 2], Vec<u32>), String> {
-+    painted(page, em, tequila_overlay::overlay::lang::on())
-+}
-+
-+/// [`paint`] for a page whose buttons keep their sides in Arabic too: left and right choose them.
-+pub(super) fn paint_straight(page: &Page, em: f32) -> Result<([u32; 2], Vec<u32>), String> {
-+    painted(page, em, false)
-+}
-+
-+fn painted(page: &Page, em: f32, mirror: bool) -> Result<([u32; 2], Vec<u32>), String> {
-     let size = page.size.map(|n| (n * em).ceil().clamp(1.0, 8192.0) as usize);
+@@ -213,6 +226,7 @@ fn raster(page: &Page, em: f32, banner_width: Option<u32>) -> Result<([u32; 2],
+         size[0] = width.clamp(1, 8192) as usize;
+     }
      let mut canvas = Canvas::new(size)?;
-+    canvas.mirror = mirror;
++    canvas.mirror = tequila_overlay::overlay::lang::on();
      canvas.texels().fill(texel(GROUND));
      let px = |at: [f32; 2]| at.map(|n| n * em);
      let far = |at: [f32; 2], size: [f32; 2]| [(at[0] + size[0]) * em, (at[1] + size[1]) * em];
@@ -11974,10 +11989,10 @@ index 77f6953..ef7e145 100644
              Self::Pad(Pad::TouchSpeed) => (t("menu.f10.ctrl.touch_speed.label", "Touchpad map speed"), "now", t("menu.f10.ctrl.touch_speed.about", "How fast the touchpad moves and zooms the map.")),
              Self::Pad(Pad::Background) => (
 diff --git a/native/crates/tequila-pc/src/panels/tequila/menu.rs b/native/crates/tequila-pc/src/panels/tequila/menu.rs
-index 150be72..d9c6a37 100644
+index 01fd009..eebf478 100644
 --- a/native/crates/tequila-pc/src/panels/tequila/menu.rs
 +++ b/native/crates/tequila-pc/src/panels/tequila/menu.rs
-@@ -573,6 +573,12 @@ pub(super) fn limiter_row() -> Row {
+@@ -570,6 +570,12 @@ pub(super) fn limiter_row() -> Row {
  /// So many rows of text, no more and no less. UTF-8 / CJK width-aware.
  pub(super) fn wrapped(text: &str, rows: usize, tone: Tone) -> Vec<Row> {
      let width = usize::from(COLUMNS - 2);
@@ -11991,10 +12006,10 @@ index 150be72..d9c6a37 100644
      for word in text.split_whitespace() {
          let word_w = larp_core::i18n::display_width(word);
 diff --git a/native/crates/tequila-pc/src/panels/waiting.rs b/native/crates/tequila-pc/src/panels/waiting.rs
-index 6486d26..513e261 100644
+index a6bf391..fe6a27a 100644
 --- a/native/crates/tequila-pc/src/panels/waiting.rs
 +++ b/native/crates/tequila-pc/src/panels/waiting.rs
-@@ -404,7 +404,11 @@ fn how_long(left: Option<Duration>) -> String {
+@@ -411,7 +411,11 @@ fn how_long(left: Option<Duration>) -> String {
  
  /// What of it a place in the window belongs to.
  /// `pressed`: there is no button any more.
@@ -12051,10 +12066,10 @@ index c5e9cf5..b2f352b 100644
          assert_eq!(time().len(), 19);
      }
 diff --git a/native/locales/en.json b/native/locales/en.json
-index 529f743..1022df3 100644
+index bb9c0ba..48537ce 100644
 --- a/native/locales/en.json
 +++ b/native/locales/en.json
-@@ -829,9 +829,9 @@
+@@ -830,9 +830,9 @@
          "look.start.ds_lightbar.label": "DualSense light bar",
          "look.start.ds_touch_speed.about": "How fast the touchpad moves and zooms the map. From the next start.",
          "look.start.ds_touch_speed.label": "TOUCHPAD MAP SPEED",
@@ -12066,7 +12081,7 @@ index 529f743..1022df3 100644
          "look.start.ds_trigger_boost.label": "TRIGGERS ABOVE PS5",
          "look.start.ds_trigger_strength.about": "Live strength scaling for DualSense adaptive triggers (Strong, Medium, Weak, or Off), matching the console trigger effect intensity setting.",
          "look.start.ds_trigger_strength.label": "TRIGGER STRENGTH",
-@@ -1253,7 +1253,7 @@
+@@ -1254,7 +1254,7 @@
          "menu.f10.ctrl.effect.pad_saved": "Applies immediately and is kept for every start (menu_style.ini).",
          "menu.f10.ctrl.effect.pad_session": "Applies until the game closes. The launcher keeps this choice for every start.",
          "menu.f10.ctrl.effect.rebind": "Press any keyboard key or Mouse1..Mouse5 to bind. Esc cancels; Delete clears.",
@@ -12075,7 +12090,7 @@ index 529f743..1022df3 100644
          "menu.f10.ctrl.haptics_boost.label": "DualSense haptics boost",
          "menu.f10.ctrl.invert_y.about": "Invert vertical 1:1 mouse aiming.",
          "menu.f10.ctrl.invert_y.label": "Invert Y",
-@@ -1279,9 +1279,9 @@
+@@ -1280,9 +1280,9 @@
          "menu.f10.ctrl.stick.label": "Stick sensitivity",
          "menu.f10.ctrl.touch_speed.about": "How fast the touchpad moves and zooms the map.",
          "menu.f10.ctrl.touch_speed.label": "Touchpad map speed",
@@ -12087,7 +12102,7 @@ index 529f743..1022df3 100644
          "menu.f10.ctrl.trigger_boost.label": "DualSense triggers above PS5",
          "menu.f10.ctrl.trigger_vibration_strength.about": "How strongly Xbox impulse triggers and a DualSense's triggers vibrate. 0% turns it off. DualSense resistance has its own row.",
          "menu.f10.ctrl.trigger_vibration_strength.label": "Trigger vibration strength",
-@@ -1337,7 +1337,7 @@
+@@ -1338,7 +1338,7 @@
          "menu.f10.mods.filter_warnings": "Warnings",
          "menu.f10.mods.incomplete": "Files missing",
          "menu.f10.mods.press_enter": "press Enter",
@@ -12096,7 +12111,7 @@ index 529f743..1022df3 100644
          "menu.f10.mods.refresh": "Refresh list",
          "menu.f10.mods.refresh_about": "Read the mod folders and the launcher's records again.",
          "menu.f10.mods.refreshed": "List refreshed.",
-@@ -1876,7 +1876,7 @@
+@@ -1878,7 +1878,7 @@
          "setting.draw_scale.label": "Draw distance",
          "setting.exposure.about": "Brightens or darkens the picture, before the interface (-2 to +2 EV). +1 is twice the light. The title's own exposure stays. Applies live and saves without restarting.",
          "setting.exposure.label": "Exposure",

@@ -59,7 +59,7 @@ pub fn title(id: &str) -> (&str, &str) {
 /// The list of the files Sunline put into an engine's mods folder.
 const PLACED: &str = "sunline-mods.txt";
 
-/// The cheats (the Cheats page): Kerosene (ACDevkit, MIT) on ViceHook 0.38.0, both built from source, in
+/// The cheats (the Cheats page): Kerosene (ACDevkit, MIT) on ViceHook 0.38.1, both built from source, in
 /// `mods\cheats` with Kerosene's data in `mods\cheats\Kerosene`. Not on the Mods page.
 pub const CHEATS: &str = "cheats";
 /// A cheat of the Cheats page: a row of Kerosene's menu, kept by its "Remember Options" in its settings.ini, which it puts

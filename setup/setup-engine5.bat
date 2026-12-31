@@ -13,10 +13,10 @@ set "REPO=%ROOT%\Vodka2"
 if not "%~1"=="" set "REPO=%~1"
 set "NAME=Sunline-Engine-5.0-source"
 rem What Sunline looks for in sunline-build5.txt: this very source with this patch.
-set "MARK=tequila-1.0.0 s1"
+set "MARK=tequila-1.1.0 s1"
 set "SRCZIP=%~2"
 if "%SRCZIP%"=="" for %%d in ("%ROOT%\Engine Source" "%ROOT%\..\Engine Source") do if exist "%%~d\%NAME%.zip" set "SRCZIP=%%~d\%NAME%.zip"
-set "SHA=4ba0e94530984fac719361ea760e9eb03e72c8b7c877133822ba2d2633d0ccd6"
+set "SHA=dff5c6c78b033742e4086ea7b1b826cb63f3f957fa8783c95999098cc88f3224"
 set "PATCH=%ROOT%\patches\sunline-engine-5.patch"
 set "LOGS=%ROOT%\logs"
 set "PATH=%PATH%;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd"
@@ -42,7 +42,7 @@ pushd "%SRC%"
 git init -q
 git config core.autocrlf false
 git apply --whitespace=nowarn "%PATCH%" 2>> "%OUT%" || (echo Patch failed& echo patch failed>> "%OUT%"& popd& pause& exit /b 1)
-set "TEQUILA_BUILD_ID=1.0.0-sunline-s1"
+set "TEQUILA_BUILD_ID=1.1.0-sunline-s1"
 set "RUSTFLAGS=-C target-cpu=x86-64-v3"
 echo === Building Sunline Engine 5.0 - about 30-60 minutes the first time ===
 rem Its Native first: the engine carries it. Library and program one after the other.

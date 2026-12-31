@@ -24,7 +24,7 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    in binary form, is beside them: LICENSE.md.
    Copyright Advanced Micro Devices, Inc. AMD and FidelityFX are trademarks of AMD. Not made or endorsed by AMD.
 
-5. Sunline Engine 4.0: Vodka (skuza-oss and its contributors) as continued in Vodka Continued 1.1.4 (ClemEsBot1
+5. Sunline Engine 4.0: Vodka (skuza-oss and its contributors) as continued in Vodka Continued 1.1.6 Beta 1 (ClemEsBot1
    and its contributors), GPL-3.0-or-later, built from its source with our patch (patches\sunline-engine.patch). Its
    LICENSE is in Vodka2\. Its Native renderer (Vodka2\target\release\native\) is after Hustler (CoinTosser), and its
    NOTICE.md, CREDITS.md and THIRD-PARTY-LICENSES.txt are beside it. Sunline's older engines, CNF / larp (gamingwithhomie) and Darner (GPL-3.0-or-later), are no
@@ -62,10 +62,10 @@ Sunline bundles, unchanged, files that belong to others. They keep their own lic
    Sunline.exe uses to carry the online game through Steam's relays (as app 480, Spacewar). Steam itself is not
    included: each player runs their own.
 
-12. Cheats (the Cheats page): Kerosene 0.15.5-alpha (ACDevkit and the Kerosene contributors, https://github.com/ACDevkit/Kerosene,
-   commit 5e18ecb), MIT: mods\cheats\Kerosene.asi and its data in mods\cheats\Kerosene, with SafetyHook 0.7.0 (BSL-1.0)
-   and Zydis (MIT) in it; ViceHook 0.38.0 (Ethan Aldrich
-   and contributors, https://github.com/0x000NULL/vicehook, tag v0.38.0), MIT, with MinHook
+12. Cheats (the Cheats page): Kerosene 0.15.6-alpha (ACDevkit and the Kerosene contributors, https://github.com/ACDevkit/Kerosene,
+   commit 6f37b29), MIT: mods\cheats\Kerosene.asi and its data in mods\cheats\Kerosene, with SafetyHook 0.7.0 (BSL-1.0)
+   and Zydis (MIT) in it; ViceHook 0.38.1 (Ethan Aldrich
+   and contributors, https://github.com/0x000NULL/vicehook, tag v0.38.1), MIT, with MinHook
    (BSD-2-Clause) and the other material its NOTICE lists: mods\cheats\ViceHook.dll. Built from their source
    (mods-source\cheats\SUNLINE.md); their licences are in mods\cheats\licenses\.
 
@@ -90,8 +90,8 @@ Sunline is GPL-3.0-or-later (LICENSE). No game files are included.
     8f195a3), GPL-3.0-or-later: mods\better-speedometer\BetterSpeedometer.asi, built from its source with the change in
     mods-source\better-speedometer\SUNLINE.md. Its source and LICENSE are in the Sunline repository, mods-source\.
 
-17. Sunline Engine 5.0: Tequila 1.0.0 (Xmarc / recompdev and its contributors, https://github.com/recompdev/tequila, commit
-    8b1d359), GPL-3.0-or-later, built from its source with our patch (patches\sunline-engine-5.patch):
+17. Sunline Engine 5.0: Tequila 1.1.0 (Xmarc / recompdev and its contributors, https://github.com/recompdev/tequila, commit
+    156812b), GPL-3.0-or-later, built from its source with our patch (patches\sunline-engine-5.patch):
     Vodka2\target\release\tequila.exe and shader-replace5\. Its licence is Vodka2\LICENSE-5.0, and the people and projects its
     parts come from (Vodka, Hustler, Darner, LarpSandwich and others) are in Vodka2\ATTRIBUTION-5.0.md. Inside it: Microsoft's
     D3D12Core.dll (item 1), IBM Plex Sans Arabic (item 14, whole letters for the F9 and F10 panels) and the fonts and other

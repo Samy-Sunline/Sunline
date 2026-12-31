@@ -2014,3 +2014,47 @@ VRAM nearly full ({} / {} GB Windows budget on {} GB card)	ذاكرة الكرت
 Low virtual memory ({} GB RAM + page file left)	الذاكرة الافتراضية قليلة (بقي {} GB)
 GPU shared memory nearly full ({} / {} GB)	ذاكرة الكرت المشتركة شبه ممتلئة ({} / {} GB)
 F11 to dismiss	F11 للإخفاء
+Any progress you haven't saved will be lost.	ستفقد كل تقدم لم تحفظه.
+Exit game?	الخروج من اللعبة؟
+Last autosave: {} ({})	آخر حفظ تلقائي: {} ({})
+Last autosave: unavailable	آخر حفظ تلقائي: غير متاح
+just now	الآن
+{} min ago	قبل {} د
+{} hr ago	قبل {} س
+{} d ago	قبل {} ي
+Applies immediately and saves to bindings.ini. Hotkeys: [/] sens., and those at the end of this list.	يطبق فورا ويحفظ في bindings.ini. المفاتيح: [ ] للحساسية، وبقيتها في آخر هذه القائمة.
+Camera views, draw distance, and world density.	كاميرا اللاعب ومسافة الرسم وكثافة العالم.
+Third-person FOV	مجال رؤية الكاميرا من خلف اللاعب
+Horizontal view at 16:9, on foot and in vehicles. 84 is about the game's own. Zoom still works.	عرض الرؤية بالدرجات، على القدمين وفي المركبات. نحو 84 كما في اللعبة، والتقريب يعمل كعادته.
+Choose D, E or F. Auto uses D to avoid road and tail-light ghosting.	اختر D أو E أو F. التلقائي يستخدم D ليمنع آثار الأضواء على الطريق.
+DLSS 5 model: Auto (the DLL's choice), A (first model), B (newer, faster) or 3. A missing preset falls back to the DLL default. Reloads the model.	نموذج DLSS 5: تلقائي، أو A الأول، أو B الأحدث والأسرع، أو 3. غير المتوفر يرجع إلى إعداد الملف. يعيد تحميل النموذج.
+Select Vanilla, Vanilla+, PhotopicDRT, PsychoV-37 or SDR inside HDR. Vanilla is the default.	اختر طريقة تحويل الألوان في HDR. الأصل كما في اللعبة.
+Cutscenes only	في المشاهد فقط
+Off: no blur of what is nearer or farther than the focus. Shaders are translated again, once. Cutscenes only: blur while a cutscene plays, none while you play.	الإيقاف يزيل ضبابية القريب والبعيد. و«في المشاهد فقط» يبقيها في المشاهد ويزيلها أثناء اللعب. تجهز الشيدرز مرة أخرى.
+Keeps light reflected from walls and floors steady, so soft spots and dots do not flash with DLSS or while the camera turns. Turn it off if light or shade trails behind vehicles.	يثبت الضوء المرتد عن الجدران والأرض فلا تومض النقاط مع DLSS أو حركة الكاميرا. أوقفه إذا ترك الضوء أو الظل أثرا خلف المركبات.
+Idle saver	توفير الطاقة
+IDLE SAVER	توفير الطاقة
+Idle power saver ({} FPS) - ends when you touch something	توفير الطاقة أثناء التوقف ({} إطارات)، وينتهي عند أول حركة
+{} FPS on purpose	{} إطارات عن قصد
+ends when you touch something	ينتهي عند أول حركة
+Press {} to turn it on again.	اضغط {} لتشغيله من جديد.
+the key	المفتاح
+Neural Rendering (Hotkey)	DLSS 5 (مفتاح)
+Turns DLSS 5 Neural Rendering on or off while you play. Delete frees the key.	يشغل DLSS 5 ويوقفه أثناء اللعب. زر Delete يلغي المفتاح.
+Keyboard Driving (Hotkey)	القيادة بلوحة المفاتيح (مفتاح)
+Switches keys between driving and on-foot actions. Delete frees the key.	يبدل المفاتيح بين القيادة والمشي. زر Delete يلغي المفتاح.
+Release Mouse (Hotkey)	تحرير الماوس (مفتاح)
+Releases the mouse from the game's window and takes it back. Delete frees the key.	يخرج الماوس من نافذة اللعبة ويعيده. زر Delete يلغي المفتاح.
+First Person (Hotkey)	الشخص الأول (مفتاح)
+Changes between first and third person. Delete frees the key.	يبدل بين الشخص الأول والكاميرا الخلفية. زر Delete يلغي المفتاح.
+Vehicle Auto-Center (Hotkey)	توسيط كاميرا المركبة (مفتاح)
+Goes through the vehicle camera's auto-center modes. Delete frees the key.	يمر على أوضاع توسيط كاميرا المركبة. زر Delete يلغي المفتاح.
+Vehicle camera auto-center: {}	توسيط كاميرا المركبة: {}
+Keyboard driving off: keys act as on foot	القيادة بلوحة المفاتيح متوقفة: المفاتيح كما في المشي
+Keyboard driving on	القيادة بلوحة المفاتيح مفعلة
+a game control has this key	هذا المفتاح مستخدم في اللعبة
+this needs a key of the keyboard, not Alt or F10	اختر مفتاحا من لوحة المفاتيح، غير Alt وF10
+custom ({}%)	مخصص ({}%)
+default (launcher)	الأصل (Sunline)
+Yes	نعم
+No	لا

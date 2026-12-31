@@ -15,8 +15,12 @@ pub static ENGINE5_ITEMS: LazyLock<Vec<Item>> = LazyLock::new(|| {
         if item.key == "neural_rendering_scale" {
             all.extend(NEW.iter().filter(|n| n.section == 8).copied());
         }
+        // The two cameras' angles together.
+        if item.key == "first_person_fov" {
+            all.extend(NEW.iter().filter(|n| n.key == "third_person_fov").copied());
+        }
     }
-    all.extend(NEW.iter().filter(|n| n.section != 8).copied());
+    all.extend(NEW.iter().filter(|n| n.section != 8 && n.key != "third_person_fov").copied());
     all
 });
 
@@ -89,8 +93,8 @@ const NEW: &[Item] = &[
         desc_en: "How much DLSS 5 lightens and darkens parts of the picture. Applies at once.", desc_ar: "مقدار ما يفتّحه DLSS 5 ويغمّقه من أجزاء الصورة. يُطبَّق فورًا.",
         values: &[("default", "0%", "0%"), ("5%", "5%", "5%"), ("10%", "10%", "10%"), ("15%", "15%", "15%"), ("20%", "20%", "20%"), ("25%", "25%", "25%"), ("30%", "30%", "30%"), ("35%", "35%", "35%"), ("40%", "40%", "40%"), ("45%", "45%", "45%"), ("50%", "50%", "50%"), ("55%", "55%", "55%"), ("60%", "60%", "60%"), ("65%", "65%", "65%"), ("70%", "70%", "70%"), ("75%", "75%", "75%"), ("80%", "80%", "80%"), ("85%", "85%", "85%"), ("90%", "90%", "90%"), ("95%", "95%", "95%"), ("100%", "100%", "100%")] },
     Item { key: "nr_preset", section: 8, en: "Model", ar: "النموذج",
-        desc_en: "Which of the DLSS 5 models works. Loads the model again.", desc_ar: "أي نماذج DLSS 5 يعمل. يُحمَّل النموذج من جديد.",
-        values: &[("default", "Original", "الأصلي"), ("1", "1", "1"), ("2", "2", "2"), ("3", "3", "3")] },
+        desc_en: "Which of the DLSS 5 models works. One the file does not have goes back to Auto. Loads the model again.", desc_ar: "أي نماذج DLSS 5 يعمل. إن لم يكن النموذج في الملف يعود إلى التلقائي. يُحمَّل النموذج من جديد.",
+        values: &[("default", "Auto", "تلقائي"), ("1", "A (first)", "A (الأول)"), ("2", "B (newer, faster)", "B (أحدث وأسرع)"), ("3", "3", "3")] },
     Item { key: "beer_rr", section: 4, en: "Max ray tracing", ar: "أقصى تتبع للأشعة",
         desc_en: "Sharper reflections on water, wet roads, glass and cars. Needs an RTX card, DLSS and Ray Reconstruction. Applies at the next start.", desc_ar: "انعكاسات أوضح على الماء والطرق المبتلة والزجاج والسيارات. يحتاج كرت RTX وDLSS وRay Reconstruction. يُطبَّق في التشغيل التالي.",
         values: &[("default", "Off", "إيقاف"), ("on", "On", "تشغيل")] },
@@ -103,6 +107,9 @@ const NEW: &[Item] = &[
     Item { key: "hud_placement", section: 0, en: "HUD on wide screens", ar: "مكان الواجهة في الشاشات العريضة",
         desc_en: "On a picture wider than 16:9: the HUD and the menus in the middle, or at the screen's edges. Applies at the next start.", desc_ar: "في الصورة الأعرض من 16:9: الواجهة والقوائم في الوسط أو عند حواف الشاشة. يُطبَّق في التشغيل التالي.",
         values: &[("default", "In the middle", "في الوسط"), ("screen edges", "At the screen's edges", "عند حواف الشاشة")] },
+    Item { key: "third_person_fov", section: 0, en: "Third-person FOV", ar: "زاوية الكاميرا من خلف اللاعب (FOV)",
+        desc_en: "How wide the camera behind the player sees, on foot and in vehicles. The game's own is about 84. Leave it at Original with the Third-person FOV mod on. Applies at once.", desc_ar: "اتساع الكاميرا من خلف اللاعب، على القدمين وفي المركبات. زاوية اللعبة نحو 84. اتركه على «الأصلي» إذا شغّلت مود «اتساع الكاميرا». يُطبَّق فورًا.",
+        values: &[("default", "Original", "الأصلي"), ("70", "70°", "70°"), ("71", "71°", "71°"), ("72", "72°", "72°"), ("73", "73°", "73°"), ("74", "74°", "74°"), ("75", "75°", "75°"), ("76", "76°", "76°"), ("77", "77°", "77°"), ("78", "78°", "78°"), ("79", "79°", "79°"), ("80", "80°", "80°"), ("81", "81°", "81°"), ("82", "82°", "82°"), ("83", "83°", "83°"), ("84", "84°", "84°"), ("85", "85°", "85°"), ("86", "86°", "86°"), ("87", "87°", "87°"), ("88", "88°", "88°"), ("89", "89°", "89°"), ("90", "90°", "90°"), ("91", "91°", "91°"), ("92", "92°", "92°"), ("93", "93°", "93°"), ("94", "94°", "94°"), ("95", "95°", "95°"), ("96", "96°", "96°"), ("97", "97°", "97°"), ("98", "98°", "98°"), ("99", "99°", "99°"), ("100", "100°", "100°"), ("101", "101°", "101°"), ("102", "102°", "102°"), ("103", "103°", "103°"), ("104", "104°", "104°"), ("105", "105°", "105°"), ("106", "106°", "106°"), ("107", "107°", "107°"), ("108", "108°", "108°"), ("109", "109°", "109°"), ("110", "110°", "110°"), ("111", "111°", "111°"), ("112", "112°", "112°"), ("113", "113°", "113°"), ("114", "114°", "114°"), ("115", "115°", "115°"), ("116", "116°", "116°"), ("117", "117°", "117°"), ("118", "118°", "118°"), ("119", "119°", "119°"), ("120", "120°", "120°")] },
     Item { key: "panel_opacity", section: 10, en: "F9 panel opacity", ar: "عتامة لوحة F9",
         desc_en: "Lower shows more of the game behind the F9 panel. Applies at once.", desc_ar: "الأقل يُظهر اللعبة أكثر خلف لوحة F9. يُطبَّق فورًا.",
         values: &[("default", "80%", "80%"), ("30%", "30%", "30%"), ("50%", "50%", "50%"), ("65%", "65%", "65%"), ("90%", "90%", "90%"), ("100%", "100%", "100%")] },
