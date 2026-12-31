@@ -5419,10 +5419,10 @@ index 0000000..c35c4c6
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/crates/larp-gpu/src/overlay/lang.rs b/crates/larp-gpu/src/overlay/lang.rs
 new file mode 100644
-index 0000000..5c2b82c
+index 0000000..9cc76d0
 --- /dev/null
 +++ b/crates/larp-gpu/src/overlay/lang.rs
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,202 @@
 +//! The overlays in Arabic (Sunline): each English text looked up in the table Sunline hands over at the
 +//! game's start (`SUNLINE_OVERLAY_AR`, a file of `English<tab>Arabic` lines, `{}` standing for a part that
 +//! changes), and the panels mirrored ([`super::canvas::Canvas::mirrored`]). Windows joins the letters
@@ -5450,6 +5450,18 @@ index 0000000..5c2b82c
 +            Some(parse(&std::fs::read_to_string(path).ok()?)).filter(|t| !t.whole.is_empty())
 +        })
 +        .as_ref()
++}
++
++thread_local! {
++    static AS_IS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// Draws texts that are the same in both languages: none is looked up.
++pub fn as_is<T>(draw: impl FnOnce() -> T) -> T {
++    let before = AS_IS.replace(true);
++    let drawn = draw();
++    AS_IS.set(before);
++    drawn
 +}
 +
 +/// Whether the panels are in Arabic, right to left.
@@ -5551,7 +5563,7 @@ index 0000000..5c2b82c
 +
 +/// `text` as it is shown: itself, or in Arabic. Showing it again changes nothing.
 +pub fn show(text: &str) -> Cow<'_, str> {
-+    let Some(table) = table() else { return Cow::Borrowed(text) };
++    let Some(table) = table().filter(|_| !AS_IS.get()) else { return Cow::Borrowed(text) };
 +    thread_local! {
 +        static SAID: RefCell<HashMap<String, Option<String>>> = RefCell::default();
 +    }
@@ -5614,10 +5626,140 @@ index 0000000..5c2b82c
 +    }
 +}
 diff --git a/crates/larp-gpu/src/overlay/minibar.rs b/crates/larp-gpu/src/overlay/minibar.rs
-index 2bb2eda..2b4db72 100644
+index 2bb2eda..831950b 100644
 --- a/crates/larp-gpu/src/overlay/minibar.rs
 +++ b/crates/larp-gpu/src/overlay/minibar.rs
-@@ -256,7 +256,7 @@ fn paint(items: &[Item], row: &PillRow<'_>, [w, h]: [f32; 2], s: f32, theme: &Gl
+@@ -39,7 +39,7 @@ fn set_off(name: &str) -> bool {
+ /// Whether F9's first size is this bar (else the small card).
+ pub(super) fn wanted() -> bool {
+     static WANTED: OnceLock<bool> = OnceLock::new();
+-    *WANTED.get_or_init(|| !set_off("LARP_PERF_MINI"))
++    *WANTED.get_or_init(|| line_on() || !set_off("LARP_PERF_MINI"))
+ }
+ 
+ fn detail() -> bool {
+@@ -107,9 +107,109 @@ pub(super) struct Key {
+ }
+ 
+ pub(super) fn key(snap: &PerfSnapshot) -> Key {
++    if line_on() {
++        return Key { items: line_items(snap, line()), pills: Pills::new(), opacity: super::panel_opacity().to_bits(), shown: crate::host::shown_dpi() };
++    }
+     Key { items: items(snap, detail()), pills: feature_pills(snap), opacity: super::panel_opacity().to_bits(), shown: crate::host::shown_dpi() }
+ }
+ 
++/// Sunline: one small line in the upper left corner in place of F9's three panels. `SUNLINE_LINE=fps,fg,vram,ram,cpu,gpu`: what
++/// it shows, always in this order and in Latin letters. F9 turns it on and off.
++const LINE_PARTS: [(&str, &str); 6] = [("fps", "FPS"), ("fg", "FG"), ("vram", "V"), ("ram", "R"), ("cpu", "CPU"), ("gpu", "GPU")];
++
++fn line_parts(said: &str) -> Vec<usize> {
++    let asked = |name: &str| said.split(',').any(|s| s.trim().eq_ignore_ascii_case(name));
++    (0..LINE_PARTS.len()).filter(|&i| asked(LINE_PARTS[i].0)).collect()
++}
++
++fn line() -> &'static [usize] {
++    static LINE: OnceLock<Vec<usize>> = OnceLock::new();
++    LINE.get_or_init(|| line_parts(&std::env::var("SUNLINE_LINE").unwrap_or_default()))
++}
++
++/// Whether F9 shows Sunline's line, and nothing larger.
++pub(super) fn line_on() -> bool {
++    !line().is_empty()
++}
++
++/// The line's figures: the game's own frames each second, those that reach the screen with the generated ones, the memory the game has of the card and of the PC, and how busy the
++/// whole processor and the card are. What is not known yet keeps its place;
++/// without frame generation FG has none beside others.
++fn line_items(snap: &PerfSnapshot, parts: &[usize]) -> Items {
++    let known = |v: Option<f32>| v.filter(|v| v.is_finite() && *v > 0.0);
++    let percent = |v: Option<f32>| v.filter(|v| v.is_finite()).map(|v| draw_text!("{:.0}%", v.clamp(0.0, 100.0)));
++    let gb = |v: f64| draw_text!("{v:.1}G");
++    let full = snap.limiter.as_ref().filter(|l| l.is_memory).map(|l| l.tag);
++    parts
++        .iter()
++        .filter(|&&i| i != 1 || parts.len() == 1 || known(snap.fg_shown_fps).is_some())
++        .map(|&i| {
++            let (value, least) = match i {
++                0 | 1 => (known(if i == 0 { snap.fps } else { snap.fg_shown_fps }).map(|v| draw_text!("{:.0}", v.min(9999.0))), "00"),
++                2 => (snap.vram.as_ref().filter(|v| v.used_bytes > 0).map(|v| gb(v.used_bytes as f64 / f64::from(1u32 << 30))), "0.0G"),
++                3 => (known(snap.ram_used_gb).map(|v| gb(f64::from(v))), "0.0G"),
++                4 => (percent(snap.cpu_pc_pct).or(percent(snap.cpu_game_pct)), "00%"),
++                _ => (percent(snap.gpu_busy_pct), "00%"),
++            };
++            let red = (i == 2 && full == Some("VRAM FULL")) || (i == 3 && full == Some("LOW MEMORY"));
++            Item { label: LINE_PARTS[i].1, value: value.unwrap_or_else(|| draw_text!("--")), least, tone: if red { Tone::Danger } else { Tone::Plain }, spare: 0 }
++        })
++        .collect()
++}
++
++/// A figure and its unit, which is smaller.
++fn figure(value: &str) -> (&str, &str) {
++    value.split_at(value.trim_end_matches(['G', '%']).len())
++}
++
++/// The line in Sunline's colours: the evening's dusk under it, its sunset along the edge, flush in the corner.
++fn paint_line(items: &[Item], s: f32) -> Canvas {
++    super::lang::as_is(|| paint_plain(items, s))
++}
++
++fn paint_plain(items: &[Item], s: f32) -> Canvas {
++    const HIGH: f32 = 21.0;
++    type Ink = (FontStyle, f32, [u8; 4]);
++    const LABEL: Ink = (FontStyle::UiBold, 9.5, [255, 190, 160, 255]);
++    const VALUE: Ink = (FontStyle::Numeric, 12.5, [255, 250, 246, 255]);
++    const UNIT: Ink = (FontStyle::UiSemi, 9.0, [214, 190, 214, 255]);
++    let wide = |(style, size, _): Ink, text: &str| wide(style, size * s, text);
++    let whole = |value: &str| {
++        let (n, unit) = figure(value);
++        wide(VALUE, n) + if unit.is_empty() { 0.0 } else { s + wide(UNIT, unit) }
++    };
++    let widths: Vec<[f32; 2]> = items.iter().map(|i| [wide(LABEL, i.label) + 3.0 * s, whole(&i.value).max(whole(i.least))].map(f32::ceil)).collect();
++    let gap = 11.0 * s;
++    let w = (7.0 * s + widths.iter().flatten().sum::<f32>() + widths.len().saturating_sub(1) as f32 * gap + 10.0 * s).ceil();
++    let h = (HIGH * s).round();
++    // (It is not turned round in Arabic.)
++    let mut c = Canvas::new(w as u32, h as u32).mirrored();
++    let covers = (super::panel_opacity() * 1.05 * 255.0).round().clamp(0.0, 255.0) as u8;
++    let r = 8.0 * s;
++    // Only its free corner is round.
++    let shape = Rect::new(-r, -r, w + r, h + r);
++    c.fill_rounded_rect_grad_h(shape, r, [30, 17, 50, covers], [62, 24, 60, covers]);
++    let edge = (1.5 * s).round().max(1.0);
++    c.push_clip(Rect::new(0.0, h - edge, w, edge));
++    c.fill_rounded_rect_stops_h(shape, r, &[(0.0, [255, 207, 154, 255]), (0.5, [255, 142, 137, 255]), (1.0, [196, 88, 138, 255])]);
++    c.pop_clip();
++    let mut x = 7.0 * s;
++    for (item, [label, value]) in items.iter().zip(widths) {
++        let mut put = |x: f32, (style, size, colour): Ink, text: &str| {
++            let y = ((h - edge - Canvas::measure_text(style, size * s, text).1) * 0.5).round();
++            c.draw_text(x.round() + 1.0, y + 1.0, style, size * s, HALO, TextAlign::Left, text);
++            c.draw_text(x.round(), y, style, size * s, colour, TextAlign::Left, text);
++        };
++        put(x, LABEL, item.label);
++        x += label;
++        let (n, unit) = figure(&item.value);
++        put(x, if item.tone == Tone::Danger { (VALUE.0, VALUE.1, DANGER) } else { VALUE }, n);
++        put(x + wide(VALUE, n) + s, UNIT, unit);
++        x += value + gap;
++    }
++    c
++}
++
+ /// What it says. A sensor this PC does not have has no place in it; the frame rate always has.
+ fn items(snap: &PerfSnapshot, detail: bool) -> Items {
+     let positive = |v: Option<f32>| v.filter(|v| v.is_finite() && *v > 0.0);
+@@ -193,6 +293,10 @@ pub(super) fn render(
+     percent: u32,
+     theme: &GlassTheme,
+ ) -> Option<(Canvas, u32)> {
++    if line_on() {
++        let (scale, _) = compute_scale(400.0, HEIGHT, out_w, out_h, dpi, client_height, percent)?;
++        return Some((paint_line(&line_items(snap, line()), scale), 0));
++    }
+     let mut items = items(snap, detail());
+     let mut pills = feature_pills(snap);
+     let scale = loop {
+@@ -256,7 +360,7 @@ fn paint(items: &[Item], row: &PillRow<'_>, [w, h]: [f32; 2], s: f32, theme: &Gl
          // (The strip's ground is dark under every theme.)
          draw_pills(&mut c, x, h * 0.5, s, row, false, VALUE);
      }
@@ -5626,11 +5768,96 @@ index 2bb2eda..2b4db72 100644
  }
  
  #[cfg(test)]
+@@ -287,6 +391,57 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn sunlines_line_says_what_is_asked_for_in_its_own_order() {
++        assert_eq!(line_parts("gpu, FPS,nothing"), [0, 5]);
++        assert!(line_parts("").is_empty() && line_parts("off").is_empty());
++        let said = |snap: &PerfSnapshot, parts: &str| line_items(snap, &line_parts(parts)).iter().map(|i| format!("{} {}", i.label, &*i.value)).collect::<Vec<_>>().join(" ");
++        assert_eq!(said(&snapshot(), "fps,fg,vram,ram,cpu,gpu"), "FPS 60 FG 118 V 8.4G R 9.4G CPU 55% GPU 97%");
++        assert_eq!(said(&PerfSnapshot { fg_shown_fps: None, ..snapshot() }, "cpu,fg,fps"), "FPS 60 CPU 55%");
++        assert_eq!(said(&PerfSnapshot { fg_shown_fps: None, ..snapshot() }, "fg"), "FG --");
++        // What is not known keeps its place.
++        assert_eq!(said(&PerfSnapshot::default(), "fps,vram,gpu"), "FPS -- V -- GPU --");
++        assert_eq!([figure("8.4G"), figure("97%"), figure("118"), figure("--")], [("8.4", "G"), ("97", "%"), ("118", ""), ("--", "")]);
++    }
++
++    /// With `SUNLINE_LINE` set: F9 is the line or nothing, whatever was asked for.
++    #[test]
++    fn f9_is_sunlines_line_or_nothing() {
++        use super::super::perf::{self, Size};
++        if !line_on() {
++            return;
++        }
++        assert_eq!([0, 1, 2, 3].map(Size::of), [Size::Off, Size::Mini, Size::Off, Size::Mini]);
++        for size in [Size::Full, Size::Off, Size::Simple, Size::Mini, Size::Off] {
++            perf::set_size(size);
++            assert_eq!(perf::size(), if size == Size::Off { Size::Off } else { Size::Mini });
++        }
++    }
++
++    /// With `SUNLINE_LINE_PICTURE=<file>` the line over a bright and a dark picture, at three sizes.
++    #[test]
++    fn sunlines_line_is_small_and_flush_in_the_corner() {
++        let all = line_items(&snapshot(), &line_parts("fps,fg,vram,ram,cpu,gpu"));
++        let line = paint_line(&all, 1.0);
++        assert!(line.height == 21 && (230..380).contains(&line.width), "{}x{}", line.width, line.height);
++        let at = |x: u32, y: u32| line.pixels[(y * line.width + x) as usize][3];
++        assert!(at(0, 0) > 100 && at(line.width - 1, 0) > 100 && at(0, line.height - 1) > 100 && at(line.width - 1, line.height - 1) < 60);
++        let Some(path) = std::env::var_os("SUNLINE_LINE_PICTURE").filter(|p| !p.is_empty()) else { return };
++        let mut scene = Canvas::new(900, 300);
++        scene.fill_rounded_rect(Rect::new(0.0, 0.0, 450.0, 300.0), 0.0, [198, 224, 246, 255]);
++        scene.fill_rounded_rect(Rect::new(450.0, 0.0, 450.0, 300.0), 0.0, [26, 30, 34, 255]);
++        let some = line_items(&snapshot(), &line_parts("fps,fg"));
++        for x in [0, 450] {
++            let mut y = 0;
++            for (items, s) in [(&all, 1.0), (&all, 1.25), (&all, 1.5), (&some, 1.0)] {
++                let line = paint_line(items, s);
++                line.composite_onto(&mut scene, x, y);
++                y += line.height as i32 + 24;
++            }
++        }
++        std::fs::write(path, super::super::tequila_perf::tests::encode_png_rgb(900, 300, &scene.composite_over_rgb([0; 3]))).unwrap();
++    }
++
+     fn said(snap: &PerfSnapshot, detail: bool) -> String {
+         items(snap, detail).iter().map(|i| format!("{} {}", i.label, &*i.value).trim().to_owned()).collect::<Vec<_>>().join(" | ")
+     }
 diff --git a/crates/larp-gpu/src/overlay/perf.rs b/crates/larp-gpu/src/overlay/perf.rs
-index 54da3a9..efc9113 100644
+index 54da3a9..c735c11 100644
 --- a/crates/larp-gpu/src/overlay/perf.rs
 +++ b/crates/larp-gpu/src/overlay/perf.rs
-@@ -1387,7 +1387,7 @@ mod sampler {
+@@ -37,6 +37,10 @@ pub enum Size {
+ 
+ impl Size {
+     pub fn of(n: u32) -> Size {
++        // Sunline: its line, or nothing.
++        if super::minibar::line_on() {
++            return if n % 2 == 1 { Size::Mini } else { Size::Off };
++        }
+         if super::minibar::wanted() && !super::legacy_menu_forced() {
+             match n % 4 {
+                 1 => Size::Mini,
+@@ -74,6 +78,7 @@ fn start() -> u32 {
+     let has_mini = super::minibar::wanted() && !super::legacy_menu_forced();
+     match std::env::var("LARP_PERF_OVERLAY").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+         "" | "0" | "off" => 0,
++        _ if super::minibar::line_on() => 1,
+         "mini" => 1,
+         "small" | "simple" => if has_mini { 2 } else { 1 },
+         _ => if has_mini { 3 } else { 2 },
+@@ -87,6 +92,7 @@ pub fn size() -> Size {
+ 
+ /// Shows the panel at `size`, or hides it, as so many presses of F9 would. (Without the strip the small card stands in for it.)
+ pub fn set_size(size: Size) {
++    let size = if size != Size::Off && super::minibar::line_on() { Size::Mini } else { size };
+     let size = if size == Size::Mini && !(0..4).any(|n| Size::of(n) == size) { Size::Simple } else { size };
+     let now = toggles();
+     if let Some(presses @ 1..) = (0..4).find(|&n| Size::of(now.wrapping_add(n)) == size) {
+@@ -1387,7 +1393,7 @@ mod sampler {
                  hdr_active,
                  reflex_label,
                  console_profile,

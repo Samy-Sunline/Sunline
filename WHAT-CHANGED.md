@@ -24,6 +24,7 @@ Up to build 31, 31 December 2026. What each update brings to the player is in [R
 | تفريغ الرام | عند انخفاض الرام يعيد إلى ويندوز ما لا تستخدمه اللعبة، بالتدريج ودون حذف محتواه. له مفتاح إيقاف | `sunline_ram.rs` |
 | زر F7 | يُترك لقائمة الإنجازات وهي مفعّلة، فلا يقلب منظور الشخصية معها | `gameinput.rs` |
 | الشكل والاسم | شعار Sunline وأيقونته واسم المحرك في كل قوائمه ورسائله | `tequila_ui.rs` ‏`exe_icon.rs` |
+| سطر الأداء | F9 سطر صغير بألوان Sunline في أعلى يسار الشاشة، يختار اللاعب أرقامه. واللوحة الأصلية تعود من Sunline | `overlay/minibar.rs` ‏`overlay/perf.rs` |
 
 ويشغّله Sunline كما يشغّل 4.0: طابور الحسابات الثاني متوقف، والدقة تُرسل عند التشغيل، وMFG Unlocker يعمل عند الحاجة، وإصلاح البحر لكروت AMD. ويُختار Native بمفتاحه، وإن تعذّر تشغيله أكمل المحرك بالطريقة العادية وحده.
 
@@ -45,7 +46,7 @@ Up to build 31, 31 December 2026. What each update brings to the player is in [R
 
 ## 1. المحرك السابق: Sunline Engine 4.0
 
-يُبنى المحرك من مصدره المفتوح، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine.patch](patches/sunline-engine.patch) (الإصدار v3b، ‏34 ملفًا).
+يُبنى المحرك من مصدره المفتوح، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine.patch](patches/sunline-engine.patch) (الإصدار v3b، ‏42 ملفًا).
 
 ### تعديلاتنا على المحرك
 
@@ -58,6 +59,7 @@ Up to build 31, 31 December 2026. What each update brings to the player is in [R
 | تفريغ الرام | عند انخفاض الرام يعيد إلى ويندوز ما لا تستخدمه اللعبة، بالتدريج ودون حذف محتواه. له مفتاح إيقاف | `ramtrim.rs` |
 | رسائل أوضح | رسائل الأخطاء تذكر Sunline وما على اللاعب فعله | `host.rs` ‏`shader_replace.rs` |
 | الشكل | شعار Sunline وألوانه في كل قوائم المحرك | `widgets.rs` ‏`layout.rs` |
+| سطر الأداء | F9 سطر صغير بألوان Sunline في أعلى يسار الشاشة، يختار اللاعب أرقامه. واللوحة الأصلية تعود من Sunline | `larp-overlay/line.rs` |
 | Native بالعربية | نافذة تجهيز الشيدرز وقوائم Native باسم Sunline وبالعربية، ويقبل اللعبة المعرّبة | `waiting.rs` ‏`panels/mod.rs` ‏`game/main.rs` |
 
 ### كيف يشغّله Sunline
@@ -205,6 +207,7 @@ New in build 31. It is built from its open source (release 1.1.0 of its makers),
 | RAM drain | When RAM runs low, what the game does not use goes back to Windows, a little at a time. It has an off switch | `sunline_ram.rs` |
 | The F7 key | Left to the achievements menu while that mod is on, so it does not turn first person on as well | `gameinput.rs` |
 | Name and look | Sunline's logo, its icon and the engine's name in all its panels and messages | `tequila_ui.rs` `exe_icon.rs` |
+| The performance line | F9 is one small line in Sunline's colours in the top left corner, with the figures the player chose. The original panel comes back from Sunline | `overlay/minibar.rs` `overlay/perf.rs` |
 
 Sunline starts it as it starts 4.0: the second compute queue off, the resolution given at the start, MFG Unlocker when it is needed, and the sea fix on AMD cards. Native has its switch, and where it cannot start the engine goes on the usual way by itself.
 
@@ -226,7 +229,7 @@ Fixes of the engine's makers, and the numbers are from their PCs.
 
 ## 1. The engine before it: Sunline Engine 4.0
 
-The engine is built from its open source with our changes in one file: [sunline-engine.patch](patches/sunline-engine.patch) (version v3b, 34 files).
+The engine is built from its open source with our changes in one file: [sunline-engine.patch](patches/sunline-engine.patch) (version v3b, 42 files).
 
 ### Our changes to the engine
 
@@ -239,6 +242,7 @@ The engine is built from its open source with our changes in one file: [sunline-
 | RAM drain | When RAM runs low, what the game does not use goes back to Windows, a little at a time and with nothing lost. It has an off switch | `ramtrim.rs` |
 | Clearer messages | Error messages name Sunline and say what to do | `host.rs` `shader_replace.rs` |
 | The look | Sunline's mark and colours in every engine menu | `widgets.rs` `layout.rs` |
+| The performance line | F9 is one small line in Sunline's colours in the top left corner, with the figures the player chose. The original panel comes back from Sunline | `larp-overlay/line.rs` |
 | Native in Arabic | Native's shader window and its menus under Sunline's name and in Arabic, and it takes the translated game | `waiting.rs` `panels/mod.rs` `game/main.rs` |
 
 ### How Sunline starts it

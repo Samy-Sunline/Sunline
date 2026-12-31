@@ -95,10 +95,12 @@ const WEIGHS: [(&str, &str, &str); 9] = [
 type Own = (&'static str, usize, (&'static str, &'static str), (&'static str, &'static str));
 
 /// Sunline's own options among the engine's: the section, the name and the text of each.
-const OWN: [Own; 9] = [
+const OWN: [Own; 11] = [
     ("ray_tracing", 0, ("Ray tracing (RT)", "تتبع الأشعة (RT)"), ("More lifelike light, shadows and reflections, at fewer frames.", "إضاءة وظلال وانعكاسات أقرب للواقع، لكن بإطارات أقل.")),
     ("amd_water", 0, ("Sea fix (AMD)", "إصلاح البحر (AMD)"), ("Removes the black squares in the sea on AMD cards. The shaders are built again once.", "يزيل المربعات السوداء من البحر على كروت AMD. تُبنى الشيدرز من جديد مرة واحدة.")),
     ("vsync", 1, ("VSync", "المزامنة الرأسية (VSync)"), ("Shows whole frames in step with the screen: no tearing, a little more input delay.", "تعرض الإطارات كاملة مع تحديث الشاشة: بلا تقطّع في الصورة، مع تأخير بسيط في الاستجابة.")),
+    (F9_LOOK, 11, ("F9 panel", "لوحة F9"), ("Sunline's line is one small line in the top left corner that does not cover the picture. Original is the engine's own panels. Applies at the next start.", "سطر Sunline سطر صغير في أعلى يسار الشاشة لا يغطي الصورة. الأصلية هي لوحات المحرك نفسه. يُطبَّق في التشغيل التالي.")),
+    (LINE_SHOWS, 11, ("What the line shows", "ما يظهر في السطر"), ("Press one to show or hide it; at least one stays. FG shows while frame generation is on. Applies at the next start.", "اضغط أيًا منها لإظهاره أو إخفائه، ويبقى واحد على الأقل. يظهر FG عند تشغيل توليد الإطارات. يُطبَّق في التشغيل التالي.")),
     ("f9_start", 11, ("Performance panel (F9) from the start", "لوحة الأداء (F9) من البداية"), ("The panel shows without pressing F9.", "تظهر اللوحة دون الضغط على F9.")),
     ("overlay_arabic", 11, ("", "قائمتا F10 وF9 بالعربية"), ("", "الإعدادات ولوحة الأداء داخل اللعبة بالعربية.")),
     (CONSOLE, 12, ("Console", "نسخة الجهاز"), ("Which Xbox the game takes itself for. Series X has more detail; Series S is lighter. Applies at the next start.", "جهاز Xbox الذي تظن اللعبة أنها تعمل عليه. Series X بتفاصيل أكثر، وSeries S أخف. يُطبَّق في التشغيل التالي.")),
@@ -106,6 +108,31 @@ const OWN: [Own; 9] = [
     ("engine", 12, ("Sunline Engine", "Sunline Engine"), ("5.0 is the main one. Both have the same saves, settings and mods, and each builds its own shaders once.", "5.0 هو الرئيسي. لهما ملفات الحفظ والإعدادات والمودات نفسها، ويبني كل منهما شيدرز خاصة به مرة واحدة.")),
     ("native", 12, ("Native (trial)", "Native (تجريبي)"), ("A newer way of drawing by the same engine. The shaders of the usual one stay as they are.", "طريقة رسم أحدث من المحرك نفسه. تبقى شيدرز الطريقة العادية كما هي.")),
 ];
+
+const F9_LOOK: &str = "f9_look";
+const LINE_SHOWS: &str = "line_shows";
+
+/// The figures of Sunline's line in the game, in its order: what the engine calls each, its label there, what it is, and
+/// one to show here.
+pub(crate) const LINE: [(&str, &str, (&str, &str), &str); 6] = [
+    ("fps", "FPS", ("The game's own frames", "الإطارات الحقيقية"), "60"),
+    ("fg", "FG", ("Frames with the generated ones", "الإطارات مع التوليد"), "118"),
+    ("vram", "V", ("The card's memory in use", "المستخدم من ذاكرة الكرت"), "8.4G"),
+    ("ram", "R", ("The PC's RAM in use", "المستخدم من الرام"), "9.4G"),
+    ("cpu", "CPU", ("How busy the processor is", "استخدام المعالج"), "55%"),
+    ("gpu", "GPU", ("How busy the card is", "استخدام الكرت"), "97%"),
+];
+
+pub(crate) fn line_all() -> String {
+    LINE.map(|i| i.0).join(",")
+}
+
+/// What the line shows after one of its figures is pressed; the last one stays.
+fn line_pressed(shows: &str, key: &str) -> String {
+    let on = |k: &str| shows.split(',').any(|s| s == k);
+    let new = LINE.iter().map(|i| i.0).filter(|k| on(k) != (*k == key)).collect::<Vec<_>>().join(",");
+    if new.is_empty() { key.to_owned() } else { new }
+}
 
 /// The section of an engine's option.
 fn section(i: &f10::Item) -> usize {
@@ -206,7 +233,7 @@ impl App {
 
     /// Keeps the choices as they were before a change of this frame, for Undo: a slider's whole move is one change.
     fn remember(&mut self, ui: &egui::Ui, before: Settings) {
-        let same = |a: &Settings, b: &Settings| a.engine_game == b.engine_game && a.game == b.game && a.rtx == b.rtx && a.vsync == b.vsync && a.preset == b.preset && a.f9_start == b.f9_start;
+        let same = |a: &Settings, b: &Settings| a.engine_game == b.engine_game && a.game == b.game && a.rtx == b.rtx && a.vsync == b.vsync && a.preset == b.preset && (a.f9_start, a.f9_line, &a.line_shows) == (b.f9_start, b.f9_line, &b.line_shows);
         if before.engine4 == self.s.engine4 && !same(&before, &self.s) && !self.view.held {
             self.view.undo = Some(Box::new(before));
             self.view.held = true;
@@ -551,7 +578,7 @@ impl App {
         let changed = self.changed(key);
         let works = self.applies(key);
         let line = if let Some(list) = list { part(l, rect, 16.0 + list.indent, rect.width() - 16.0) } else { rect };
-        let switch = self.choices(key).iter().all(|c| matches!(c.1, "On" | "Off"));
+        let switch = key != LINE_SHOWS && self.choices(key).iter().all(|c| matches!(c.1, "On" | "Off"));
         let wide = if switch { 46.0 } else if list.is_some() { 282.0_f32.min((rect.width() - 32.0) * 0.52) } else { (line.width() * 0.585).clamp(200.0, 300.0) };
         let mut words = part(l, line, 0.0, (line.width() - wide - 10.0).max(60.0));
         if list.is_some() && changed {
@@ -583,6 +610,12 @@ impl App {
     /// An option's choices, and the one pressed.
     fn choose(&mut self, ui: &mut egui::Ui, l: &str, key: &'static str, place: Rect) {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(place));
+        if key == LINE_SHOWS {
+            if let Some(k) = line_keys(&child, l, place, &self.s.line_shows) {
+                self.s.line_shows = line_pressed(&self.s.line_shows, k);
+            }
+            return;
+        }
         if let Some(v) = control(&mut child, l, key, &self.choices(key), &self.read(key), self.changed(key)) {
             self.write(key, v);
         }
@@ -630,6 +663,10 @@ impl App {
             ui.painter().text(inner.center(), Align2::CENTER_CENTER, format!("{}x{}", by.0, by.1), strong(13.0), SUNSET_BG);
             facts.push((tr(l, "Drawn at", "تُرسم بدقة"), format!("{}x{}", by.0, by.1)));
             facts.push((tr(l, "Shown at", "وتُعرض بدقة"), format!("{}x{}", full.0, full.1)));
+        } else if key == LINE_SHOWS || (key == F9_LOOK && self.s.f9_line) {
+            // The line where it is in the game: in the corner of the picture.
+            sky_band(ui, band, 0.55, false);
+            line_drawn(ui, band, &self.s.line_shows);
         } else {
             let height = self.height(group, key);
             sky_band(ui, band, height.unwrap_or(0.5), height.is_none());
@@ -688,7 +725,7 @@ impl App {
             let at = steps.iter().position(|v| v.0 == now).filter(|_| self.changed(key)).or(base)?;
             return Some(at as f32 / (steps.len() - 1) as f32);
         }
-        if values.iter().all(|c| matches!(c.1, "On" | "Off")) {
+        if key != LINE_SHOWS && values.iter().all(|c| matches!(c.1, "On" | "Off")) {
             return Some(if values.iter().any(|c| c.0 == now && c.1 == "On") { 1.0 } else { 0.0 });
         }
         if self.changed(key) { level(&now) } else { None }
@@ -696,7 +733,10 @@ impl App {
 
     /// When a choice works, what it weighs on, and what the original is.
     fn facts(&self, l: &str, key: &str) -> Vec<(String, String)> {
-        let mut facts = Vec::new();
+        let mut facts: Vec<(String, String)> = Vec::new();
+        if key == LINE_SHOWS {
+            facts.extend(LINE.map(|(_, label, name, _)| (label.to_owned(), tr(l, name.0, name.1))));
+        }
         let text = self.item(key).map(|i| i.desc_en).or(own(key).map(|o| o.3 .0)).unwrap_or_default().to_lowercase();
         let when = if text.contains("next start") { Some(("at the next start", "في التشغيل التالي")) } else if text.contains("pause while") { Some(("after a short pause", "بعد توقف قصير")) } else if text.contains("at once") { Some(("at once", "فورًا")) } else { None };
         if let Some((en, ar)) = when {
@@ -752,6 +792,7 @@ impl App {
                     let s = &mut self.s;
                     (s.game, s.engine_game, s.rtx, s.vsync, s.f9_start) = (b.game, b.engine_game, b.rtx, b.vsync, b.f9_start);
                     (s.preset, s.preset_values, s.custom) = (b.preset, b.preset_values, b.custom);
+                    (s.f9_line, s.line_shows) = (b.f9_line, b.line_shows);
                 }
             }
         });
@@ -854,6 +895,12 @@ impl App {
             let key = keys.remove(from);
             keys.insert(to + 1, key);
         }
+        // What F9 is, before how it looks.
+        if let Some(to) = keys.iter().position(|k| matches!(*k, "panel_position" | "panel_scale")) {
+            let (f9, mut rest): (Vec<_>, Vec<_>) = keys.into_iter().partition(|k| matches!(*k, F9_LOOK | LINE_SHOWS | "f9_start"));
+            rest.splice(to..to, f9);
+            keys = rest;
+        }
         keys
     }
 
@@ -888,6 +935,9 @@ impl App {
             "scaling_mode" => !on("upscaler") && !nr,
             "frame_generator" => on("frame_generation"),
             "gamma" => !on("hdr"),
+            LINE_SHOWS => self.s.f9_line,
+            // The line stays in its corner.
+            "panel_position" => !self.s.f9_line,
             "motion_blur_limit" | "motion_blur_scale" => f10::value(chosen, "motion_blur") != "off",
             // RenoDX's HDR has rows of its own, in F10.
             k if k.starts_with("hdr_") => f10::value(chosen, "hdr") == "on",
@@ -902,6 +952,7 @@ impl App {
     fn choices(&self, key: &str) -> Vec<Choice> {
         match key {
             "engine" => return vec![("5", "5.0 NEW", "5.0 NEW"), ("4", "4.0", "4.0")],
+            F9_LOOK => return vec![("line", "Sunline line", "سطر Sunline"), ("original", "Original", "الأصلية")],
             CONSOLE => return vec![("series-s", "Series S", "Series S"), ("series-x", "Series X", "Series X")],
             MFG => return vec![("", "By itself", "تلقائي"), ("1", "On", "تشغيل"), ("0", "Off", "إيقاف")],
             _ => {}
@@ -929,6 +980,8 @@ impl App {
             "amd_water" => s.amd_water_fix,
             "f9_start" => s.f9_start,
             "overlay_arabic" => s.overlay_arabic,
+            F9_LOOK => return if s.f9_line { "line" } else { "original" }.to_owned(),
+            LINE_SHOWS => return s.line_shows.clone(),
             "engine" => return if s.engine4 { "4" } else { "5" }.to_owned(),
             CONSOLE => return s.console().to_owned(),
             MFG => return s.mfg().to_owned(),
@@ -952,6 +1005,7 @@ impl App {
             "native" => self.s.native = on,
             "amd_water" => self.s.amd_water_fix = on,
             "f9_start" => self.s.f9_start = on,
+            F9_LOOK => self.s.f9_line = v == "line",
             "overlay_arabic" => self.s.overlay_arabic = on,
             "engine" => {
                 self.adopt_f10();
@@ -1269,6 +1323,57 @@ pub(crate) fn control(ui: &mut egui::Ui, l: &str, id: &str, values: &[Choice], n
     picked
 }
 
+/// The figures of Sunline's line, each on or off by itself, in the line's own order. Returns the one pressed.
+fn line_keys(ui: &egui::Ui, l: &str, place: Rect, shows: &str) -> Option<&'static str> {
+    let rect = Rect::from_center_size(place.center(), vec2(place.width(), 30.0));
+    let gap = 6.0;
+    let wide = (rect.width() - gap * (LINE.len() - 1) as f32) / LINE.len() as f32;
+    let mut pressed = None;
+    for (i, (key, label, name, _)) in LINE.iter().enumerate() {
+        let cell = Rect::from_min_size(rect.min + vec2(i as f32 * (wide + gap), 1.0), vec2(wide, 28.0));
+        let on = shows.split(',').any(|s| s == *key);
+        let response = ui.interact(cell, Id::new((LINE_SHOWS, i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tr(l, name.0, name.1));
+        let fill = if on { EMBER } else if response.hovered() && ui.is_enabled() { Color32::from_rgb(44, 31, 62) } else { WELL };
+        ui.painter().rect(cell, 8.0, fill, Stroke::new(1.0_f32, if on { EMBER } else { EDGE }));
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, label, if on { strong(13.0) } else { plain(13.0) }, if on { Color32::from_rgb(255, 244, 238) } else { QUIET });
+        if response.clicked() {
+            pressed = Some(*key);
+        }
+    }
+    pressed
+}
+
+/// Sunline's line as the game has it, in the upper left corner of `band`: a little smaller when all of it does not fit.
+fn line_drawn(ui: &egui::Ui, band: Rect, shows: &str) {
+    let shown: Vec<_> = LINE.iter().filter(|i| shows.split(',').any(|s| s == i.0)).collect();
+    let cells = |s: f32| -> Vec<[(String, FontId, Color32, f32); 3]> {
+        shown
+            .iter()
+            .map(|(_, label, _, value)| {
+                let number = value.trim_end_matches(['G', '%']);
+                let text = |t: &str, size: f32, color: Color32| (t.to_owned(), strong(size * s), color, width(ui, t, strong(size * s)));
+                [text(label, 9.5, Color32::from_rgb(255, 190, 160)), text(number, 12.5, Color32::from_rgb(255, 250, 246)), text(&value[number.len()..], 9.0, Color32::from_rgb(214, 190, 214))]
+            })
+            .collect()
+    };
+    let long = |cells: &[[(String, FontId, Color32, f32); 3]], s: f32| 17.0 * s + cells.iter().map(|c| c.iter().map(|t| t.3).sum::<f32>() + 4.0 * s).sum::<f32>() + 11.0 * s * cells.len().saturating_sub(1) as f32;
+    let whole = long(&cells(1.0), 1.0);
+    let s = (band.width() / whole).min(1.0);
+    let cells = cells(s);
+    let rect = Rect::from_min_size(band.min, vec2(long(&cells, s).min(band.width()), 21.0 * s));
+    let round = egui::Rounding { nw: 14.0, se: 8.0 * s, ne: if rect.width() > band.width() - 14.0 { 14.0 } else { 0.0 }, sw: 0.0 };
+    ui.painter().rect_filled(rect, round, Color32::from_rgba_unmultiplied(40, 19, 54, 214));
+    sunline(ui, "en", Rect::from_min_max(pos2(rect.left(), rect.bottom() - 1.5), pos2(rect.right() - 4.0 * s, rect.bottom())));
+    let mut x = rect.left() + 7.0 * s;
+    for cell in cells {
+        for (i, (text, font, color, wide)) in cell.into_iter().enumerate() {
+            ui.painter().text(pos2(x, rect.center().y - 0.5), Align2::LEFT_CENTER, text, font, color);
+            x += wide + if i == 0 { 3.0 * s } else if i == 1 { s } else { 0.0 };
+        }
+        x += 11.0 * s;
+    }
+}
+
 /// Many numbers: a line with a mark where the original is, and the value at its far end.
 fn slider(ui: &mut egui::Ui, l: &str, id: &str, rect: Rect, steps: &[Choice], now: &str, lit: bool) -> Option<&'static str> {
     let base = steps.iter().position(|v| v.0 == "default");
@@ -1344,6 +1449,14 @@ mod tests {
     use super::*;
 
     /// Sliders go from low to high with the original's number in its place, once; that number is no change.
+    #[test]
+    fn the_line_keeps_its_order_and_one_figure_at_least() {
+        assert_eq!(line_all(), "fps,fg,vram,ram,cpu,gpu");
+        assert_eq!(line_pressed(&line_all(), "ram"), "fps,fg,vram,cpu,gpu");
+        assert_eq!(line_pressed("vram,cpu,gpu", "fps"), "fps,vram,cpu,gpu");
+        assert_eq!(line_pressed("gpu", "gpu"), "gpu");
+    }
+
     #[test]
     fn numbers_go_from_low_to_high() {
         for items in [engine_settings::ENGINE_ITEMS, &engine5_settings::ENGINE5_ITEMS] {

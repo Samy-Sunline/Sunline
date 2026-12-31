@@ -355,6 +355,10 @@ pub(crate) fn run_game(s: &Settings, progress: &Arc<Mutex<Progress>>, slot: &Arc
     if s.f9_start {
         set("LARP_PERF_OVERLAY", "simple".into());
     }
+    if s.f9_line {
+        // Our patch: F9 is one small line with these figures.
+        set("SUNLINE_LINE", s.line_shows.clone());
+    }
     for (k, v) in s.extra.split_whitespace().filter_map(|pair| pair.split_once('=')).filter(|(k, _)| k.starts_with("LARP_")) {
         set(k, v.into());
     }

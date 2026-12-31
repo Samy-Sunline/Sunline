@@ -246,6 +246,109 @@ index f3176c98..1f5b7f39 100644
  /// exit code: 0 the setting is set (now or before), 1 a step failed, 2 the
  /// write needs administrator rights, 3 nothing to do here (no NVIDIA
  /// driver settings).
+diff --git a/crates/larp-gpu/src/overlay.rs b/crates/larp-gpu/src/overlay.rs
+index bdd4a7d4..47c26d51 100644
+--- a/crates/larp-gpu/src/overlay.rs
++++ b/crates/larp-gpu/src/overlay.rs
+@@ -80,6 +80,9 @@ pub fn ask_panel_position(position: PanelPosition) {
+ }
+ 
+ pub fn panel_position() -> PanelPosition {
++    if larp_overlay::line::on() {
++        return PanelPosition::TopLeft;
++    }
+     PanelPosition::from_index(POSITION.load(Ordering::Relaxed))
+ }
+ 
+diff --git a/crates/larp-gpu/src/overlay/fit.rs b/crates/larp-gpu/src/overlay/fit.rs
+index b2f9720a..0326a821 100644
+--- a/crates/larp-gpu/src/overlay/fit.rs
++++ b/crates/larp-gpu/src/overlay/fit.rs
+@@ -54,11 +54,13 @@ pub(super) fn perf(
+         return None;
+     }
+     let unit = height as f32 / 720.0;
+-    let inset = (11.0 * unit).round() as u32;
++    // Sunline's line lies in the very corner.
++    let line = larp_overlay::line::on();
++    let inset = if line { 0 } else { (11.0 * unit).round() as u32 };
+     // Reserve the top 8% of the output before fitting F9. Keep text sizing
+     // tied to the full output, including on ultrawide displays.
+     let top = matches!(position, PanelPosition::TopLeft | PanelPosition::TopRight | PanelPosition::TopCenter);
+-    let reserved = if hud_safe_top && top { (u64::from(height) * 8).div_ceil(100) as u32 } else { 0 };
++    let reserved = if hud_safe_top && top && !line { (u64::from(height) * 8).div_ceil(100) as u32 } else { 0 };
+     let available = height.checked_sub(reserved)?;
+     let inner = available.checked_sub(2 * inset)?;
+     let requested = (HUD_SCALE * unit * percent as f32 / 100.0).max(MIN_TEXT_SCALE);
+diff --git a/crates/larp-gpu/src/overlay/perf.rs b/crates/larp-gpu/src/overlay/perf.rs
+index e0740e8f..43df27fe 100644
+--- a/crates/larp-gpu/src/overlay/perf.rs
++++ b/crates/larp-gpu/src/overlay/perf.rs
+@@ -29,6 +29,8 @@ impl Size {
+ 
+     pub fn of(n: u32) -> Size {
+         match n % 3 {
++            // Sunline: its line, or nothing. (It has figures of the full panel.)
++            1 if larp_overlay::line::on() => Size::Full,
+             1 => Size::Simple,
+             2 => Size::Full,
+             _ => Size::Off,
+@@ -205,6 +207,11 @@ fn delayed_cpu_report_requires_the_same_full_panel() {
+     assert_eq!(thread_report(2, 5, &active), None);
+ }
+ 
++/// The game's threads, for the full panel's busiest one. (Sunline's line does not say it, and they are many to ask.)
++fn panel_threads() -> Vec<ThreadTime> {
++    if larp_overlay::line::on() { Vec::new() } else { threads() }
++}
++
+ /// CPU use over the last second or more: this process's and the whole PC's,
+ /// in percent of all the PC's logical processors, and the busiest thread of
+ /// this process, in percent of one processor (near 100% that thread is what
+@@ -262,7 +269,7 @@ fn cpu_percent(toggles: u32) -> Option<Cpu> {
+         Some(before) if now.at.duration_since(before.at).as_secs_f32() >= 1.0 => {
+             let total = now.total.saturating_sub(before.total);
+             let wall = now.at.duration_since(before.at).as_secs_f64() * 1e7;
+-            let threads = threads();
++            let threads = panel_threads();
+             if total > 0 {
+                 let busy = total.saturating_sub(now.idle.saturating_sub(before.idle));
+                 let process = now.process.saturating_sub(before.process);
+@@ -283,7 +290,7 @@ fn cpu_percent(toggles: u32) -> Option<Cpu> {
+         None => {
+             last.0 = Some(now);
+             last.1 = None;
+-            last.2 = threads();
++            last.2 = panel_threads();
+         }
+     }
+     let result = last.1;
+@@ -671,6 +678,25 @@ mod sampler {
+         use crate::overlay::advisor::{Diagnosis, VramFix};
+         use larp_overlay::perf::Lows;
+ 
++        /// With `SUNLINE_LINE` set: F9 is the line in the very corner, or nothing.
++        #[test]
++        fn sunlines_line_lies_in_the_corner() {
++            use super::super::{set_size, size};
++            if !larp_overlay::line::on() {
++                return;
++            }
++            for (output, high) in [((1280, 720), 18), ((1920, 1080), 21), ((2560, 1440), 28), ((3840, 2160), 42)] {
++                let line = larp_overlay::PerfView::default().size();
++                let f = overlay::fit::perf(output, line, 100, overlay::panel_position(), true).unwrap();
++                assert_eq!((f.x, f.y, (line.height * f.scale).round() as u32), (0, 0, high), "{output:?}");
++            }
++            assert_eq!([0, 1, 2].map(Size::of), [Size::Off, Size::Full, Size::Full]);
++            for asked in [Size::Simple, Size::Off, Size::Full, Size::Off] {
++                set_size(asked);
++                assert_eq!(size() == Size::Off, asked == Size::Off);
++            }
++        }
++
+         #[test]
+         fn set_size_advances_toggles_monotonically_and_clears_when_off() {
+             const CHILD: &str = "LARP_TEST_PERF_SET_SIZE";
 diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
 index 4e188cb5..1a3dd500 100644
 --- a/crates/larp-gpu/src/pipeline.rs
@@ -2437,10 +2540,10 @@ index 368bb8dd..ad0c6873 100644
      fn corner(&self, radius: f32) -> u32 {
 diff --git a/crates/larp-overlay/src/lang.rs b/crates/larp-overlay/src/lang.rs
 new file mode 100644
-index 00000000..f43461bf
+index 00000000..7e56fe2c
 --- /dev/null
 +++ b/crates/larp-overlay/src/lang.rs
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,298 @@
 +//! The overlays in Arabic (Sunline): each English text looked up in the table Sunline hands over at the
 +//! game's start (`SUNLINE_OVERLAY_AR`, a file of `English<tab>Arabic` lines, `{}` standing for a part that
 +//! changes), its letters joined, and the panels mirrored ([`crate::Canvas`]). Without that file nothing here
@@ -2468,9 +2571,21 @@ index 00000000..f43461bf
 +        .as_ref()
 +}
 +
++thread_local! {
++    static AS_IS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// Draws what is the same in both languages: nothing is looked up or turned round.
++pub fn as_is<T>(draw: impl FnOnce() -> T) -> T {
++    let before = AS_IS.replace(true);
++    let drawn = draw();
++    AS_IS.set(before);
++    drawn
++}
++
 +/// Whether the panels are in Arabic, right to left.
 +pub fn on() -> bool {
-+    table().is_some()
++    table().is_some() && !AS_IS.get()
 +}
 +
 +fn parse(text: &str) -> Table {
@@ -2566,7 +2681,7 @@ index 00000000..f43461bf
 +/// `text` as it is shown: itself, or in Arabic with its letters joined (in reading order; [`visual`]
 +/// lays a line out). Showing it again changes nothing.
 +pub fn show(text: &str) -> Cow<'_, str> {
-+    let Some(table) = table() else { return Cow::Borrowed(text) };
++    let Some(table) = table().filter(|_| !AS_IS.get()) else { return Cow::Borrowed(text) };
 +    thread_local! {
 +        static SAID: RefCell<HashMap<String, Option<String>>> = RefCell::default();
 +    }
@@ -2728,17 +2843,227 @@ index 00000000..f43461bf
 +    }
 +}
 diff --git a/crates/larp-overlay/src/lib.rs b/crates/larp-overlay/src/lib.rs
-index 7e5607e3..50dbf0b2 100644
+index 7e5607e3..8a029e9a 100644
 --- a/crates/larp-overlay/src/lib.rs
 +++ b/crates/larp-overlay/src/lib.rs
-@@ -13,6 +13,7 @@
+@@ -13,6 +13,8 @@
  pub mod canvas;
  pub mod generation;
  pub mod geometry;
 +pub mod lang;
++pub mod line;
  pub mod notice;
  pub mod pad;
  pub mod pathtracing;
+diff --git a/crates/larp-overlay/src/line.rs b/crates/larp-overlay/src/line.rs
+new file mode 100644
+index 00000000..58ea1152
+--- /dev/null
++++ b/crates/larp-overlay/src/line.rs
+@@ -0,0 +1,203 @@
++//! Sunline: one small line in the upper left corner in place of F9's panels. `SUNLINE_LINE=fps,fg,vram,ram,cpu,gpu`: what it
++//! shows, always in this order and in Latin letters. F9 turns it on and off.
++
++use crate::canvas::{Canvas, Picture};
++use crate::geometry::{Point, Rect, Size};
++use crate::lang;
++use crate::perf::PerfView;
++use crate::text::{Face, TextStyle, baseline, measure};
++use crate::theme::Rgb;
++use std::sync::OnceLock;
++
++const PARTS: [(&str, &str); 6] = [("fps", "FPS"), ("fg", "FG"), ("vram", "V"), ("ram", "R"), ("cpu", "CPU"), ("gpu", "GPU")];
++
++const HIGH: f32 = 22.0;
++const EDGE: f32 = 1.5;
++/// Room at the picture's edge, and at the free end.
++const PAD: [f32; 2] = [7.0, 10.0];
++const GAP: f32 = 11.0;
++const LABEL: TextStyle = TextStyle::new(Face::Bold, 10.0);
++const VALUE: TextStyle = TextStyle::new(Face::SemiBold, 13.0);
++const UNIT: TextStyle = TextStyle::new(Face::SemiBold, 9.5);
++
++fn parts_of(said: &str) -> Vec<usize> {
++    let asked = |name: &str| said.split(',').any(|s| s.trim().eq_ignore_ascii_case(name));
++    (0..PARTS.len()).filter(|&i| asked(PARTS[i].0)).collect()
++}
++
++fn parts() -> &'static [usize] {
++    static LINE: OnceLock<Vec<usize>> = OnceLock::new();
++    LINE.get_or_init(|| parts_of(&std::env::var("SUNLINE_LINE").unwrap_or_default()))
++}
++
++/// Whether F9 shows Sunline's line, and nothing larger.
++pub fn on() -> bool {
++    !parts().is_empty()
++}
++
++struct Item {
++    label: &'static str,
++    value: String,
++    unit: &'static str,
++    /// The narrowest it gets, so that the line does not shift with every digit.
++    least: &'static str,
++    red: bool,
++}
++
++/// The game's own frames each second, those that reach the screen with the generated ones, the memory the game has of the card
++/// and of the PC, and how busy the whole processor and the card are. What is not known yet keeps its place; without frame
++/// generation FG has none beside others.
++fn items(view: &PerfView, parts: &[usize]) -> Vec<Item> {
++    let full = view.full.as_deref();
++    let known = |v: Option<f32>| v.filter(|v| v.is_finite() && *v > 0.0);
++    let percent = |v: Option<f32>| v.filter(|v| v.is_finite()).map(|v| format!("{:.0}", v.clamp(0.0, 100.0)));
++    let gb = |bytes: u64| (bytes > 0).then(|| format!("{:.1}", bytes as f64 / f64::from(1u32 << 30)));
++    let vram = full.and_then(|f| f.vram.as_ref());
++    let shown = known(view.frame_generation.as_ref().map(|g| g.fps));
++    parts
++        .iter()
++        .filter(|&&i| i != 1 || parts.len() == 1 || shown.is_some())
++        .map(|&i| {
++            let (value, unit, least) = match i {
++                0 | 1 => (if i == 0 { known(view.fps) } else { shown }.map(|v| format!("{:.0}", v.min(9999.0))), "", "00"),
++                2 => (vram.and_then(|v| gb(v.used)), "G", "0.0"),
++                3 => (full.and_then(|f| gb(f.ram)), "G", "0.0"),
++                4 => (percent(full.and_then(|f| f.cpu).map(|c| c.pc)), "%", "00"),
++                _ => (percent(full.and_then(|f| f.gpu_percent)), "%", "00"),
++            };
++            let red = i == 2 && vram.is_some_and(|v| v.budget > 0 && v.used > v.budget);
++            let unit = if value.is_some() { unit } else { "" };
++            Item { label: PARTS[i].1, value: value.unwrap_or_else(|| "--".into()), unit, least, red }
++        })
++        .collect()
++}
++
++/// How wide each label with the room after it is, and each figure with its unit.
++fn widths(items: &[Item]) -> Vec<[f32; 2]> {
++    let unit = |u: &str| if u.is_empty() { 0.0 } else { 1.0 + measure(u, UNIT) };
++    items.iter().map(|i| [measure(i.label, LABEL) + 3.5, measure(&i.value, VALUE).max(measure(i.least, VALUE)) + unit(i.unit)]).collect()
++}
++
++fn size_of(items: &[Item]) -> Size {
++    let widths = widths(items);
++    let gaps = widths.len().saturating_sub(1) as f32 * GAP;
++    Size::new(PAD[0] + widths.iter().flatten().sum::<f32>() + gaps + PAD[1], HIGH)
++}
++
++pub(crate) fn size(view: &PerfView) -> Size {
++    lang::as_is(|| size_of(&items(view, parts())))
++}
++
++pub(crate) fn draw(view: &PerfView, scale: f32, opacity: u32) -> Picture {
++    lang::as_is(|| paint(&items(view, parts()), scale, opacity))
++}
++
++/// In Sunline's colours: the evening's dusk under it, its sunset along the edge, flush in the corner.
++fn paint(items: &[Item], scale: f32, opacity: u32) -> Picture {
++    const TOP: Rgb = Rgb::hex(0x1e1132);
++    const BOTTOM: Rgb = Rgb::hex(0x3e183c);
++    const SUNSET: [Rgb; 3] = [Rgb::hex(0xffcf9a), Rgb::hex(0xff8e89), Rgb::hex(0xc4588a)];
++    let size = size_of(items);
++    let mut c = Canvas::panel(size, scale, TOP, opacity);
++    c.sky(Rect::new(0.0, 0.0, size.width, size.height), TOP, BOTTOM);
++    // (On a whole pixel, or the two halves show where they meet.)
++    let half = (size.width * scale / 2.0).round() / scale;
++    let edge = (EDGE * scale).round().max(1.0) / scale;
++    for (i, pair) in SUNSET.windows(2).enumerate() {
++        c.gradient(Rect::new(half * i as f32, size.height - edge, half, edge), 0.0, pair[0], pair[1]);
++    }
++    let middle = (size.height - edge) / 2.0;
++    let mut x = PAD[0];
++    for (item, [label, value]) in items.iter().zip(widths(items)) {
++        c.text(Point::new(x, baseline(middle, VALUE)), item.label, LABEL, Rgb::hex(0xffbea0));
++        x += label;
++        let wide = c.text(Point::new(x, baseline(middle, VALUE)), &item.value, VALUE, if item.red { Rgb::hex(0xff7070) } else { Rgb::hex(0xfffaf6) });
++        if !item.unit.is_empty() {
++            c.text(Point::new(x + wide + 1.0, baseline(middle, VALUE)), item.unit, UNIT, Rgb::hex(0xd6bed6));
++        }
++        x += value + GAP;
++    }
++    let mut picture = c.finish(0.0);
++    round(&mut picture, 8.0 * scale);
++    picture
++}
++
++/// Only the free corner is round.
++fn round(picture: &mut Picture, radius: f32) {
++    let (w, h) = (picture.width as f32, picture.height as f32);
++    for (i, (pixel, alpha)) in picture.pixels.iter_mut().zip(&mut picture.alpha).enumerate() {
++        let (x, y) = ((i as u32 % picture.width) as f32 + 0.5, (i as u32 / picture.width) as f32 + 0.5);
++        let (dx, dy) = (x - (w - radius), y - (h - radius));
++        if dx > 0.0 && dy > 0.0 {
++            let covers = (radius + 0.5 - dx.hypot(dy)).clamp(0.0, 1.0);
++            *pixel = pixel.map(|v| (f32::from(v) * covers).round() as u8);
++            *alpha = (f32::from(*alpha) * covers).round() as u8;
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::Vram;
++    use crate::perf::{Cpu, FrameGeneration, Full};
++
++    fn view() -> PerfView {
++        const GB: u64 = 1 << 30;
++        let vram = Vram { used: GB * 84 / 10, target: None, budget: 16 * GB, pools: Vec::new() };
++        PerfView {
++            fps: Some(59.6),
++            frame_generation: FrameGeneration::from_rates("DLSS", 118.2, 59.6),
++            full: Some(Box::new(Full {
++                gpu_percent: Some(97.4),
++                cpu: Some(Cpu { own: 41.0, pc: 55.2, busiest_thread: None }),
++                ram: GB * 94 / 10,
++                vram: Some(vram),
++                ..Full::default()
++            })),
++            ..PerfView::default()
++        }
++    }
++
++    #[test]
++    fn it_says_what_is_asked_for_in_its_own_order() {
++        assert_eq!(parts_of("gpu, FPS,nothing"), [0, 5]);
++        assert!(parts_of("").is_empty() && parts_of("off").is_empty());
++        let said = |view: &PerfView, of: &str| items(view, &parts_of(of)).iter().map(|i| format!("{} {}{}", i.label, i.value, i.unit)).collect::<Vec<_>>().join(" ");
++        assert_eq!(said(&view(), "fps,fg,vram,ram,cpu,gpu"), "FPS 60 FG 118 V 8.4G R 9.4G CPU 55% GPU 97%");
++        assert_eq!(said(&PerfView { frame_generation: None, ..view() }, "cpu,fg,fps"), "FPS 60 CPU 55%");
++        assert_eq!(said(&PerfView { frame_generation: None, ..view() }, "fg"), "FG --");
++        assert_eq!(said(&PerfView::default(), "fps,vram,gpu"), "FPS -- V -- GPU --");
++    }
++
++    /// With `SUNLINE_LINE_PICTURE=<file>` (a PPM) the line over a bright and a dark picture, at three sizes.
++    #[test]
++    fn it_is_small_and_only_its_free_corner_is_round() {
++        let all = items(&view(), &parts_of("fps,fg,vram,ram,cpu,gpu"));
++        let line = paint(&all, 0.96, 80);
++        assert!(line.height == 21 && (230..380).contains(&line.width), "{}x{}", line.width, line.height);
++        let at = |x: u32, y: u32| line.alpha[(y * line.width + x) as usize];
++        assert!(at(0, 0) > 150 && at(line.width - 1, 0) > 150 && at(0, line.height - 1) > 150 && at(line.width - 1, line.height - 1) < 60);
++        let Some(path) = std::env::var_os("SUNLINE_LINE_PICTURE") else { return };
++        let (w, h) = (900usize, 300usize);
++        let mut scene: Vec<[u8; 3]> = (0..w * h).map(|i| if i % w < w / 2 { [198, 224, 246] } else { [26, 30, 34] }).collect();
++        let some = items(&view(), &parts_of("fps,fg"));
++        for left in [0, w / 2] {
++            let mut top = 0;
++            for (items, scale) in [(&all, 0.96), (&all, 1.28), (&all, 1.92), (&some, 0.96)] {
++                let line = paint(items, scale, 80);
++                for (i, (pixel, alpha)) in line.pixels.iter().zip(&line.alpha).enumerate() {
++                    let (x, y) = (left + i % line.width as usize, top + i / line.width as usize);
++                    if x < w && y < h {
++                        let under = &mut scene[y * w + x];
++                        *under = std::array::from_fn(|c| pixel[c].saturating_add((u16::from(under[c]) * u16::from(255 - alpha) / 255) as u8));
++                    }
++                }
++                top += line.height as usize + 20;
++            }
++        }
++        let mut ppm = format!("P6 {w} {h} 255\n").into_bytes();
++        ppm.extend(scene.iter().flatten());
++        std::fs::write(path, ppm).unwrap();
++    }
++}
 diff --git a/crates/larp-overlay/src/notice.rs b/crates/larp-overlay/src/notice.rs
 index afd1fa6e..28c69ecc 100644
 --- a/crates/larp-overlay/src/notice.rs
@@ -2753,6 +3078,40 @@ index afd1fa6e..28c69ecc 100644
          if !layout.lines.is_empty() {
              x += 11.0;
          }
+diff --git a/crates/larp-overlay/src/perf.rs b/crates/larp-overlay/src/perf.rs
+index e509ccfc..7b7571ff 100644
+--- a/crates/larp-overlay/src/perf.rs
++++ b/crates/larp-overlay/src/perf.rs
+@@ -136,6 +136,9 @@ pub struct Pipelines {
+ 
+ impl PerfView {
+     pub fn size(&self) -> Size {
++        if crate::line::on() {
++            return crate::line::size(self);
++        }
+         Layout::new(self).size
+     }
+ 
+@@ -144,6 +147,9 @@ impl PerfView {
+     }
+ 
+     pub fn draw_with_opacity(&self, theme: &Theme, scale: f32, opacity: u32) -> Picture {
++        if crate::line::on() {
++            return crate::line::draw(self, scale, opacity);
++        }
+         Layout::new(self).draw(theme, scale, opacity, false)
+     }
+ 
+@@ -154,6 +160,9 @@ impl PerfView {
+ 
+     /// The Native panel size and premultiplied BGRA texels, ready for upload.
+     pub fn draw_native_bgra(&self, theme: &Theme, scale: f32, opacity: u32) -> crate::canvas::BgraPicture {
++        if crate::line::on() {
++            return crate::line::draw(self, scale, opacity).into();
++        }
+         Layout::new(self).draw_bgra(theme, scale, opacity)
+     }
+ }
 diff --git a/crates/larp-overlay/src/perf/draw.rs b/crates/larp-overlay/src/perf/draw.rs
 index 13eb34ee..a8f173da 100644
 --- a/crates/larp-overlay/src/perf/draw.rs
@@ -3184,11 +3543,67 @@ index e5b7a526..c22f991f 100644
              );
              #[cfg(windows)]
              if let Some(code) = gpu_exit(e.as_ref()) {
+diff --git a/native/crates/hustler-pc/src/panels/figures.rs b/native/crates/hustler-pc/src/panels/figures.rs
+index c82cbd54..22028ed4 100644
+--- a/native/crates/hustler-pc/src/panels/figures.rs
++++ b/native/crates/hustler-pc/src/panels/figures.rs
+@@ -140,7 +140,8 @@ pub(super) struct Fit {
+ pub(super) fn fit(picture: [u32; 2], top: u32, size: Size, zoom: f32, position: u8) -> Option<Fit> {
+     let [width, height] = [picture[0], picture[1].checked_sub(top)?];
+     let unit = picture[1] as f32 / 720.0;
+-    let inset = (11.0 * unit).round() as u32;
++    // Sunline's line lies in the very corner.
++    let inset = if larp_overlay::line::on() { 0 } else { (11.0 * unit).round() as u32 };
+     let scale = (0.64 * unit * (zoom * 100.0).round() / 100.0)
+         .max(11.0 / 13.5)
+         .min(width.checked_sub(2 * inset)? as f32 / size.width)
+diff --git a/native/crates/hustler-pc/src/panels/load.rs b/native/crates/hustler-pc/src/panels/load.rs
+index 39d853a5..b7471c41 100644
+--- a/native/crates/hustler-pc/src/panels/load.rs
++++ b/native/crates/hustler-pc/src/panels/load.rs
+@@ -112,6 +112,10 @@ fn next_room(current: usize, required: u32) -> Option<usize> {
+ }
+ 
+ fn threads() -> Vec<Thread> {
++    // (Sunline's line does not say it, and they are many to ask.)
++    if larp_overlay::line::on() {
++        return Vec::new();
++    }
+     #[link(name = "ntdll", kind = "raw-dylib")]
+     unsafe extern "system" {
+         fn NtQuerySystemInformation(class: u32, info: *mut std::ffi::c_void, len: u32, had: *mut u32) -> i32;
 diff --git a/native/crates/hustler-pc/src/panels/mod.rs b/native/crates/hustler-pc/src/panels/mod.rs
-index 2a95bc28..59bdc707 100644
+index 2a95bc28..d78af22e 100644
 --- a/native/crates/hustler-pc/src/panels/mod.rs
 +++ b/native/crates/hustler-pc/src/panels/mod.rs
-@@ -342,8 +342,9 @@ impl Pads {
+@@ -156,10 +156,25 @@ pub(crate) fn set_alerts(mode: u8) {
+ }
+ 
+ pub(crate) fn full_overlay() -> bool {
+-    FIGURES.load(Relaxed) == 2
++    FIGURES.load(Relaxed) == 2 && !larp_overlay::line::on()
++}
++
++#[cfg(test)]
++pub(crate) fn sunlines_line_lies_in_the_corner() {
++    let size = larp_overlay::PerfView::default().size();
++    for (picture, high) in [([1280, 720], 18), ([1920, 1080], 21), ([2560, 1440], 28), ([3840, 2160], 42)] {
++        let f = figures::fit(picture, 0, size, 1.0, settings::appearance(None).position).unwrap();
++        assert_eq!((f.at, f.size[1]), ([0, 0], high));
++    }
++    set_overlay(1);
++    assert_eq!(FIGURES.load(Relaxed), 2);
++    set_overlay(0);
++    assert_eq!(FIGURES.load(Relaxed), 0);
+ }
+ 
+ pub(crate) fn set_overlay(mode: u8) {
++    // Sunline: its line, or nothing. (It has figures of the full panel.)
++    let mode = if mode != 0 && larp_overlay::line::on() { 2 } else { mode };
+     if FIGURES.swap(mode, Relaxed) != mode {
+         render::framewarp::reset_timing();
+         tell(Event::Changed);
+@@ -342,8 +357,9 @@ impl Pads {
              (pad::A, Do::Enter),
              (pad::X, Do::Reset),
              (pad::B, Do::Back),
@@ -3226,6 +3641,61 @@ index faf73597..58cf9b0f 100644
      let on = |[[x, y], [w, h]]: [[f32; 2]; 2]| at[0] >= x * em && at[0] < (x + w) * em && at[1] >= y * em && at[1] < (y + h) * em;
      if on(CLOSE) {
          Spot::Close
+diff --git a/native/crates/hustler-pc/src/settings/mod.rs b/native/crates/hustler-pc/src/settings/mod.rs
+index cc2e284e..1eed8120 100644
+--- a/native/crates/hustler-pc/src/settings/mod.rs
++++ b/native/crates/hustler-pc/src/settings/mod.rs
+@@ -921,7 +921,13 @@ fn listed(w: u32, h: u32) -> (u32, u32) {
+ /// session. Otherwise Off means default unless a desktop default would
+ /// turn the panel back on at the next launch.
+ fn advance_overlay(o: &mut Opt) -> bool {
+-    let next = (o.value().unwrap_or(0.0) as usize + 1) % o.def.choices.len();
++    let now = o.value().unwrap_or(0.0) as usize;
++    let next = match larp_overlay::line::on() {
++        // Sunline: its line, or nothing.
++        true if now == 0 => o.def.choices.len() - 1,
++        true => 0,
++        false => (now + 1) % o.def.choices.len(),
++    };
+     if let Some(env) = &mut o.env {
+         *env = o.def.choices[next].value;
+         return false;
+@@ -1066,7 +1072,12 @@ fn appearance_of(opts: &[Opt], preview: Option<(&str, Option<usize>)>) -> Appear
+ }
+ 
+ pub(crate) fn appearance(preview: Option<(&str, Option<usize>)>) -> Appearance {
+-    state().as_ref().map(|s| appearance_of(&s.opts, preview)).unwrap_or_default()
++    let mut appearance = state().as_ref().map(|s| appearance_of(&s.opts, preview)).unwrap_or_default();
++    if larp_overlay::line::on() {
++        // Sunline's line lies in the upper left corner.
++        appearance.position = 0;
++    }
++    appearance
+ }
+ 
+ /// An option as a menu shows it.
+@@ -2601,6 +2612,21 @@ mod tests {
+         assert_eq!(appearance_of(&opts(&file.text()), None).position, 0);
+     }
+ 
++    /// With `SUNLINE_LINE` set: F9 is the line in the very corner, or nothing.
++    #[test]
++    fn overlay_key_turns_sunlines_line_on_and_off() {
++        if !larp_overlay::line::on() {
++            return;
++        }
++        for (saved, next) in [("off", 2.0), ("simple", 0.0), ("full", 0.0)] {
++            let mut all = opts(&format!("perf_overlay = {saved}\n"));
++            let o = opt(&mut all, "perf_overlay");
++            advance_overlay(o);
++            assert_eq!(o.value().unwrap_or(0.0), next, "{saved}");
++        }
++        crate::panels::sunlines_line_lies_in_the_corner();
++    }
++
+     #[test]
+     fn overlay_cycles_restore_at_startup_without_touching_other_lines() {
+         let def = setting("perf_overlay");
 diff --git a/native/crates/larp-gpu/src/host.rs b/native/crates/larp-gpu/src/host.rs
 index 2e67d481..24e00bd5 100644
 --- a/native/crates/larp-gpu/src/host.rs

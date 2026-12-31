@@ -114,6 +114,9 @@ struct Settings {
     vsync: bool,
     /// The performance panel (F9) shown from the start.
     f9_start: bool,
+    /// F9 shows Sunline's small line instead of the engine's panels, and what the line shows ([`graphics_page::LINE`]).
+    f9_line: bool,
+    line_shows: String,
     /// AMD cards in the engine: the sea's black or pixelated blocks gone with
     /// its promoted bindings off (LARP_PROMOTE_BINDINGS=0).
     amd_water_fix: bool,
@@ -199,6 +202,8 @@ impl Default for Settings {
             voice_on: false,
             vsync: false,
             f9_start: false,
+            f9_line: true,
+            line_shows: graphics_page::line_all(),
             amd_water_fix: true,
             online_name: String::new(),
             online_password: String::new(),
@@ -437,6 +442,8 @@ impl Settings {
         self.use_profile(Profile { engine: BTreeMap::from([("resolution".to_owned(), size.to_owned())]), rtx: Some(false), vsync: Some(false), ..Default::default() });
         self.apply_rtx();
         self.f9_start = false;
+        self.f9_line = true;
+        self.line_shows = graphics_page::line_all();
     }
 
     /// The ray tracing switch, into the engine's menu: the ray-traced shadows at their lowest when off (the
