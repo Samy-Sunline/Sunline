@@ -19,8 +19,6 @@ use crate::arabic::hidden;
 pub const PORT: u16 = 7788;
 /// The VI:MP release the client and server are built from.
 pub const VERSION: &str = "0.3.9";
-/// How many people or cars a host can choose, in percent of the game's usual number.
-pub const AMOUNTS: [(u8, &str, &str); 5] = [(100, "Full", "كامل"), (75, "Many", "كثير"), (50, "Half", "النصف"), (25, "Few", "قليل"), (0, "None", "بدون")];
 /// The client, in `online\client`. The engine leaves the `.asi` beside ViceHook to ViceHook, which
 /// loads it.
 const CLIENT: [&str; 3] = ["ViceHook.dll", "vimp.asi", "vimp.ini"];
@@ -107,15 +105,13 @@ impl Host {
 }
 
 /// The host's choices for its server.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Debug)]
 pub struct Rules {
     /// Story missions (else free roam).
     pub story: bool,
     /// The police in free roam.
     pub police: bool,
-    /// The game's own people and traffic. Off: players only.
-    pub world: bool,
-    /// How many of each, 0 to 100 (the game's usual number).
+    /// The game's own people and traffic, 0 (players only) to 100 (the game's usual number).
     pub people: u8,
     pub traffic: u8,
     /// Everyone sees the same people, cars and trains. Off: each player has their own.
@@ -134,7 +130,7 @@ fn config(name: &str, password: &str, r: Rules) -> String {
     let name = name_chars(name).trim().to_owned();
     let title = if name.is_empty() { "Sunline".to_owned() } else { format!("{name} (Sunline)") };
     let pvp = if r.pvp { "on" } else { "opt-in" };
-    let (people, traffic) = if r.world { (r.people.min(100), r.traffic.min(100)) } else { (0, 0) };
+    let (people, traffic) = (r.people.min(100), r.traffic.min(100));
     let shared = r.shared && people + traffic > 0;
     let mut c = format!(
         "endpoint_add_udp \"0.0.0.0:{PORT}\"\r\nendpoint_add_tcp \"0.0.0.0:{PORT}\"\r\nset sv_hostname \"{title}\"\r\nset sv_maxclients 8\r\nset vimp_pvp \"{pvp}\"\r\nset vimp_npc_dense {people}\r\nset vimp_traffic_dense {traffic}\r\nset vimp_worldsync \"{}\"\r\nset vimp_jacking \"off\"\r\nset vimp_spawn \"-2283.9,-5936.5,2.9,0\"\r\n",
@@ -145,7 +141,7 @@ fn config(name: &str, password: &str, r: Rules) -> String {
     }
     // The host's choices, for the players' Sunline (the lobby gives them).
     c += &format!("sets sunline_host \"{name}\"\r\nsets sunline_story \"{}\"\r\nsets sunline_police \"{}\"\r\nsets sunline_world \"{}\"\r\nsets sunline_pvp \"{}\"\r\n", story as u8, police as u8, (people + traffic > 0) as u8, r.pvp as u8);
-    c += &format!("sets sunline_shared \"{}\"\r\nsets sunline_map \"{}\"\r\n", shared as u8, r.map as u8);
+    c += &format!("sets sunline_people \"{people}\"\r\nsets sunline_traffic \"{traffic}\"\r\nsets sunline_shared \"{}\"\r\nsets sunline_map \"{}\"\r\n", shared as u8, r.map as u8);
     let password = password_chars(password);
     if !password.is_empty() {
         c += &format!("set sv_password \"{password}\"\r\n");
@@ -418,12 +414,9 @@ pub struct LobbyView {
     pub lobby: Vec<String>,
     pub playing: Vec<String>,
     pub host: String,
-    pub story: bool,
-    pub police: bool,
-    pub world: bool,
-    pub shared: bool,
-    pub map: bool,
-    pub pvp: bool,
+    pub rules: Rules,
+    /// The host said how many people and cars (a Sunline before build 31 only says whether there are any).
+    pub counted: bool,
     pub max: usize,
     /// Answered at least once.
     pub answered: bool,
@@ -477,16 +470,14 @@ fn ask_lobby(addr: &str, name: &str, password: &str) -> Result<LobbyView, String
     let j: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
     let list = |k: &str| j[k].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()).unwrap_or_default();
     let var = |k: &str| j["vars"][k].as_str().unwrap_or("").to_owned();
+    let on = |k: &str| var(k) == "1";
+    let amount = |k: &str| var(k).parse().unwrap_or(if on("sunline_world") { 50 } else { 0 });
     Ok(LobbyView {
         lobby: list("lobby"),
         playing: list("playing"),
         host: var("sunline_host"),
-        story: var("sunline_story") == "1",
-        police: var("sunline_police") == "1",
-        world: var("sunline_world") == "1",
-        shared: var("sunline_shared") == "1",
-        map: var("sunline_map") == "1",
-        pvp: var("sunline_pvp") == "1",
+        rules: Rules { story: on("sunline_story"), police: on("sunline_police"), people: amount("sunline_people"), traffic: amount("sunline_traffic"), shared: on("sunline_shared"), pvp: on("sunline_pvp"), map: on("sunline_map") },
+        counted: !var("sunline_people").is_empty(),
         max: j["max"].as_u64().unwrap_or(0) as usize,
         answered: true,
         error: String::new(),
@@ -533,6 +524,15 @@ pub struct Public {
     pub max: u64,
     pub version: String,
     pub locked: bool,
+    pub official: bool,
+}
+
+impl Public {
+    /// A server takes players of its own version or a newer one.
+    pub fn takes_us(&self) -> bool {
+        let numbers = |v: &str| v.split('.').map(|n| n.parse::<u32>().ok()).collect::<Option<Vec<_>>>();
+        numbers(&self.version).is_none_or(|v| Some(v) <= numbers(VERSION))
+    }
 }
 
 /// The public list as the Online page shows it.
@@ -576,6 +576,7 @@ fn public_parse(text: &str) -> Result<Vec<Public>, String> {
                 max: s["max_players"].as_u64().unwrap_or(0),
                 version: s["version"].as_str().unwrap_or("").to_owned(),
                 locked: s["locked"].as_bool().unwrap_or(false),
+                official: s["official"].as_bool().unwrap_or(false),
             })
         })
         .collect();
@@ -612,7 +613,7 @@ mod tests {
 
     #[test]
     fn the_config_has_the_password_and_no_public_list() {
-        let c = config("Samy", "pw1", Rules { story: true, police: false, world: true, people: 50, traffic: 100, shared: true, pvp: false, map: true });
+        let c = config("Samy", "pw1", Rules { story: true, police: false, people: 50, traffic: 100, shared: true, pvp: false, map: true });
         assert!(c.contains("set sv_password \"pw1\""));
         assert!(c.contains("set sv_hostname \"Samy (Sunline)\""));
         assert!(!c.contains("sv_master"));
@@ -622,13 +623,14 @@ mod tests {
         assert!(c.contains("set vimp_npc_dense 50\r\nset vimp_traffic_dense 100\r\nset vimp_worldsync \"on\""));
         assert!(c.contains("set vimp_map_reveal \"on\""));
         assert!(c.contains("sets sunline_shared \"1\"") && c.contains("sets sunline_map \"1\""));
+        assert!(c.contains("sets sunline_people \"50\"\r\nsets sunline_traffic \"100\""));
         assert!(c.contains("set vimp_pvp \"opt-in\""));
         assert!(c.contains("set vimp_jacking \"off\""));
     }
 
     #[test]
-    fn players_only_has_no_people_whatever_the_numbers() {
-        let c = config("Samy", "", Rules { world: false, people: 100, traffic: 100, shared: true, ..Rules::default() });
+    fn no_people_and_no_cars_is_players_only() {
+        let c = config("Samy", "", Rules { shared: true, ..Rules::default() });
         assert!(c.contains("set vimp_npc_dense 0\r\nset vimp_traffic_dense 0\r\nset vimp_worldsync \"off\""));
         assert!(c.contains("sets sunline_world \"0\""));
         assert!(!c.contains("vimp_map_reveal"));
@@ -642,6 +644,10 @@ mod tests {
         assert_eq!((l[0].name.as_str(), l[0].addr.as_str(), l[0].players, l[0].locked), ("B", "5.6.7.8:30140", 13, true));
         assert_eq!(l[1].addr, "1.2.3.4:7788");
         assert!(public_parse("nope").is_err());
+        // Its own version or an older one lets this Sunline in; a newer one does not.
+        assert!(l[0].takes_us());
+        let of = |v: &str| Public { version: v.into(), ..Default::default() }.takes_us();
+        assert!(of(VERSION) && of("") && !of("0.10.0") && !of("99.0"));
     }
 
 }

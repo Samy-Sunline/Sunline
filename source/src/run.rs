@@ -436,7 +436,7 @@ pub(crate) fn run_game(s: &Settings, progress: &Arc<Mutex<Progress>>, slot: &Arc
         if !crate::online::place(&mods_dir) {
             return fail(progress, tr(&l, "Online: the online files could not go into the engine's mods folder", "الأونلاين: تعذّر وضع ملفات الأونلاين في مجلد مودات المحرك"));
         }
-        for (k, v) in crate::online::env(&s.online_server, &s.online_name, &s.online_password, s.online_story_now, s.online_police_now) {
+        for (k, v) in crate::online::env(&s.online_server, &s.online_name, &s.online_password_now, s.online_story_now, s.online_police_now) {
             set(&k, v);
         }
         on.push(word("Online", "الأونلاين"));

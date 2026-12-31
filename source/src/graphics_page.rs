@@ -5,18 +5,18 @@
 use super::*;
 use egui::{pos2, vec2, Align2, FontId, Id, Rect, Sense};
 
-const WELL: Color32 = Color32::from_rgb(23, 16, 31);
-const EDGE: Color32 = Color32::from_rgb(48, 35, 63);
-const EMBER: Color32 = Color32::from_rgb(122, 61, 94);
-const SUN: Color32 = Color32::from_rgb(255, 207, 154);
+pub(crate) const WELL: Color32 = Color32::from_rgb(23, 16, 31);
+pub(crate) const EDGE: Color32 = Color32::from_rgb(48, 35, 63);
+pub(crate) const EMBER: Color32 = Color32::from_rgb(122, 61, 94);
+pub(crate) const SUN: Color32 = Color32::from_rgb(255, 207, 154);
 const DUSK: Color32 = Color32::from_rgb(181, 138, 166);
-const PALE: Color32 = Color32::from_rgb(203, 187, 224);
-const RAISED: Color32 = Color32::from_rgb(53, 40, 74);
-const POINTED: Color32 = Color32::from_rgb(43, 31, 60);
-const WARNING: Color32 = Color32::from_rgb(255, 190, 90);
+pub(crate) const PALE: Color32 = Color32::from_rgb(203, 187, 224);
+pub(crate) const RAISED: Color32 = Color32::from_rgb(53, 40, 74);
+pub(crate) const POINTED: Color32 = Color32::from_rgb(43, 31, 60);
+pub(crate) const WARNING: Color32 = Color32::from_rgb(255, 190, 90);
 
 /// (value, English, Arabic), as in [`f10::Item::values`].
-type Choice = (&'static str, &'static str, &'static str);
+pub(crate) type Choice = (&'static str, &'static str, &'static str);
 
 /// What the page keeps while Sunline is open.
 #[derive(Default)]
@@ -219,29 +219,16 @@ impl App {
         let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::hover());
         let title = put(ui, l, line, tr(l, "Graphics", "الرسوم والأداء"), strong(26.0), TEXT);
         let names = [tr(l, "Quick", "سريعة"), tr(l, "All settings", "كل الإعدادات")];
-        let wide = names.each_ref().map(|n| width(ui, n, strong(14.5)) + 32.0);
-        let both = wide[0] + wide[1] + 6.0;
-        let bar = part(l, line, line.width() - both, line.width()).shrink2(vec2(0.0, 3.0));
-        ui.painter().rect(bar, 10.0, WELL, Stroke::new(1.0_f32, EDGE));
-        let mut x = 3.0;
-        for (i, name) in names.into_iter().enumerate() {
-            let cell = part(l, bar, x, x + wide[i]).shrink2(vec2(0.0, 3.0));
-            x += wide[i];
-            let on = self.view.all == (i == 1);
-            if on {
-                ui.painter().rect_filled(cell, 7.0, RAISED);
-            }
-            ui.painter().text(cell.center(), Align2::CENTER_CENTER, name, strong(14.5), if on { TEXT } else { QUIET });
-            if ui.interact(cell, Id::new(("graphics", i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                self.view.all = i == 1;
-                self.view.look.clear();
-            }
+        let (both, pressed) = views(ui, l, line, 32.0, &names, self.view.all as usize);
+        if let Some(i) = pressed {
+            self.view.all = i == 1;
+            self.view.look.clear();
         }
         let middle = part(l, line, title + 18.0, (line.width() - both - 16.0).max(title + 18.0));
         if self.view.all {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(middle.shrink2(vec2(0.0, 3.0))));
             let button = (!self.view.find.is_empty()).then(|| tr(l, "Clear", "مسح"));
-            let (typed, clear) = field(&mut child, l, "", &mut self.view.find, &tr(l, "Search every setting", "ابحث في كل الإعدادات"), false, button);
+            let (typed, clear) = field(&mut child, l, &mut self.view.find, tr(l, "Search every setting", "ابحث في كل الإعدادات"), button);
             if clear {
                 self.view.find.clear();
             }
@@ -318,17 +305,7 @@ impl App {
         if on(mods::CHEATS) {
             keys.push(("F4", "Cheats", "الغش"));
         }
-        let names: Vec<String> = keys.iter().map(|k| tr(l, k.1, k.2)).collect();
-        let wide: Vec<f32> = names.iter().map(|n| 37.0 + width(ui, n, plain(13.0))).collect();
-        let gap = ((line.width() - wide.iter().sum::<f32>()) / (keys.len() - 1) as f32).clamp(6.0, 40.0);
-        let mut x = 0.0;
-        for (i, name) in names.into_iter().enumerate() {
-            let cap = Rect::from_center_size(part(l, line, x, x + 31.0).center(), vec2(31.0, 22.0));
-            ui.painter().rect(cap, 7.0, Color32::TRANSPARENT, Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102)));
-            ui.painter().text(cap.center(), Align2::CENTER_CENTER, keys[i].0, strong(13.0), Color32::from_rgb(217, 207, 228));
-            put(ui, l, part(l, line, x + 37.0, x + wide[i] + 1.0), name, plain(13.0), QUIET);
-            x += wide[i] + gap;
-        }
+        key_caps(ui, l, line, &keys);
     }
 
     /// The ready sets, from the lightest to the heaviest, and the player's own: the one that is on has its sun lit.
@@ -654,15 +631,8 @@ impl App {
             facts.push((tr(l, "Drawn at", "تُرسم بدقة"), format!("{}x{}", by.0, by.1)));
             facts.push((tr(l, "Shown at", "وتُعرض بدقة"), format!("{}x{}", full.0, full.1)));
         } else {
-            let sky = shade(ui.ctx(), "sky wide", [4, 248], |_, v| if v < 0.677 { mix([(43, 22, 64), (109, 42, 102), (201, 82, 124)], v / 0.677) } else { mix([(138, 58, 108), (84, 40, 75), (33, 23, 46)], (v - 0.677) / 0.323) });
-            egui::Image::new((sky.id(), band.size())).rounding(top).paint_at(ui, band);
             let height = self.height(group, key);
-            let horizon = band.top() + 84.0;
-            let x = band.center().x;
-            sun(ui, Rect::from_min_max(band.min, pos2(band.right(), horizon)), pos2(x, horizon - 60.0 * (0.13 + 1.1 * height.unwrap_or(0.5)) + 30.0), 30.0, true, height.is_none());
-            for (down, wide) in [(6.0, 56.0), (13.0, 40.0), (21.0, 22.0)] {
-                ui.painter().rect_filled(Rect::from_center_size(pos2(x, horizon + down), vec2(wide, 2.0)), 1.0, SUN.gamma_multiply(0.25 + 0.6 * height.unwrap_or(0.0)));
-            }
+            sky_band(ui, band, height.unwrap_or(0.5), height.is_none());
         }
         let (name, text, note, back) = match group {
             Some(g) => {
@@ -689,11 +659,7 @@ impl App {
         ui.add_space(2.0);
         ui.spacing_mut().item_spacing.y = 0.0;
         for (k, v) in facts {
-            let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-            ui.painter().hline(line.x_range(), line.top(), Stroke::new(1.0_f32, EDGE));
-            let end = put(ui, l, line, k, plain(13.0), QUIET);
-            let far = if l == "ar" { (line.left_center(), Align2::LEFT_CENTER) } else { (line.right_center(), Align2::RIGHT_CENTER) };
-            fitted(ui.painter(), far.0, far.1, v, plain(13.0), TEXT, line.width() - end - 8.0);
+            fact(ui, l, 32.0, k, v, TEXT);
         }
         ui.add_space(8.0);
         if note {
@@ -775,23 +741,20 @@ impl App {
     /// the option under the mouse does.
     pub(crate) fn graphics_bar(&mut self, ui: &mut egui::Ui, say: bool) {
         let l = self.s.lang.clone();
-        let mut room = ui.available_rect_before_wrap();
-        room.max.x -= 8.0;
-        let dir = if l == "ar" { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
-        let mut far = ui.new_child(egui::UiBuilder::new().max_rect(room).layout(dir));
-        if quiet_button(&mut far, tr(&l, "All back to the original", "إعادة الكل إلى الأصلي"), 36.0).clicked() {
-            let before = Box::new(self.s.clone());
-            self.s.original_graphics();
-            self.view.undo = Some(before);
-        }
-        if self.view.undo.is_some() && quiet_button(&mut far, tr(&l, "Undo", "تراجع"), 36.0).clicked() {
-            if let Some(b) = self.view.undo.take() {
-                let s = &mut self.s;
-                (s.game, s.engine_game, s.rtx, s.vsync, s.f9_start) = (b.game, b.engine_game, b.rtx, b.vsync, b.f9_start);
-                (s.preset, s.preset_values, s.custom) = (b.preset, b.preset_values, b.custom);
+        let words = beside_play(ui, &l, |far| {
+            if quiet_button(far, tr(&l, "All back to the original", "إعادة الكل إلى الأصلي"), 36.0).clicked() {
+                let before = Box::new(self.s.clone());
+                self.s.original_graphics();
+                self.view.undo = Some(before);
             }
-        }
-        let words = part(&l, room, 0.0, (room.width() - far.min_rect().width() - 16.0).max(0.0));
+            if self.view.undo.is_some() && quiet_button(far, tr(&l, "Undo", "تراجع"), 36.0).clicked() {
+                if let Some(b) = self.view.undo.take() {
+                    let s = &mut self.s;
+                    (s.game, s.engine_game, s.rtx, s.vsync, s.f9_start) = (b.game, b.engine_game, b.rtx, b.vsync, b.f9_start);
+                    (s.preset, s.preset_values, s.custom) = (b.preset, b.preset_values, b.custom);
+                }
+            }
+        });
         if !say || words.width() < 120.0 {
             return;
         }
@@ -1062,26 +1025,26 @@ fn counted_en(n: usize) -> String {
     if n == 1 { "one option".to_owned() } else { format!("{n} options") }
 }
 
-fn plain(size: f32) -> FontId {
+pub(crate) fn plain(size: f32) -> FontId {
     FontId::proportional(size)
 }
 
-fn strong(size: f32) -> FontId {
+pub(crate) fn strong(size: f32) -> FontId {
     FontId::new(size, egui::FontFamily::Name("bold".into()))
 }
 
-fn width(ui: &egui::Ui, text: &str, font: FontId) -> f32 {
+pub(crate) fn width(ui: &egui::Ui, text: &str, font: FontId) -> f32 {
     ui.fonts(|f| f.layout_no_wrap(text.to_owned(), font, TEXT)).size().x
 }
 
 /// The part of `rect` from `a` to `b`, counted from the side the language is read from.
-fn part(l: &str, rect: Rect, a: f32, b: f32) -> Rect {
+pub(crate) fn part(l: &str, rect: Rect, a: f32, b: f32) -> Rect {
     let x = if l == "ar" { rect.right() - b..=rect.right() - a } else { rect.left() + a..=rect.left() + b };
     Rect::from_x_y_ranges(x, rect.y_range())
 }
 
 /// A line of text in the middle of `rect`'s height, from the reading side; smaller when it does not fit. Its width.
-fn put(ui: &egui::Ui, l: &str, rect: Rect, text: String, font: FontId, color: Color32) -> f32 {
+pub(crate) fn put(ui: &egui::Ui, l: &str, rect: Rect, text: String, font: FontId, color: Color32) -> f32 {
     let wide = width(ui, &text, font.clone()).min(rect.width());
     let (at, side) = if l == "ar" { (rect.right_center(), Align2::RIGHT_CENTER) } else { (rect.left_center(), Align2::LEFT_CENTER) };
     fitted(ui.painter(), at, side, text, font, color, rect.width());
@@ -1089,7 +1052,7 @@ fn put(ui: &egui::Ui, l: &str, rect: Rect, text: String, font: FontId, color: Co
 }
 
 /// Text over the width there is, in at most `most` lines; Arabic broken into lines here, as [`tr_wrap`] does.
-fn paragraph(ui: &mut egui::Ui, l: &str, (en, ar): (&str, &str), font: FontId, color: Color32, most: usize) {
+pub(crate) fn paragraph(ui: &mut egui::Ui, l: &str, (en, ar): (&str, &str), font: FontId, color: Color32, most: usize) {
     let room = ui.available_width();
     let mut text = tr_wrap(l, en, ar, (room / (font.size * 0.44)) as usize);
     if l == "ar" && text.lines().count() > most {
@@ -1109,13 +1072,13 @@ fn paragraph(ui: &mut egui::Ui, l: &str, (en, ar): (&str, &str), font: FontId, c
 }
 
 /// Three colours from 0 to 1.
-fn mix(c: [(u8, u8, u8); 3], t: f32) -> Color32 {
+pub(crate) fn mix(c: [(u8, u8, u8); 3], t: f32) -> Color32 {
     let c = c.map(|(r, g, b)| Color32::from_rgb(r, g, b));
     if t < 0.6 { c[0].lerp_to_gamma(c[1], t / 0.6) } else { c[1].lerp_to_gamma(c[2], (t - 0.6) / 0.4) }
 }
 
 /// A picture made here once, its colour asked for each point (0 to 1 across and down).
-fn shade(ctx: &egui::Context, name: &'static str, size: [usize; 2], color: impl Fn(f32, f32) -> Color32) -> egui::TextureHandle {
+pub(crate) fn shade(ctx: &egui::Context, name: &'static str, size: [usize; 2], color: impl Fn(f32, f32) -> Color32) -> egui::TextureHandle {
     let id = Id::new(("shade", name));
     if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
         return t;
@@ -1128,7 +1091,7 @@ fn shade(ctx: &egui::Context, name: &'static str, size: [usize; 2], color: impl 
 }
 
 /// The sun over the horizon (`sky`'s lower edge): lit, in the dusk, or a ring that waits for the player's own choice.
-fn sun(ui: &egui::Ui, sky: Rect, at: egui::Pos2, r: f32, lit: bool, ring: bool) {
+pub(crate) fn sun(ui: &egui::Ui, sky: Rect, at: egui::Pos2, r: f32, lit: bool, ring: bool) {
     let p = ui.painter().with_clip_rect(sky.intersect(ui.clip_rect()));
     if ring {
         p.circle_stroke(at, r - 1.0, Stroke::new(2.0_f32, if lit { SUN } else { DUSK }));
@@ -1142,7 +1105,7 @@ fn sun(ui: &egui::Ui, sky: Rect, at: egui::Pos2, r: f32, lit: bool, ring: bool) 
 }
 
 /// The horizon's own line: from the sun's light on the reading side to the dusk.
-fn sunline(ui: &egui::Ui, l: &str, rect: Rect) {
+pub(crate) fn sunline(ui: &egui::Ui, l: &str, rect: Rect) {
     let mut mesh = egui::Mesh::default();
     for (i, (at, color)) in [(0.0, SUN), (0.55, SUNSET_ACTION), (1.0, Color32::from_rgb(196, 88, 138))].into_iter().enumerate() {
         let x = part(l, rect, at * rect.width(), at * rect.width()).left();
@@ -1155,6 +1118,79 @@ fn sunline(ui: &egui::Ui, l: &str, rect: Rect) {
         }
     }
     ui.painter().add(egui::Shape::mesh(mesh));
+}
+
+/// The views of a page, side by side at the far end of its title's `line`: the open one raised. Their width, and the
+/// one pressed.
+pub(crate) fn views(ui: &egui::Ui, l: &str, line: Rect, pad: f32, names: &[String], now: usize) -> (f32, Option<usize>) {
+    let wide: Vec<f32> = names.iter().map(|n| width(ui, n, strong(14.5)) + pad).collect();
+    let all = wide.iter().sum::<f32>() + 6.0;
+    let bar = part(l, line, line.width() - all, line.width()).shrink2(vec2(0.0, 3.0));
+    ui.painter().rect(bar, 10.0, WELL, Stroke::new(1.0_f32, EDGE));
+    let (mut x, mut pressed) = (3.0, None);
+    for (i, name) in names.iter().enumerate() {
+        let cell = part(l, bar, x, x + wide[i]).shrink2(vec2(0.0, 3.0));
+        x += wide[i];
+        if now == i {
+            ui.painter().rect_filled(cell, 7.0, RAISED);
+        }
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, name, strong(14.5), if now == i { TEXT } else { QUIET });
+        if ui.interact(cell, Id::new(("view", i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && now != i {
+            pressed = Some(i);
+        }
+    }
+    (all, pressed)
+}
+
+/// Keys of the game with what each opens, spread over `line`.
+pub(crate) fn key_caps(ui: &egui::Ui, l: &str, line: Rect, keys: &[(&str, &str, &str)]) {
+    let caps: Vec<f32> = keys.iter().map(|k| (width(ui, k.0, strong(13.0)) + 12.0).max(31.0)).collect();
+    let names: Vec<String> = keys.iter().map(|k| tr(l, k.1, k.2)).collect();
+    let wide: Vec<f32> = names.iter().zip(&caps).map(|(n, cap)| cap + 6.0 + width(ui, n, plain(13.0))).collect();
+    let gap = ((line.width() - wide.iter().sum::<f32>()) / (keys.len() - 1).max(1) as f32).clamp(6.0, 40.0);
+    let mut x = 0.0;
+    for (i, name) in names.into_iter().enumerate() {
+        let cap = Rect::from_center_size(part(l, line, x, x + caps[i]).center(), vec2(caps[i], 22.0));
+        ui.painter().rect(cap, 7.0, Color32::TRANSPARENT, Stroke::new(1.0_f32, Color32::from_rgb(78, 60, 102)));
+        ui.painter().text(cap.center(), Align2::CENTER_CENTER, keys[i].0, strong(13.0), Color32::from_rgb(217, 207, 228));
+        put(ui, l, part(l, line, x + caps[i] + 6.0, x + wide[i] + 1.0), name, plain(13.0), QUIET);
+        x += wide[i] + gap;
+    }
+}
+
+/// A card's top: a sky 124 high whose sun stands from the sea (0) to clear of it (1), or a ring.
+pub(crate) fn sky_band(ui: &mut egui::Ui, band: Rect, height: f32, ring: bool) {
+    let sky = shade(ui.ctx(), "sky wide", [4, 248], |_, v| if v < 0.677 { mix([(43, 22, 64), (109, 42, 102), (201, 82, 124)], v / 0.677) } else { mix([(138, 58, 108), (84, 40, 75), (33, 23, 46)], (v - 0.677) / 0.323) });
+    egui::Image::new((sky.id(), band.size())).rounding(egui::Rounding { nw: 14.0, ne: 14.0, ..Default::default() }).paint_at(ui, band);
+    let (x, horizon) = (band.center().x, band.top() + 84.0);
+    sun(ui, Rect::from_min_max(band.min, pos2(band.right(), horizon)), pos2(x, horizon - 60.0 * (0.13 + 1.1 * height) + 30.0), 30.0, true, ring);
+    for (down, wide) in [(6.0, 56.0), (13.0, 40.0), (21.0, 22.0)] {
+        ui.painter().rect_filled(Rect::from_center_size(pos2(x, horizon + down), vec2(wide, 2.0)), 1.0, SUN.gamma_multiply(0.25 + if ring { 0.0 } else { 0.6 * height }));
+    }
+}
+
+/// A line of facts: what it is, and on the far side the fact.
+pub(crate) fn fact(ui: &mut egui::Ui, l: &str, tall: f32, name: String, value: String, color: Color32) {
+    let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), tall), Sense::hover());
+    ui.painter().hline(line.x_range(), line.top(), Stroke::new(1.0_f32, EDGE));
+    let end = put(ui, l, line, name, plain(13.0), QUIET);
+    far(ui, l, line, value, plain(13.0), color, line.width() - end - 8.0);
+}
+
+/// [`put`] at the far end of `rect`, in `room` at most.
+pub(crate) fn far(ui: &egui::Ui, l: &str, rect: Rect, text: String, font: FontId, color: Color32, room: f32) {
+    let (at, side) = if l == "ar" { (rect.left_center(), Align2::LEFT_CENTER) } else { (rect.right_center(), Align2::RIGHT_CENTER) };
+    fitted(ui.painter(), at, side, text, font, color, room);
+}
+
+/// The bar beside Play: `buttons` at its far end, and the room left for words.
+pub(crate) fn beside_play(ui: &mut egui::Ui, l: &str, buttons: impl FnOnce(&mut egui::Ui)) -> Rect {
+    let mut room = ui.available_rect_before_wrap();
+    room.max.x -= 8.0;
+    let dir = if l == "ar" { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(room).layout(dir));
+    buttons(&mut child);
+    part(l, room, 0.0, (room.width() - child.min_rect().width() - 16.0).max(0.0))
 }
 
 fn chevron(ui: &egui::Ui, at: egui::Pos2, r: f32, up: bool) {
@@ -1195,7 +1231,7 @@ pub(crate) fn control(ui: &mut egui::Ui, l: &str, id: &str, values: &[Choice], n
     let inner = rect.width() - 6.0;
     let sum = need.iter().sum::<f32>();
     if names.len() > 6 || sum > inner {
-        return list(ui, l, id, rect, &values, &names, at, lit);
+        return list(ui, l, id, rect, &names, at, lit).map(|i| values[i].0);
     }
     ui.painter().rect(rect, 10.0, WELL, Stroke::new(1.0_f32, EDGE));
     // As wide as each other, unless one needs more.
@@ -1260,17 +1296,15 @@ fn slider(ui: &mut egui::Ui, l: &str, id: &str, rect: Rect, steps: &[Choice], no
         Some(i) => tr(l, steps[i].1, steps[i].2),
         None => tr(l, "Original", "الأصلي"),
     };
-    let (end, side) = if l == "ar" { (rect.left_center(), Align2::LEFT_CENTER) } else { (rect.right_center(), Align2::RIGHT_CENTER) };
-    fitted(ui.painter(), end, side, value, plain(14.5), if lit { Color32::from_rgb(255, 244, 238) } else { Color32::from_rgb(191, 180, 205) }, 48.0);
+    far(ui, l, rect, value, plain(14.5), if lit { Color32::from_rgb(255, 244, 238) } else { Color32::from_rgb(191, 180, 205) }, 48.0);
     let pointer = response.interact_pointer_pos().filter(|_| response.dragged() || response.clicked())?;
     let along = if l == "ar" { track.right() - pointer.x } else { pointer.x - track.left() };
     let to = steps[(along / track.width() * last).round().clamp(0.0, last) as usize].0;
     (to != now && !(to == "default" && !lit)).then_some(to)
 }
 
-/// Many names: the chosen one, and the rest in a list that opens under it.
-#[allow(clippy::too_many_arguments)]
-fn list(ui: &mut egui::Ui, l: &str, id: &str, rect: Rect, values: &[Choice], names: &[String], at: Option<usize>, lit: bool) -> Option<&'static str> {
+/// Many names: the chosen one, and the rest in a list that opens under it. Returns the place of the one picked.
+pub(crate) fn list(ui: &mut egui::Ui, l: &str, id: &str, rect: Rect, names: &[String], at: Option<usize>, lit: bool) -> Option<usize> {
     let response = ui.interact(rect, Id::new((id, "list")), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
     let edge = if lit { EMBER } else if response.hovered() && ui.is_enabled() { Color32::from_rgb(78, 60, 102) } else { EDGE };
     ui.painter().rect(rect, 10.0, WELL, Stroke::new(1.0_f32, edge));
@@ -1297,7 +1331,7 @@ fn list(ui: &mut egui::Ui, l: &str, id: &str, rect: Rect, values: &[Choice], nam
                 }
                 put(ui, l, line.shrink2(vec2(10.0, 0.0)), name.clone(), plain(14.5), TEXT);
                 if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && at != Some(i) {
-                    picked = Some(values[i].0);
+                    picked = Some(i);
                 }
             }
             picked
