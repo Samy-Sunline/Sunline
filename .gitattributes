@@ -1,2 +1,2 @@
-patches/*.patch text eol=lf
+patches/*.patch -text
 source/assets/arabic-profile/* binary

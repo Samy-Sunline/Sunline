@@ -10,6 +10,9 @@ pub fn dir(engine: &str) -> PathBuf {
         "darner" => local.join("darner").join("cache-sunline"),
         "cnf" => local.join("larp").join("cache"),
         "native" => local.join("vodka").join("native"),
+        // 5.0's Native keeps its converted shaders beside itself, and what it builds of them in the cache of 5.0.
+        "native5" => PathBuf::from(super::here("Vodka2")).join("target").join("release").join("native"),
+        "sunline5" => local.join("vodka").join("cache5"),
         _ => local.join("vodka").join("cache"),
     }
 }
@@ -54,6 +57,29 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// What an engine's shaders take, in MB.
+pub fn used_mb(engine: &str) -> u64 {
+    if engine != "native5" {
+        return size_mb(&dir(engine));
+    }
+    converted().iter().filter_map(|f| f.metadata().ok()).map(|m| m.len()).sum::<u64>() >> 20
+}
+
+/// Deletes them: the next start builds them again.
+pub fn delete(engine: &str) {
+    if engine == "native5" {
+        converted().iter().for_each(|f| _ = std::fs::remove_file(f));
+    } else {
+        let _ = std::fs::remove_dir_all(dir(engine));
+    }
+}
+
+/// 5.0's Native has its shaders beside the programs of both engines' Native: only these files are shaders.
+fn converted() -> Vec<PathBuf> {
+    let all = std::fs::read_dir(dir("native5")).into_iter().flatten().flatten().map(|e| e.path());
+    all.filter(|p| p.is_file() && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("render.pack"))).collect()
 }
 
 /// The folder's size in MB, for the delete button.

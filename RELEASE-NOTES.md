@@ -1,11 +1,15 @@
-# Sunline 3.0 - Sunline Engine 4.0
+# Sunline 3.0 - Sunline Engine 5.0
 
 **تحدّث من إصدار سابق؟** افتح Sunline واضغط **التحديثات** ثم حدّث. تبقى إعداداتك وحفظك كما هي. إذا لم يُفتح Sunline وحده بعد التحديث فافتحه بنفسك. وإن كان إصدارك b28 أو أقدم، فأول تشغيل للعبة يبني جزءًا من الشيدرز مرة واحدة.
 
 **لأول مرة؟** حمّل `Sunline-v3.0-bN.zip`، وفكّه في أي مكان (الأفضل على SSD)، ثم افتح `Sunline.exe` واختر مجلد اللعبة واضغط **تشغيل**.
 
 ### الجديد في هذا التحديث
-- **محرك أحدث:** انتقل Sunline Engine 4.0 من نسخة تجريبية إلى إصدار مستقر من مطوّريه، ومعه كل تعديلات Sunline. ذاكرة كرت أقل مع تتبع الأشعة على NVIDIA، وصوت أخف على المعالج، وإصلاحات للأعطال. يأخذ Sunline نسخة من حفظك قبل أول تشغيل.
+- **Sunline Engine 5.0، المحرك الرئيسي الجديد:** يعمل وحده بعد التحديث، ومعه كل تعديلات Sunline: قائمة F10 ولوحة F9 بالعربية، وتجهيز الشيدرز قبل ظهور اللعبة، والتعريب واللهجتان، والغش والمودات والأونلاين. حفظك وإعداداتك كما هي، ويأخذ Sunline نسخة من حفظك قبل أول تشغيل. يبني المحرك شيدرز خاصة به في المرة الأولى.
+- **اختر محركك:** بطاقة «المحرك» في الرسوم والأداء فيها 5.0 و4.0. وإن واجهت مشكلة مع الجديد فارجع إلى 4.0 بضغطة، وشيدرز كل محرك تبقى كما هي.
+- **Native مع المحرك الجديد (تجريبي ومطفأ):** يحوّل أول تشغيل له شيدرز اللعبة في نحو 10 دقائق، ويظهر التقدّم داخل Sunline. أما الباقي فلك أن تنتظره أو تضغط «العب الآن» فيكتمل بعد إغلاق اللعبة. يحتاج إلى 10 غيغابايت خالية.
+- **خيارات أكثر مع المحرك الجديد:** دقات للشاشات العريضة، ومكان الواجهة فيها، وحد الإطارات 80 و100 و144 و240، ودقة DLSS 5 من 25% إلى 100%، وHDR بطريقة RenoDX.
+- **والمحرك 4.0 أحدث أيضًا:** انتقل من نسخة تجريبية إلى إصدار مستقر من مطوّريه، ومعه كل تعديلات Sunline. ذاكرة كرت أقل مع تتبع الأشعة على NVIDIA، وصوت أخف على المعالج، وإصلاحات للأعطال. يأخذ Sunline نسخة من حفظك قبل أول تشغيل.
 - **طريقة رسم جديدة اسمها Native (تجريبية ومطفأة):** تشغّلها من الرسوم والأداء إذا أردت. أول تشغيل لها يجهّز شيدرز خاصة بها لعدة دقائق، والشيدرز العادية تبقى كما هي. تعمل على RTX وRX 9000 فقط. قد تتوقف اللعبة على بعض كروت NVIDIA بعد 20 إلى 50 دقيقة، وعندها أطفئها.
 - **AMD Anti-Lag 2:** تأخير أقل بين ضغطك واستجابة اللعبة على كروت AMD.
 - **الأونلاين VI:MP 0.3.9:** القتال والسقوط وركوب السيارات أقرب إلى ما يفعله اللاعب الآخر فعلًا، والقطارات والغمازات والأبواب يراها الجميع، وزر M يفتح الخريطة الكاملة في التجول الحر، وفي قائمة الإيقاف خيار للخروج من السيرفر. **يجب أن يكون هذا التحديث عند كل من يلعب معك.**
@@ -53,7 +57,11 @@
 **New here?** Download `Sunline-v3.0-bN.zip`, extract it anywhere (an SSD is best), open `Sunline.exe`, choose your game folder and press **Play**. The engine comes built in the zip with Microsoft's D3D12 runtime and NVIDIA's DLSS / frame generation files (see `THIRD-PARTY-NOTICES.txt`).
 
 ### New in this update
-- **A newer engine:** Sunline Engine 4.0 went from a test release to a stable one of its makers, with all of Sunline's changes. Ray tracing takes less card memory on NVIDIA, sound is lighter on the processor, and crashes were fixed. Your saves are backed up before its first start.
+- **Sunline Engine 5.0, the new main engine:** it is used by itself after the update, with all of Sunline's changes: the F10 menu and the F9 panel in Arabic, the shaders before the game shows, the Arabic translation and its two dialects, the cheats, the mods and online. Your saves and settings stay, and your saves are backed up before its first start. It builds shaders of its own the first time.
+- **Choose your engine:** the Engine card under Graphics has 5.0 and 4.0. If the new one gives you trouble, go back to 4.0 with one press; each engine keeps its own shaders.
+- **Native on the new engine (a trial, off by default):** its first start converts the game's shaders in about 10 minutes, and Sunline shows how far it is. Wait for the rest, or press Play now and it is finished after you close the game. It needs 10 GB free.
+- **More options on the new engine:** sizes for wide screens and where the HUD goes on them, frame limits of 80, 100, 144 and 240, DLSS 5 resolution from 25% to 100%, and HDR by RenoDX.
+- **Engine 4.0 is newer too:** it went from a test release to a stable one of its makers, with all of Sunline's changes. Ray tracing takes less card memory on NVIDIA, sound is lighter on the processor, and crashes were fixed. Your saves are backed up before its first start.
 - **Native, a new way of drawing (a trial, off by default):** turn it on under Graphics if you want it. Its first start prepares shaders of its own for several minutes; the usual ones stay as they are. RTX and RX 9000 cards only. On some NVIDIA cards the game may stop after 20 to 50 minutes: turn it off then.
 - **AMD Anti-Lag 2:** less delay between your press and the game on AMD cards.
 - **Online is VI:MP 0.3.9:** fights, falls and driving look closer to what the other player really does; trains, indicators and doors are seen by everyone; M opens the full map in free roam, and the pause menu can leave the server. **Everyone who plays with you needs this update.**

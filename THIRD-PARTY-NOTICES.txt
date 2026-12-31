@@ -89,3 +89,10 @@ Sunline is GPL-3.0-or-later (LICENSE). No game files are included.
 16. Better Speedometer 1.0.0 (Pranav Yannam and contributors, https://github.com/Yannam-Builds/better-speedometer, commit
     8f195a3), GPL-3.0-or-later: mods\better-speedometer\BetterSpeedometer.asi, built from its source with the change in
     mods-source\better-speedometer\SUNLINE.md. Its source and LICENSE are in the Sunline repository, mods-source\.
+
+17. Sunline Engine 5.0: Tequila 1.0.0 (Xmarc / recompdev and its contributors, https://github.com/recompdev/tequila, commit
+    8b1d359), GPL-3.0-or-later, built from its source with our patch (patches\sunline-engine-5.patch):
+    Vodka2\target\release\tequila.exe and shader-replace5\. Its licence is Vodka2\LICENSE-5.0, and the people and projects its
+    parts come from (Vodka, Hustler, Darner, LarpSandwich and others) are in Vodka2\ATTRIBUTION-5.0.md. Inside it: Microsoft's
+    D3D12Core.dll (item 1), IBM Plex Sans Arabic (item 14, whole letters for the F9 and F10 panels) and the fonts and other
+    material that file names.

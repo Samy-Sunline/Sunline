@@ -38,7 +38,7 @@ index ce0a43c..bc87496 100644
              g_next = now + 10;
              return;
 diff --git a/src/ui.cpp b/src/ui.cpp
-index ecec4a4..7713226 100644
+index ecec4a4..2681ce6 100644
 --- a/src/ui.cpp
 +++ b/src/ui.cpp
 @@ -2158,6 +2158,8 @@ WORD g_padNow = 0, g_padPrev = 0, g_padSwallow = 0;
@@ -64,11 +64,13 @@ index ecec4a4..7713226 100644
      }();
      return detected;
  }
-@@ -2377,7 +2382,7 @@ const char* layerName() {
+@@ -2376,8 +2381,8 @@ const char* layerName() {
+                                : underLarpMoreBetter() ? "larp-more-better (larp)" : underMandy() ? "Mandy" : programIs(L"clancy") ? "clancy-larp"
                                 : programIs(L"vcrr") ? "vcrr" : programIs(L"kestrel-next") ? "Kestrel Next" : programIs(L"revive-runtime") ? "ReVIve"
                                 : "larp (CNF)";
-         case Layer::Vodka: return underBogdy() ? "VIctory Bogdy" : underTequila() ? "Tequila (Vodka)"
+-        case Layer::Vodka: return underBogdy() ? "VIctory Bogdy" : underTequila() ? "Tequila (Vodka)"
 -                                : underVodkaContinued() ? "Vodka Continued" : underVodkaRdna() ? "vodka-rdna (Vodka)" : "Vodka";
++        case Layer::Vodka: return underBogdy() ? "VIctory Bogdy" : underTequila() ? "Sunline Engine"
 +                                : underVodkaRdna() ? "vodka-rdna (Vodka)" : "Sunline Engine";  // Sunline: the name its launcher shows
          case Layer::Shadder: return underShadderNative() ? "SHADDER Native" : "SHADDER (larp)";
          case Layer::Coroq: return "Coroq";

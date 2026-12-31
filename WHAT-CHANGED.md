@@ -2,7 +2,7 @@
 
 **[بالعربية](#ما-الذي-تغيّر-في-المحرك-والمشغّل)** · **[English](#english)**
 
-Up to build 31, 30 December 2026. What each update brings to the player is in [RELEASE-NOTES.md](RELEASE-NOTES.md). The makers of every part, and the licences, are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+Up to build 31, 31 December 2026. What each update brings to the player is in [RELEASE-NOTES.md](RELEASE-NOTES.md). The makers of every part, and the licences, are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ---
 
@@ -10,9 +10,23 @@ Up to build 31, 30 December 2026. What each update brings to the player is in [R
 
 # ما الذي تغيّر في المحرك والمشغّل
 
-حتى البناء 31، بتاريخ 30 ديسمبر 2026.
+حتى البناء 31، بتاريخ 31 ديسمبر 2026.
 
-## 1. المحرك: Sunline Engine 4.0
+## المحرك الرئيسي: Sunline Engine 5.0
+
+جديد البناء 31. يُبنى من مصدره المفتوح (الإصدار 1.0.0 من مطوّريه)، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine-5.patch](patches/sunline-engine-5.patch). المحركان في مجلد واحد، ولهما الحفظ والإعدادات والمودات نفسها، ولكل منهما شيدرز خاصة به.
+
+| التعديل | ماذا يفعل | أين |
+|---|---|---|
+| الشيدرز قبل اللعبة | تبقى نافذة اللعبة مخفية حتى تجهز الشيدرز، ويظهر التقدّم داخل Sunline | `lifecycle.rs` ‏`host.rs` ‏`make.rs` |
+| تشغيل اللعبة المعرّبة | يقبل المحرك ملف التشغيل الذي عدّله التعريب، ومعه Native. وتعمل معه حمايات المحرك من الأعطال كما تعمل مع الملف الأصلي | `prepare.rs` ‏`native.rs` |
+| قوائم المحرك بالعربية | F10 وF9 والتنبيهات ونوافذ Native بالعربية ومن اليمين إلى اليسار، بنحو 2000 نص وخط عربي مدمج | `overlay/lang.rs` ‏`overlay/canvas.rs` ‏`panels/paint.rs` |
+| تفريغ الرام | عند انخفاض الرام يعيد إلى ويندوز ما لا تستخدمه اللعبة، بالتدريج ودون حذف محتواه. له مفتاح إيقاف | `sunline_ram.rs` |
+| الشكل والاسم | شعار Sunline وأيقونته واسم المحرك في كل قوائمه ورسائله | `tequila_ui.rs` ‏`exe_icon.rs` |
+
+ويشغّله Sunline كما يشغّل 4.0: طابور الحسابات الثاني متوقف، والدقة تُرسل عند التشغيل، وMFG Unlocker يعمل عند الحاجة، وإصلاح البحر لكروت AMD. ويُختار Native بمفتاحه، وإن تعذّر تشغيله أكمل المحرك بالطريقة العادية وحده.
+
+## 1. المحرك السابق: Sunline Engine 4.0
 
 يُبنى المحرك من مصدره المفتوح، ثم نضيف إليه تعديلاتنا في ملف واحد: [sunline-engine.patch](patches/sunline-engine.patch) (الإصدار v3b، ‏34 ملفًا).
 
@@ -78,6 +92,8 @@ Up to build 31, 30 December 2026. What each update brings to the player is in [R
 
 ### البناء 31
 
+- **اختيار المحرك:** بطاقة «المحرك» في الرسوم والأداء وفي الإعدادات. 5.0 هو الرئيسي، و4.0 باقٍ.
+- **خيارات كل محرك:** تعرض صفحة الرسوم ما يدعمه المحرك المختار فقط.
 - **مفتاح Native** في الرسوم والأداء: يظهر على الكروت التي يعمل عليها فقط، ومطفأ حتى تشغّله.
 - **AMD Anti-Lag 2** لكروت AMD.
 - **صفحة الشيدرز:** ترى حجم شيدرز Native وتحذفها وحدها.
@@ -158,9 +174,23 @@ Up to build 31, 30 December 2026. What each update brings to the player is in [R
 
 # English
 
-Up to build 31, 30 December 2026.
+Up to build 31, 31 December 2026.
 
-## 1. The engine: Sunline Engine 4.0
+## The main engine: Sunline Engine 5.0
+
+New in build 31. It is built from its open source (release 1.0.0 of its makers), and our changes go on top in one file: [sunline-engine-5.patch](patches/sunline-engine-5.patch). Both engines are in one folder with the same saves, settings and mods, and each has its own shaders.
+
+| Change | What it does | Where |
+|---|---|---|
+| Shaders before the game | The game's window stays hidden until its shaders are ready, and Sunline shows how far they are | `lifecycle.rs` `host.rs` `make.rs` |
+| The translated game | The engine, and its Native, take the EXE the Arabic translation changed, and the engine's guards against crashes work with it as with the original | `prepare.rs` `native.rs` |
+| The engine's panels in Arabic | F10, F9, the notices and Native's windows in Arabic, right to left: about 2,000 texts and an Arabic font inside | `overlay/lang.rs` `overlay/canvas.rs` `panels/paint.rs` |
+| RAM drain | When RAM runs low, what the game does not use goes back to Windows, a little at a time. It has an off switch | `sunline_ram.rs` |
+| Name and look | Sunline's logo, its icon and the engine's name in all its panels and messages | `tequila_ui.rs` `exe_icon.rs` |
+
+Sunline starts it as it starts 4.0: the second compute queue off, the resolution given at the start, MFG Unlocker when it is needed, and the sea fix on AMD cards. Native has its switch, and where it cannot start the engine goes on the usual way by itself.
+
+## 1. The engine before it: Sunline Engine 4.0
 
 The engine is built from its open source with our changes in one file: [sunline-engine.patch](patches/sunline-engine.patch) (version v3b, 34 files).
 
@@ -226,6 +256,8 @@ These are its makers' fixes, and the numbers are from their PCs.
 
 ### Build 31
 
+- **Choosing the engine:** the Engine card under Graphics and in Settings. 5.0 is the main one, and 4.0 stays.
+- **Each engine's options:** the Graphics page shows only what the chosen engine has.
 - **A switch for Native** on the Graphics page: shown only on cards it runs on, and off until you turn it on.
 - **AMD Anti-Lag 2** for AMD cards.
 - **The shaders page:** shows how much Native's shaders take, and deletes them alone.

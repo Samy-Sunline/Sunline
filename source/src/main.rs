@@ -11,6 +11,7 @@ mod gamecheck;
 mod navigation;
 mod arabic;
 mod cnf_settings;
+mod engine5_settings;
 mod engine_settings;
 mod dlss5;
 mod run;
@@ -47,7 +48,7 @@ enum Build {
     Nvidia,
     /// CNF (larp, gamingwithhomie) + our fixes: the graphics heap fed to the card.
     Cnf,
-    /// Sunline Engine 4.0, for NVIDIA and AMD Radeon cards (its makers are in THIRD-PARTY-NOTICES.txt).
+    /// Sunline Engine 5.0 or 4.0 ([`Settings::engine4`] says which), for NVIDIA and AMD Radeon cards (its makers are in THIRD-PARTY-NOTICES.txt).
     /// The names in launcher.json stay as they were, so everyone's settings still read.
     #[serde(rename = "Vodka2", alias = "Vodka")]
     Sunline,
@@ -60,12 +61,17 @@ impl Build {
 
     fn name(self) -> &'static str {
         match self {
-            Build::Sunline => "Sunline Engine 4.0",
+            Build::Sunline => ENGINE5,
             Build::Cnf => "Sunline CNF Engine",
             Build::Nvidia => "Sunline Darner Engine",
         }
     }
 }
+
+/// Sunline's two engines, in one folder with the same saves, settings, mods and NVIDIA files: the main one, and the
+/// one before it.
+const ENGINE5: &str = "Sunline Engine 5.0";
+const ENGINE4: &str = "Sunline Engine 4.0";
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Debug)]
 enum Gpu {
@@ -110,6 +116,8 @@ struct Settings {
     overlay_arabic: bool,
     /// The engine's other renderer, in its `native` folder: newer, a trial, and with shaders of its own.
     native: bool,
+    /// Sunline Engine 4.0 in place of 5.0, the main one.
+    engine4: bool,
     /// A dialect in place of the translation in Modern Standard Arabic (dialect.rs); empty: none.
     arabic_dialect: String,
     /// Menus, objectives and help in English, dialogue and phone in Arabic.
@@ -242,6 +250,7 @@ impl Default for Settings {
             arabic_videos: false,
             overlay_arabic: true,
             native: false,
+            engine4: false,
             arabic_dialect: String::new(),
             arabic_start: true,
             discord: true,
@@ -514,7 +523,7 @@ impl Settings {
         };
         let (kept_cnf, mut kept_engine) = (kept_f10(&self.cnf_game), kept_f10(&self.engine_game));
         // The screen's HDR, the controller and the F9 and F10 panels are the player's, not a preset's.
-        for item in engine_settings::ENGINE_ITEMS.iter().filter(|i| i.section >= 9) {
+        for item in engine5_settings::ENGINE5_ITEMS.iter().chain(engine_settings::ENGINE_ITEMS).filter(|i| i.section >= 9) {
             if let Some(v) = self.engine_game.get(item.key) {
                 kept_engine.push((item.key.to_owned(), v.clone()));
             }
@@ -686,9 +695,10 @@ impl Settings {
             Build::Cnf => std::fs::read_to_string(Path::new(self.cnf_repo.trim()).join("sunline-build.txt"))
                 .map(|t| t.trim() == CNF_COMMIT)
                 .unwrap_or(false),
-            Build::Sunline => std::fs::read_to_string(self.engine_dir().join("sunline-build.txt"))
-                .map(|t| t.trim() == run::ENGINE_BUILD)
-                .unwrap_or(false),
+            Build::Sunline => {
+                let (mark, build) = if self.engine4 { ("sunline-build.txt", run::ENGINE_BUILD) } else { ("sunline-build5.txt", run::ENGINE5_BUILD) };
+                std::fs::read_to_string(self.engine_dir().join(mark)).is_ok_and(|t| t.trim() == build)
+            }
         }
     }
 
@@ -721,14 +731,27 @@ impl Settings {
         match self.build {
             Build::Nvidia => Path::new(self.nv_repo.trim()).join("target").join("release").join("darner.exe").to_string_lossy().into_owned(),
             Build::Cnf => Path::new(self.cnf_repo.trim()).join("target").join("release").join("larp.exe").to_string_lossy().into_owned(),
-            Build::Sunline => self.engine_dir().join("target").join("release").join("vodka.exe").to_string_lossy().into_owned(),
+            Build::Sunline => self.engine_dir().join("target").join("release").join(if self.engine4 { "vodka.exe" } else { "tequila.exe" }).to_string_lossy().into_owned(),
         }
     }
 
-    /// Native can be played here: its files are in the engine's folder, and the card and Windows are ones it runs on.
+    /// The main engine, 5.0, is the chosen one.
+    fn engine5(&self) -> bool {
+        self.build.is_sunline() && !self.engine4
+    }
+
+    /// The chosen engine's name.
+    fn engine_name(&self) -> &'static str {
+        if self.build.is_sunline() && self.engine4 { ENGINE4 } else { self.build.name() }
+    }
+
+    /// Native can be played here: its files are there (in 5.0's own EXE, or 4.0's `native` folder), and the card and
+    /// Windows are ones it runs on.
     fn native_ready(&self) -> bool {
         let card = gpu_found().flatten().map(|(_, card)| card).unwrap_or_default();
-        self.build.is_sunline() && Path::new(&self.victory_exe()).with_file_name("native").join("vodka-native.exe").is_file() && hardware::native_runs(&card, hardware::windows_build())
+        let exe = PathBuf::from(self.victory_exe());
+        let program = if self.engine5() { exe } else { exe.with_file_name("native").join("vodka-native.exe") };
+        self.build.is_sunline() && program.is_file() && hardware::native_runs(&card, hardware::windows_build())
     }
 
     /// The engine's folder. It and its EXE keep their names: moved, the graphics card may build the shaders
@@ -745,7 +768,9 @@ impl Settings {
 
     /// The F10 options of CNF or the engine, and the player's choices for them.
     fn f10(&self) -> (&'static [cnf_settings::CnfItem], &BTreeMap<String, String>) {
-        if self.build.is_sunline() {
+        if self.engine5() {
+            (&engine5_settings::ENGINE5_ITEMS, &self.engine_game)
+        } else if self.build.is_sunline() {
             (engine_settings::ENGINE_ITEMS, &self.engine_game)
         } else {
             (cnf_settings::CNF_ITEMS, &self.cnf_game)
@@ -777,6 +802,14 @@ impl Settings {
 
 
 
+    /// Choices made on 4.0 that 5.0 has under other names.
+    fn carry_names(&mut self) {
+        for (old, new) in engine5_settings::RENAMED {
+            let Some(v) = self.engine_game.get(*old).filter(|v| *v != "default").cloned() else { continue };
+            self.engine_game.entry((*new).to_owned()).or_insert(v);
+        }
+    }
+
     fn load() -> Settings {
         let mut s: Settings = std::fs::read_to_string(Self::file()).map(|t| settings_from(&t)).unwrap_or_default();
         s.drain_warn_min = s.drain_warn_min.clamp(5, 120);
@@ -791,6 +824,7 @@ impl Settings {
         if s.build != Build::Sunline {
             s.build = Build::Sunline;
         }
+        s.carry_names();
         s.find_game(false);
         // Old defaults (empty, or VIctory's own folders) move to the Sunline folder.
         if s.game.is_empty() {
@@ -864,6 +898,12 @@ struct Progress {
     phase: String,
     done: usize,
     total: usize,
+    /// Native's work, step by step: which of how many.
+    step: String,
+    /// Native could not start here: the engine went on with its usual way of drawing.
+    native_off: bool,
+    /// What is left of it may be put off to after the game: the file that says so.
+    play_now: Option<PathBuf>,
     line: String,
     log: Vec<String>,
     running: bool,
@@ -876,6 +916,9 @@ struct Progress {
     /// [`memory_guard`]'s warning: the start waits for the player's choice in [`App::memory_dialog`].
     memory_warning: Option<String>,
 }
+
+/// Each engine's last session: 5.0, 4.0, CNF and Darner.
+const SESSION_LOGS: [&str; 4] = ["engine5-run.log", "engine-run.log", "cnf-run.log", "nvidia-run.log"];
 
 struct Shots {
     dir: PathBuf,
@@ -943,7 +986,7 @@ struct App {
     cnf_seen: Option<std::time::SystemTime>,
     engine_seen: Option<std::time::SystemTime>,
     /// The last session of Darner and of CNF, read again when its log changes.
-    sessions: [(Option<std::time::SystemTime>, Option<summary::Summary>); 3],
+    sessions: [(Option<std::time::SystemTime>, Option<summary::Summary>); 4],
     /// What the last build press found missing (Git, Rust, C++ tools, dxc, disk space).
     saves: saves_page::Shared,
     gpu_tried: bool,
@@ -2120,6 +2163,10 @@ impl App {
                 if self.s.mods_on.get(mods::GOALS).copied().unwrap_or(false) {
                     read.remove("first_person_key");
                 }
+                // The 60 that Sunline itself gives 5.0 for "Original" (run.rs).
+                if self.s.engine5() && read.get("frame_rate").is_some_and(|v| v == "60") && cnf_settings::value(self.s.f10().1, "frame_rate") == "default" {
+                    read.remove("frame_rate");
+                }
                 self.s.f10_mut().extend(read);
             }
         }
@@ -2209,9 +2256,12 @@ impl App {
         const QUICK: [(Icon, &str, &str, &[&str]); 4] = [
             (Icon::Screen, "Picture", "الصورة", &["resolution", "upscaler", "upscaler_mode", "ray_tracing"]),
             (Icon::Gauge, "Smoothness", "السلاسة", &["frame_generation", "frame_generator", "frame_rate", "vsync", "reflex", "anti_lag"]),
-            (Icon::Bolt, "DLSS 5", "DLSS 5", &["neural_rendering", "neural_rendering_scale", "neural_rendering_strength"]),
+            (Icon::Bolt, "DLSS 5", "DLSS 5", &["neural_rendering", "neural_rendering_scale", "neural_rendering_strength", "nr_intensity"]),
             (Icon::Chip, "Lighter on the PC", "تخفيف الحمل على الجهاز", &["texture_detail", "draw_scale", "crowd_density", "traffic_density"]),
         ];
+        if own_engine {
+            self.engine_card(ui);
+        }
         for (icon, en, ar, keys) in QUICK {
             if !keys.iter().any(|k| *k == "ray_tracing" || self.f10_applies(k)) {
                 continue;
@@ -2234,7 +2284,6 @@ impl App {
         if own_engine && self.s.gpu == Gpu::Amd {
             self.amd_water_card(ui);
         }
-        self.native_card(ui);
         group_card(ui, &l, Icon::Keyboard, tr(&l, "In the game", "داخل اللعبة"), (0, 0), 0.0, |ui| {
             ui.add_space(4.0);
             let mut keys = vec![("F10", "Settings", "الإعدادات"), ("F9", "Performance panel", "لوحة الأداء"), ("F7", "First person", "منظور الشخص الأول")];
@@ -2360,19 +2409,46 @@ impl App {
         }
     }
 
-    /// The engine's other renderer: off until the player asks for it, and only where it runs.
-    fn native_card(&mut self, ui: &mut egui::Ui) {
-        if !self.s.native_ready() {
-            return;
-        }
+    /// The engine: 5.0, the main one, or 4.0; and its other renderer, off until the player asks for it and only where
+    /// it runs.
+    fn engine_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        group_card(ui, &l, Icon::Sliders, tr(&l, "Way of drawing", "طريقة الرسم"), (0, 0), 0.0, |ui| {
+        group_card(ui, &l, Icon::Chip, tr(&l, "Engine", "المحرك"), (0, 0), 0.0, |ui| {
+            ui.add_space(4.0);
+            row(ui, &l, |ui| {
+                let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                for (four, name) in [(false, ENGINE5), (true, ENGINE4)] {
+                    let picked = chip(ui, name.into(), self.s.engine4 == four, half);
+                    if !four {
+                        let r = picked.rect;
+                        new_tag(ui, egui::Rect::from_min_max(egui::pos2(r.left(), r.top() - 2.0), r.max), l == "ar");
+                    }
+                    if picked.clicked() && self.s.engine4 != four {
+                        self.adopt_f10();
+                        self.s.engine4 = four;
+                        self.shader_sizes = None;
+                        self.shader_delete = None;
+                    }
+                }
+            });
+            desc_label(ui, &l, tr_wrap(&l, "5.0 is the main one. Both have the same saves, settings and mods, and each builds its own shaders once.", "5.0 هو الرئيسي. لهما ملفات الحفظ والإعدادات والمودات نفسها، ويبني كل منهما شيدرز خاصة به مرة واحدة.", 90));
+            if !self.s.build_current() {
+                ui.label(RichText::new(tr(&l, "Its files are missing: download Sunline again", "ملفاته غير موجودة: نزّل Sunline من جديد")).color(SUNSET_PEACH));
+            }
+            if !self.s.native_ready() {
+                return;
+            }
             let about = tr_wrap(&l, "A newer way of drawing by the same engine. The shaders of the usual one stay as they are.", "طريقة رسم أحدث من المحرك نفسه. تبقى شيدرز الطريقة العادية كما هي.", 60);
             opt_row(ui, &l, opt_name(&l, "Native (trial)", "Native (تجريبي)", false), about, |ui| {
                 toggle(ui, &mut self.s.native);
             });
             if self.s.native {
-                ui.label(RichText::new(tr_wrap(&l, "Its first start prepares shaders of its own for several minutes. On some NVIDIA cards the game stops after 20 to 50 minutes, and some mods may not work with it: turn it off then. Online always uses the usual way.", "يجهّز أول تشغيل لها شيدرز خاصة بها لعدة دقائق. قد تتوقف اللعبة على بعض كروت NVIDIA بعد 20 إلى 50 دقيقة، وقد لا تعمل معها بعض المودات: أطفئها عندئذ. الأونلاين يعمل دائمًا بالطريقة العادية.", 90)).size(14.0).color(Color32::from_rgb(255, 190, 90)));
+                let warning = if self.s.engine5() {
+                    tr_wrap(&l, "Its first start converts the game's shaders: about 10 minutes, then up to half an hour that can be left for later. It needs 10 GB free on the drive of Sunline. Some mods and the two dialects may not work with it: turn it off then. Online always uses the usual way.", "يحوّل أول تشغيل لها شيدرز اللعبة: نحو 10 دقائق، ثم حتى نصف ساعة يمكن تأجيلها. تحتاج 10 غيغابايت خالية في قرص Sunline. قد لا تعمل معها بعض المودات واللهجتان: أطفئها عندئذ. الأونلاين يعمل دائمًا بالطريقة العادية.", 90)
+                } else {
+                    tr_wrap(&l, "Its first start prepares shaders of its own for several minutes. On some NVIDIA cards the game stops after 20 to 50 minutes, and some mods may not work with it: turn it off then. Online always uses the usual way.", "يجهّز أول تشغيل لها شيدرز خاصة بها لعدة دقائق. قد تتوقف اللعبة على بعض كروت NVIDIA بعد 20 إلى 50 دقيقة، وقد لا تعمل معها بعض المودات: أطفئها عندئذ. الأونلاين يعمل دائمًا بالطريقة العادية.", 90)
+                };
+                ui.label(RichText::new(warning).size(14.0).color(Color32::from_rgb(255, 190, 90)));
             }
         });
         ui.add_space(4.0);
@@ -2410,14 +2486,18 @@ impl App {
             "ray_reconstruction" => self.s.gpu != Gpu::Amd && (on(key) || self.engine_has(&["dlss/nvngx_dlssd.dll"])),
             "neural_rendering" | "reflex" => self.s.gpu != Gpu::Amd,
             "anti_lag" => self.s.gpu == Gpu::Amd,
+            // Each needs a file of NVIDIA's that Sunline does not bring: there once the player has put it in.
+            "beer_rr" => self.s.gpu != Gpu::Amd && (on(key) || self.engine_has(&["dlss/nvngx_dlssd.dll"])),
+            "frame_warp" => self.s.gpu != Gpu::Amd && (on(key) || self.engine_has(&["dlss/nvngx_latewarp.dll"])),
             // DLSS 5 turns DLSS upscaling on with it.
             "upscaler_mode" | "upscaler_sharpening" | "upscaler_sharpener" => on("upscaler") || nr,
             "scaling_mode" => !on("upscaler") && !nr,
             "frame_generator" => on("frame_generation"),
             "gamma" => !on("hdr"),
             "motion_blur_limit" | "motion_blur_scale" => cnf_settings::value(chosen, "motion_blur") != "off",
-            k if k.starts_with("hdr_") => on("hdr"),
-            k if k.starts_with("neural_rendering_") => nr,
+            // RenoDX's HDR has rows of its own, in F10.
+            k if k.starts_with("hdr_") => cnf_settings::value(chosen, "hdr") == "on",
+            k if k.starts_with("neural_rendering_") || k.starts_with("nr_") => nr,
             _ => true,
         }
     }
@@ -3204,9 +3284,9 @@ impl App {
     /// Each engine's shaders folder (its own): size, open and delete.
     fn shaders_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
-        let engines = [("vodka", "Sunline Engine 4.0"), ("native", "Native"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
+        let engines = [("sunline5", ENGINE5), ("native5", "5.0 · Native"), ("vodka", ENGINE4), ("native", "4.0 · Native"), ("cnf", "Sunline CNF Engine"), ("darner", "Sunline Darner Engine")];
         if self.shader_sizes.as_ref().is_none_or(|s| s.len() != engines.len()) {
-            self.shader_sizes = Some(engines.iter().map(|(e, _)| shaders::size_mb(&shaders::dir(e))).collect());
+            self.shader_sizes = Some(engines.iter().map(|(e, _)| shaders::used_mb(e)).collect());
         }
         let sizes = self.shader_sizes.clone().unwrap_or_default();
         card(ui, &tr(&l, "Shaders", "ملفات الشيدرز"), |ui| {
@@ -3217,7 +3297,7 @@ impl App {
                     let label = if confirm { tr(&l, "Sure? Delete", "متأكد؟ احذف") } else { tr(&l, "Delete", "حذف") };
                     if ui.add_enabled(sizes[i] > 0, egui::Button::new(label)).clicked() {
                         if confirm {
-                            let _ = std::fs::remove_dir_all(shaders::dir(engine));
+                            shaders::delete(engine);
                             self.shader_delete = None;
                             self.shader_sizes = None;
                         } else {
@@ -3239,7 +3319,7 @@ impl App {
     fn sessions_card(&mut self, ui: &mut egui::Ui) {
         let l = self.s.lang.clone();
         let logs = Path::new(&self.s.logs_dir);
-        for (i, name) in ["engine-run.log", "cnf-run.log", "nvidia-run.log"].iter().enumerate() {
+        for (i, name) in SESSION_LOGS.iter().enumerate() {
             let path = logs.join(name);
             let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
             if modified != self.sessions[i].0 {
@@ -3267,7 +3347,7 @@ impl App {
                     ("Errors", "الأخطاء", |s| if s.crashed { format!("{} ⚠", s.errors) } else { s.errors.to_string() }),
                 ];
                 let rtl = l == "ar";
-                let mut head = vec!["", "Sunline 4.0", "CNF", "Darner"];
+                let mut head = vec!["", "Sunline 5.0", "Sunline 4.0", "CNF", "Darner"];
                 if rtl {
                     head.reverse();
                 }
@@ -3298,18 +3378,17 @@ impl App {
         let l = self.s.lang.clone();
         let ready = self.s.ready_to_play();
         let was = self.s.build;
-        // Each engine with its standing: the engine gives the most frames, CNF is the most tested, Darner is the first one.
         // Darner and CNF are out of Sunline while their sources are offline (kept in "OLD ENGINE");
         // to bring one back, put its line back here:
         //   (Build::Cnf, "cnf", "Sunline CNF Engine  ·  Stable"),
         //   (Build::Nvidia, "darner", "Sunline Darner Engine  ·  Old"),
-        let engines = [(Build::Sunline, "vodka", "Sunline Engine 4.0")];
+        let shaders_of = if self.s.engine5() { "sunline5" } else { "vodka" };
         // On a Radeon only the engine plays: an engine chosen before falls back to it.
         if !self.s.engine_on_this_card(self.s.build) {
             self.s.build = Build::Sunline;
         }
-        if self.shader_sizes.as_ref().is_none_or(|s| s.len() != engines.len()) {
-            self.shader_sizes = Some(engines.iter().map(|(_, e, _)| shaders::size_mb(&shaders::dir(e))).collect());
+        if self.shader_sizes.as_ref().is_none_or(|s| s.len() != 1) {
+            self.shader_sizes = Some(vec![shaders::size_mb(&shaders::dir(shaders_of))]);
         }
         let size = self.shader_sizes.as_ref().and_then(|s| s.first().copied()).unwrap_or(0);
         let rtl = l == "ar";
@@ -3427,7 +3506,11 @@ impl App {
             let w = (ui.available_width() - 24.0) / 3.0;
             let built = self.s.build_current();
             let about = if built { tr(&l, &format!("Ready · shaders {size} MB"), &format!("جاهز · الشيدرز {size} MB")) } else { tr(&l, "Missing", "غير موجود") };
-            if home_card(ui, w, Icon::Chip, "Sunline Engine 4.0".into(), about, if built { READY_GREEN } else { SUNSET_PEACH }).clicked() {
+            let engine = home_card(ui, w, Icon::Chip, self.s.engine_name().into(), about, if built { READY_GREEN } else { SUNSET_PEACH });
+            if self.s.engine5() {
+                new_tag(ui, engine.rect, rtl);
+            }
+            if engine.clicked() {
                 self.page = Page::Advanced;
                 self.tab = 0;
             }
@@ -3468,7 +3551,7 @@ impl App {
             page_title(ui, tr(&l, "Diagnostics", "التشخيص"), None);
             ui.add_space(6.0);
             card(ui, &tr(&l, "Ready to play", "جاهزية التشغيل"), |ui| {
-                let engine = self.s.build.name();
+                let engine = self.s.engine_name();
                 for (valid, en, ar) in [
                     (Path::new(self.s.game_dir.trim()).is_dir(), "Game folder", "مجلد اللعبة"),
                     (exe_there(&self.s.game_exe), "Game EXE", "ملف تشغيل اللعبة"),
@@ -3512,8 +3595,8 @@ impl App {
     fn last_play_card(&mut self, ui: &mut egui::Ui, running: bool, failed: bool, message: &str, phase: &str) {
         let l = self.s.lang.clone();
         let logs = Path::new(&self.s.logs_dir);
-        let names = ["Sunline Engine 4.0", "Sunline CNF Engine", "Sunline Darner Engine"];
-        let newest = ["engine-run.log", "cnf-run.log", "nvidia-run.log"]
+        let names = [ENGINE5, ENGINE4, "Sunline CNF Engine", "Sunline Darner Engine"];
+        let newest = SESSION_LOGS
             .iter()
             .enumerate()
             .filter_map(|(i, f)| std::fs::metadata(logs.join(f)).and_then(|m| m.modified()).ok().map(|t| (t, i)))
@@ -3528,7 +3611,7 @@ impl App {
                 return;
             };
             if self.sessions[i].0 != Some(when) {
-                self.sessions[i] = (Some(when), summary::read(&logs.join(["engine-run.log", "cnf-run.log", "nvidia-run.log"][i])));
+                self.sessions[i] = (Some(when), summary::read(&logs.join(SESSION_LOGS[i])));
             }
             let ago = when.elapsed().map(|d| d.as_secs()).unwrap_or(0);
             let ago = if ago < 3600 {
@@ -4171,6 +4254,14 @@ fn main_button(ui: &mut egui::Ui, enabled: bool, text: String, size: egui::Vec2)
 /// The quiet ones beside it.
 fn quiet_button(ui: &mut egui::Ui, text: String, height: f32) -> egui::Response {
     ui.add(egui::Button::new(bold(text, 15.0)).fill(Color32::from_rgba_unmultiplied(30, 20, 44, 190)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(112, 92, 134))).rounding(height / 2.0).min_size(egui::vec2(0.0, height)))
+}
+
+/// "NEW" in a card's upper far corner.
+fn new_tag(ui: &egui::Ui, card: egui::Rect, rtl: bool) {
+    let at = if rtl { card.left_top() + egui::vec2(12.0, 10.0) } else { card.right_top() + egui::vec2(-52.0, 10.0) };
+    let tag = egui::Rect::from_min_size(at, egui::vec2(40.0, 18.0));
+    ui.painter().rect_filled(tag, 9.0, READY_GREEN);
+    ui.painter().text(tag.center(), egui::Align2::CENTER_CENTER, "NEW", egui::FontId::new(11.0, egui::FontFamily::Name("bold".into())), SUNSET_BG);
 }
 
 /// A card of the home page: a drawing, a title and a quiet line; the whole of it is one button.
@@ -5047,7 +5138,7 @@ impl eframe::App for App {
         // Discord: shown from the game's start (after the shaders) to its end.
         let playing = running && self.progress.lock().unwrap().game_started;
         if playing && self.s.discord && self.presence.is_none() {
-            let engine = self.s.build.name();
+            let engine = self.s.engine_name();
             self.presence = Some(discord::start(engine));
         } else if !playing || !self.s.discord {
             if let Some(on) = self.presence.take() {
@@ -5087,14 +5178,15 @@ impl eframe::App for App {
                         ui.label(tr(&l, "Game session", "جلسة اللعب"));
                     } else if p.running && !p.phase.is_empty() {
                         let frac = if p.total > 0 { (p.done as f32 / p.total as f32).clamp(0.0, 1.0) } else { 0.0 };
+                        let phase = if p.step.is_empty() { p.phase.clone() } else { format!("{} ({})", p.phase, p.step) };
                         let label = if p.total > 0 {
                             let pct = (frac * 100.0) as u32;
                             // The phase is already laid out for its language: joined as is, the numbers
                             // on the far side (left in Arabic, which reads from the right).
                             if l == "ar" {
-                                format!("{pct}%  ·  {} / {}  ·  {}", p.total, p.done, p.phase)
+                                format!("{pct}%  ·  {} / {}  ·  {phase}", p.total, p.done)
                             } else {
-                                format!("{}  ·  {} / {}  ({pct}%)", p.phase, p.done, p.total)
+                                format!("{phase}  ·  {} / {}  ({pct}%)", p.done, p.total)
                             }
                         } else {
                             p.phase.clone()
@@ -5109,6 +5201,14 @@ impl eframe::App for App {
                             egui::Rect::from_min_max(rect.left_top(), egui::pos2(rect.left() + w, rect.bottom()))
                         };
                         ui.painter().rect_filled(fill, 5.0, SUNSET_ACTION);
+                        if let Some(file) = p.play_now.as_ref().filter(|_| p.total > 0) {
+                            if ui.button(tr(&l, "Play now, the rest after the game", "العب الآن، والبقية بعد إغلاق اللعبة")).clicked() {
+                                let _ = std::fs::write(file, "play");
+                            }
+                        }
+                    }
+                    if p.running && p.native_off {
+                        ui.label(RichText::new(tr(&l, "Native could not start on this PC: the engine goes on the usual way.", "تعذّر تشغيل Native على جهازك: يكمل المحرك بالطريقة العادية.")).color(SUNSET_PEACH));
                     }
                     // A tyre turning in the bottom left corner while Sunline works, so it is plain
                     // that it has not stopped (only while the game's window is not up yet).
@@ -5219,6 +5319,7 @@ impl eframe::App for App {
                                 self.start("all", ctx.clone());
                             }
                         }); }
+                        self.engine_card(ui);
                         self.shaders_card(ui);
                         card(ui, &tr(&lang, "Discord", "ديسكورد"), |ui| {
                             row(ui, &lang, |ui| {
@@ -5250,7 +5351,7 @@ impl eframe::App for App {
                     1 => {
                         let side = if lang == "ar" { egui::Align::RIGHT } else { egui::Align::LEFT };
                         let build = self.s.build;
-                        let engine = build.name();
+                        let engine = self.s.engine_name();
                         card(ui, &tr(&lang, &format!("Our fixes on {engine}"), &format!("إصلاحاتنا على {engine}")), |ui| { ui.with_layout(egui::Layout::top_down(side), |ui| {
                             about(ui, &lang, tr_wrap(&lang, "A change applies at the next start. Built in: always on.", "يُطبَّق التغيير في التشغيل التالي. «مدمج»: يعمل دائمًا.", 60));
                             ui.add_space(4.0);

@@ -317,7 +317,8 @@ pub(crate) fn run_nvidia(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress
 pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>, slot: &Arc<Mutex<Option<Child>>>, ctx: &egui::Context) -> bool {
     let l = s.lang.clone();
     let own_engine = s.build.is_sunline();
-    let name = s.build.name();
+    let five = s.engine5();
+    let name = s.engine_name();
     let root = if own_engine { "vodka" } else { "larp" };
     let repo = if own_engine { s.engine_dir() } else { PathBuf::from(s.cnf_repo.trim()) };
     let exe = PathBuf::from(s.victory_exe());
@@ -348,16 +349,16 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // removed, 0x887A0005). Set once, through Windows' administrator prompt.
     let data = cnf_settings::data_dir(root);
     if s.gpu == Gpu::Nvidia && own_engine {
-        // The engine's `nvprofile` puts the heap into vodka.exe's driver profile itself; exit 2 asks
-        // for administrator rights. Once: a mark in its data folder.
-        let mark = data.join("sunline-nvprofile.txt");
+        // The engine's `nvprofile` puts the heap into its own EXE's driver profile itself; exit 2 asks
+        // for administrator rights. Once for each engine: a mark in its data folder.
+        let mark = data.join(if five { "sunline-nvprofile5.txt" } else { "sunline-nvprofile.txt" });
         if !mark.is_file() {
             let mut q = Command::new(&exe);
             q.arg("nvprofile").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
             #[cfg(windows)]
             q.creation_flags(CREATE_NO_WINDOW);
             if q.status().ok().and_then(|c| c.code()) == Some(2) {
-                progress.lock().unwrap().log.push(tr(&l, "Sunline Engine 4.0: setting NVIDIA's shader heap (accept the administrator prompt)", "Sunline Engine 4.0: ضبط ذاكرة الشيدرز في تعريف NVIDIA (وافق على طلب صلاحيات المسؤول)"));
+                progress.lock().unwrap().log.push(tr(&l, &format!("{name}: setting NVIDIA's shader heap (accept the administrator prompt)"), &format!("{name}: ضبط ذاكرة الشيدرز في تعريف NVIDIA (وافق على طلب صلاحيات المسؤول)")));
                 let arg = format!("Start-Process -Wait -Verb RunAs -FilePath '{}' -ArgumentList 'nvprofile'", exe.display());
                 let mut e = Command::new("powershell");
                 e.args(["-NoProfile", "-Command", &arg]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
@@ -402,13 +403,18 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         }
     }
     let native = own_engine && s.native && s.online_server.is_empty() && s.native_ready();
-    let mark = if native { "sunline-native.txt" } else { "sunline-engine.txt" };
-    if own_engine && crate::saves::Store::new().before_engine(&data.join(mark), ENGINE_BUILD) {
+    let mark = match (five, native) {
+        (true, true) => "sunline-native5.txt",
+        (true, false) => "sunline-engine5.txt",
+        (false, true) => "sunline-native.txt",
+        (false, false) => "sunline-engine.txt",
+    };
+    if own_engine && crate::saves::Store::new().before_engine(&data.join(mark), if five { ENGINE5_BUILD } else { ENGINE_BUILD }) {
         progress.lock().unwrap().log.push(tr(&l, "New engine: your saves were backed up first", "محرك جديد: أُخذت نسخة احتياطية من ملفات الحفظ أولًا"));
     }
     let logs = PathBuf::from(&s.logs_dir);
     let _ = std::fs::create_dir_all(&logs);
-    let log = logs.join(if own_engine { "engine-run.log" } else { "cnf-run.log" });
+    let log = logs.join(if five { "engine5-run.log" } else if own_engine { "engine-run.log" } else { "cnf-run.log" });
     let _ = std::fs::remove_file(&log);
     let game_dir = if !s.game_dir.trim().is_empty() {
         s.game_dir.trim().to_string()
@@ -438,7 +444,7 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         }
     }
     // The shaders in the engine's own folder (one an earlier Sunline put beside it is moved back).
-    let engine = if own_engine { "vodka" } else { "cnf" };
+    let engine = if five { "sunline5" } else if own_engine { "vodka" } else { "cnf" };
     if shaders::adopt(engine) == Some(true) {
         progress.lock().unwrap().log.push(tr(&l, "The shaders moved back to the engine's own folder", "أُعيدت الشيدرز إلى مجلد المحرك نفسه"));
     }
@@ -461,9 +467,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
         }
         // The engine's replacement shaders: a build from source leaves them in target\shader-replace,
         // which it does not look in by itself (only beside vodka.exe, as its release zip has them).
+        // (5.0 has its own in shader-replace5 beside it, and finds them.)
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         let built = s.engine_dir().join("target").join("shader-replace");
-        if !native && !exe_dir.join("shader-replace").is_dir() && built.is_dir() {
+        if !five && !native && !exe_dir.join("shader-replace").is_dir() && built.is_dir() {
             env.insert("LARP_SHADER_REPLACE".into(), built.to_string_lossy().into_owned());
         }
         let fsr = exe_dir.join("fsr");
@@ -504,13 +511,13 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     }
     // CNF's F10 options: into its settings.ini (a switch would fix them against F10).
     let ini = cnf_settings::file(root);
-    let items = if own_engine { engine_settings::ENGINE_ITEMS } else { cnf_settings::CNF_ITEMS };
+    let items = s.f10().0;
     let mut chosen = if own_engine { s.engine_game.clone() } else { s.cnf_game.clone() };
     if chosen.is_empty() {
         chosen.extend(game_settings::cnf_seed(&s.game).into_iter().map(|(k, v)| (k.to_owned(), v)));
     }
     // DLSS 5: only on NVIDIA; it needs DLSS (or FSR) upscaling, and its file beside vodka.exe.
-    if own_engine && chosen.get("neural_rendering").is_some_and(|v| v == "on") {
+    if own_engine && chosen.get("neural_rendering").is_some_and(|v| v == "on" || v == "force on") {
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         if s.gpu == Gpu::Amd {
             chosen.insert("neural_rendering".into(), "default".into());
@@ -546,6 +553,10 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // Local Achievements opens its menu with F7 too: the engine's first-person key steps aside.
     if own_engine && s.mods_on.get(crate::mods::GOALS).copied().unwrap_or(false) {
         chosen.insert("first_person_key".into(), "off".into());
+    }
+    // 5.0 leaves the game at its own 30 unless told: 60, as on 4.0.
+    if five && cnf_settings::value(&chosen, "frame_rate") == "default" {
+        chosen.insert("frame_rate".into(), "60".into());
     }
     let old = std::fs::read_to_string(&ini).unwrap_or_default();
     if let Some(dir) = ini.parent() {
@@ -587,7 +598,8 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
             }
         }
     }
-    if own_engine && s.gpu != Gpu::Amd && dlss_frames_ready(&card, by) {
+    // (5.0 has no such switch.)
+    if own_engine && !five && s.gpu != Gpu::Amd && dlss_frames_ready(&card, by) {
         // DLSS frame generation is loaded at every start: 2x goes on and off in F10 with no restart.
         env.insert("LARP_SL_PRELOAD".into(), "1".into());
     }
@@ -626,7 +638,22 @@ pub(crate) fn run_cnf(s: &Settings, mode: &str, progress: &Arc<Mutex<Progress>>,
     // Native: a program of its own in the engine's folder, with the same saves, settings and mods. It prepares what it
     // misses by itself and shows that in a window of its own. Online stays with the usual renderer.
     let (mut program, mut args, mut cwd) = (exe.clone(), args, repo.clone());
-    if native {
+    if five {
+        // Its Native is in the same EXE, which goes on with the usual renderer by itself where Native cannot start.
+        env.insert("LARP_ENGINE".into(), if native { "native" } else { "classic" }.into());
+    }
+    if five && native {
+        // Its panels are written in English and put into Arabic as they are drawn (our patch).
+        env.insert("LARP_LANGUAGE".into(), "en".into());
+        // What it prepares is told here, with no window of its own; "play" in the file there leaves the rest for later.
+        let state = native_state();
+        let _ = std::fs::create_dir_all(&state);
+        env.insert("TEQUILA_NATIVE_EMBED_DIR".into(), state.to_string_lossy().into_owned());
+        let mut p = progress.lock().unwrap();
+        if !exe.with_file_name("native").join("render.pack").is_file() {
+            p.log.push(tr(&l, "Native: its first start converts the game's shaders (about 10 minutes), then the game opens.", "Native: يحوّل أول تشغيل شيدرز اللعبة (نحو 10 دقائق)، ثم تُفتح اللعبة."));
+        }
+    } else if native {
         program = exe.with_file_name("native").join("vodka-native.exe");
         cwd = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         args = vec!["play".into(), env["LARP_GAME_DIR"].clone(), "--hosted".into()];
@@ -921,6 +948,8 @@ pub(crate) const NV_COMMIT: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16
 pub(crate) const CNF_COMMIT: &str = "01a5913403c77f5f86823079791e963f92998daf c11";
 /// Sunline Engine 4.0: its source with our patch, for NVIDIA and AMD (setup-engine.bat).
 pub(crate) const ENGINE_BUILD: &str = "vodka-continued-1.1.4 v3b";
+/// Sunline Engine 5.0: its source with our patch (setup-engine5.bat).
+pub(crate) const ENGINE5_BUILD: &str = "tequila-1.0.0 s1";
 /// The build whose shaders the preload marker stands for: p16b changed no shader translation, so the
 /// shaders built for p16 stay (no new preload).
 pub(crate) const NV_SHADERS: &str = "aed329fad64cbb6f27219affd465728a5af74adf p16";
@@ -938,17 +967,35 @@ pub(crate) fn run_lab(repo: &str, game_exe: &str, cache: &str, quick: bool) {
 }
 
 
+/// Where 5.0's Native says how far it is, and hears what the player wants of it.
+fn native_state() -> PathBuf {
+    std::env::temp_dir().join("sunline-native")
+}
+
 pub(crate) fn take_line(progress: &Arc<Mutex<Progress>>, line: &str) {
     let mut p = progress.lock().unwrap();
     let t = line.trim();
     // darner.exe says where the title was mapped once the game itself starts.
     // "mapped at" comes before CNF's menu hold: there only "Shaders ready" counts.
-    if t == "Shaders ready. Starting the game." || t == "Starting the game." || (!p.preload && t.starts_with("mapped at ")) {
+    // (5.0's Native names its program and its log as it starts it.)
+    let native5 = t.strip_prefix("native ").is_some_and(|t| t.contains("tequila.exe (its log: "));
+    if t == "Shaders ready. Starting the game." || t == "Starting the game." || native5 || (!p.preload && t.starts_with("mapped at ")) {
         p.game_started = true;
         p.line.clear();
     }
-    // Native's shaders: "PROGRESS 64/25905"
+    // 5.0 went on with its usual renderer: nothing of Native's is left to wait for.
+    if t.starts_with("engine ") && t.ends_with("classic") || t.contains("native: not used: ") || t.contains("native: classic chosen") {
+        p.native_off |= t.contains("not used");
+        p.play_now = None;
+        p.step.clear();
+        (p.done, p.total) = (0, 0);
+    }
+    // Native's shaders: "PROGRESS 64/25905", and 5.0's "PROGRESS 1234/5678 Building pipelines (step 1 of 2), 21 %"
     if let Some((d, tot)) = t.strip_prefix("PROGRESS ").and_then(|x| x.split_once('/')) {
+        let (tot, what) = tot.split_once(' ').unwrap_or((tot, ""));
+        // The second step may be left for after the game.
+        p.play_now = what.starts_with("Building pipelines").then(|| native_state().join("action.txt"));
+        p.step = what.split_once("(step ").and_then(|(_, s)| s.split_once(')')).map(|(s, _)| s.replace(" of ", " / ")).unwrap_or_default();
         p.done = d.parse().unwrap_or(p.done);
         p.total = tot.parse().unwrap_or(p.total);
         p.line = format!("{d} / {tot}");
@@ -1007,6 +1054,24 @@ mod native_tests {
             let now = p.lock().unwrap();
             assert_eq!((now.done, now.total), (64, 25905));
         }
+        take_line(&p, "PROGRESS 1234/5678 Converting the game's shaders (step 1 of 2), 21 %");
+        {
+            let now = p.lock().unwrap();
+            assert_eq!((now.done, now.total, now.step.as_str()), (1234, 5678, "1 / 2"));
+            assert!(now.play_now.is_none());
+        }
+        take_line(&p, "PROGRESS 5/9 Building pipelines (step 2 of 2), 55 %");
+        assert!(p.lock().unwrap().play_now.is_some());
+        take_line(&p, "engine         native");
+        assert!(!p.lock().unwrap().game_started);
+        take_line(&p, r"native         C:\S\native\tequila.exe (its log: C:\S\tequila-native.log)");
+        assert!(std::mem::take(&mut p.lock().unwrap().game_started));
+        take_line(&p, "engine         classic");
+        assert!(!p.lock().unwrap().native_off);
+        take_line(&p, "engine         native: not used: no card for it");
+        assert!(p.lock().unwrap().native_off);
+        assert_eq!(p.lock().unwrap().total, 0);
+        assert!(!p.lock().unwrap().game_started);
         take_line(&p, "The native game files are missing. Preparing now.");
         assert!(!p.lock().unwrap().game_started);
         take_line(&p, "Starting the game.");

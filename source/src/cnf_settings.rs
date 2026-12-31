@@ -58,6 +58,7 @@ pub fn brief(key: &str, en: &'static str, ar: &'static str) -> (&'static str, &'
     (first(en), first(ar))
 }
 
+#[derive(Clone, Copy)]
 pub struct CnfItem {
     pub key: &'static str,
     pub section: u8,

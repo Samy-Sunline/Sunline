@@ -1,0 +1,31 @@
+diff --git a/src/savebackup.cpp b/src/savebackup.cpp
+index 2054a25..8e3d4fc 100644
+--- a/src/savebackup.cpp
++++ b/src/savebackup.cpp
+@@ -336,7 +336,7 @@ Where findSaves(const Host& host) {
+         if (c >= L'A' && c <= L'Z') c |= 32;
+     const std::wstring beside = parentOf(host.exe);
+ 
+-    if (exe == L"larp.exe" || exe == L"vodka.exe") {
++    if (exe == L"larp.exe" || exe == L"vodka.exe" || exe == L"tequila.exe") {
+         if (const auto v = env(L"LARP_DATA_DIR"); !v.empty()) return at(v, "LARP_DATA_DIR");
+     }
+     if (exe == L"larp.exe") {
+@@ -1380,7 +1380,7 @@ std::string otherRunner(const std::vector<Program>& all, DWORD self) {
+     }
+     for (const Program& p : all) {
+         if (own.count(p.pid)) continue;
+-        for (const wchar_t* n : {L"larp.exe", L"larp-nerr.exe", L"vodka.exe", L"vodka-continued.exe", L"kovak.exe", L"minixs.exe",
++        for (const wchar_t* n : {L"larp.exe", L"larp-nerr.exe", L"vodka.exe", L"vodka-continued.exe", L"tequila.exe", L"kovak.exe", L"minixs.exe",
+                                  L"victory.exe", L"victory-amd.exe", L"victory-nvidia.exe", L"victory-intel.exe", L"vesper.exe",
+                                  L"kelvaroq-engine.exe", L"coroq-engine.exe", L"leonida.exe", L"darner.exe",
+                                  L"game_scarlett_master.exe"})
+@@ -1398,7 +1398,7 @@ std::string noRestoreHere(const Host& host, const std::wstring& mods) {
+         if (gimzzy) return gimzzy < 0 ? "can't tell larp from GIMZZY's build" : "GIMZZY's build is not checked for it";
+         return {};
+     }
+-    for (const wchar_t* n : {L"vodka.exe", L"victory.exe", L"kelvaroq-engine.exe"})
++    for (const wchar_t* n : {L"vodka.exe", L"tequila.exe", L"victory.exe", L"kelvaroq-engine.exe"})
+         if (same(exe, n)) return {};
+     return utf8(exe) + " is not checked for it";
+ }

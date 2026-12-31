@@ -3,13 +3,14 @@
 | What | Source | Commit |
 |---|---|---|
 | `mods\cheats\Kerosene.asi` and `mods\cheats\Kerosene\` (its `data` folder) | https://github.com/ACDevkit/Kerosene (MIT), 0.15.5-alpha, with `kerosene-sunline.patch` | `5e18ecb` |
-| `mods\cheats\ViceHook.dll` | https://github.com/0x000NULL/vicehook (MIT), 0.38.0 (the one Kerosene's own zip ships), unchanged | tag `v0.38.0` |
+| `mods\cheats\ViceHook.dll` | https://github.com/0x000NULL/vicehook (MIT), 0.38.0 (the one Kerosene's own zip ships), with `vicehook-sunline.patch`: its save backups know Sunline Engine 5.0 by its program | tag `v0.38.0` |
 
 Both are built on Linux with clang-cl 20 (clang 18 does not finish some of ViceHook's files) and the MSVC runtime and
 Windows SDK from `xwin splat`:
 
 ```
 git -C Kerosene apply kerosene-sunline.patch
+git -C vicehook apply vicehook-sunline.patch
 make -C Kerosene CLANG_CL=clang-cl-20 XWIN=/path/to/xwin \
   EXTRA_CXXFLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH /clang:-mcx16"
 cmake -S vicehook -B vh -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=clangcl20.cmake && ninja -C vh ViceHook
@@ -32,7 +33,7 @@ client calls, with the same signatures).
 - The language `ar-SA` (العربية) in the menu's list.
 - The menu also opens with L1+R1+L3+R3 held together on a pad, besides the usual key and pad combo.
 - In English, `Kerosene\locales\sunline-en.ini` is read over the built-in texts: the ones that name the menu say Sunline.
-- The engine is named "Sunline Engine" in the menu, and it is known by its program in its native way of drawing too.
+- The engine is named "Sunline Engine" in the menu (4.0 and 5.0), and 4.0 is known by its program in its native way of drawing too.
 - The player's own songs are the station "Sunline Radio".
 
 ## Texts and look

@@ -5,7 +5,7 @@
 # Sunline
 
 **A Windows launcher that plays your own Xbox Series copy of the game on PC**<br>
-in Arabic and English, on **Sunline Engine 4.0**
+in Arabic and English, on **Sunline Engine 5.0**
 
 **[Download](../../releases/latest)** · **[What's new](RELEASE-NOTES.md)** · **[What changed in the engine](WHAT-CHANGED.md)** · **[بالعربية](#بالعربية)**
 
@@ -92,7 +92,7 @@ when you let Sunline repair a damaged file from your own copy.
 | Path | What it is |
 |---|---|
 | `Sunline.exe` | The launcher |
-| The engine's folder | Sunline Engine 4.0, with Microsoft's D3D12, NVIDIA's DLSS and Streamline, AMD's FSR and SDL3 |
+| The engine's folder | Sunline Engine 5.0 and 4.0, with Microsoft's D3D12, NVIDIA's DLSS and Streamline, AMD's FSR and SDL3 |
 | `mods\` | The mods of the Mods and Cheats pages |
 | `online\` | The online server and client |
 | `mandy-voice\`, `mfg-unlocker\` | Mandy's voice, and frame generation on older RTX cards |
@@ -108,6 +108,7 @@ when you let Sunline repair a damaged file from your own copy.
 - **Engine:** needs Git, Rust and the Visual Studio C++ build tools. Put `Sunline-Engine-4.0-source.zip` from the
   [release page](../../releases/latest) in a folder named `Engine Source` and run `setup\setup-engine.bat`. It checks the source, applies
   `patches\sunline-engine.patch` (v3b) and builds it.
+  Then the same with `Sunline-Engine-5.0-source.zip`, `setup\setup-engine5.bat` and `patches\sunline-engine-5.patch`.
 - **Mods:** each has its steps in `mods-source\<mod>\SUNLINE.md`.
 - `old-engines\` keeps the patches and scripts of engines Sunline no longer uses.
 
@@ -132,7 +133,7 @@ endorsed by NVIDIA, AMD, Microsoft or the game's publisher.
 
 ## بالعربية
 
-**Sunline** مشغّل لنظام ويندوز يشغّل نسختك من اللعبة (Xbox Series) على الكمبيوتر، بالعربية والإنجليزية، على محرك **Sunline Engine 4.0**.
+**Sunline** مشغّل لنظام ويندوز يشغّل نسختك من اللعبة (Xbox Series) على الكمبيوتر، بالعربية والإنجليزية، على محرك **Sunline Engine 5.0**.
 
 **[التحميل](../../releases/latest)** · **[الجديد في هذا الإصدار](RELEASE-NOTES.md)** · **[ما الذي تغيّر في المحرك](WHAT-CHANGED.md)**
 
